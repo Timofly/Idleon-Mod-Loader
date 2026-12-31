@@ -1,0 +1,6 @@
+{
+  "format": "idleon-modpack",
+  "version": 1,
+  "name": "IdleOn Roguelike",
+  "mods": ["roguelike.js"]
+}

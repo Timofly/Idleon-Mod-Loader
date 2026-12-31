@@ -1,0 +1,30 @@
+# the game and everything the launcher makes from it: never upload
+instances/
+distBuild/
+static/
+*.asar
+
+# saves, settings, portraits
+saves/
+portraits/
+settings.json
+fullscreen.on
+webview-data/
+injector-data/
+
+# the Idleon Injector is downloaded separately
+injector/*
+!injector/README.md
+
+# mods with pictures or sounds of the game
+mods/wayback*
+mods-src/wayback/
+
+# builds
+exports/
+share/
+build/
+*.exe
+*.spec
+*.zip
+__pycache__/

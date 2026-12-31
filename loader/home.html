@@ -1,0 +1,453 @@
+<!doctype html>
+<html lang="en" data-look="{{LOOK}}">
+<head>
+<meta charset="utf-8">
+<title>IdleOn Mod Loader</title>
+<style>
+@font-face{font-family:Pixelify;src:url(/font/pixelify.woff2) format("woff2");font-weight:400 700}
+@font-face{font-family:Figtree;src:url(/font/figtree.woff2) format("woff2");font-weight:300 900}
+:root{--ink:#1b2236;--slate:#252e48;--raise:#303b5c;--line:#445179;--text:#eef1fb;--soft:#aeb8d6;--sun:#ffc94a;--sun-low:#c9851b;--leaf:#6fd08c;--rose:#ff8e9b}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--ink);color:var(--text);font:400 15px/1.45 Figtree,"Segoe UI",sans-serif;display:grid;grid-template-columns:236px 1fr;overflow:hidden;user-select:none}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+:focus-visible{outline:3px solid #fff;outline-offset:2px}
+h1,h2,h3,p{margin:0}
+h1,h2,#go{font-feature-settings:"liga" 0,"clig" 0,"dlig" 0!important;font-variant-ligatures:none!important}
+
+/* modpacks */
+#rail{background:var(--slate);display:flex;flex-direction:column;min-height:0;border-right:3px solid #141a2b}
+#rail h2{font:600 21px/1 Pixelify,sans-serif;padding:20px 18px 14px}
+#packs{flex:1;overflow:auto;padding:3px 14px 14px;display:flex;flex-direction:column;gap:12px}
+.pack{display:block;width:100%;padding:0;text-align:left;background:var(--raise);box-shadow:0 0 0 3px #141a2b;flex:none}
+.pack canvas,.pack img{display:block;width:100%;height:74px;object-fit:cover;image-rendering:pixelated}
+.pack span{display:block;padding:7px 10px 8px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pack[aria-current=true]{box-shadow:0 0 0 3px var(--sun)}
+.pack[aria-current=true] span{background:var(--sun);color:#2b1c02}
+#rail .foot{padding:12px 14px 16px;display:grid;gap:8px;border-top:3px solid #141a2b}
+
+/* buttons */
+.b{padding:9px 14px;font-weight:600;background:var(--raise);box-shadow:inset 0 -3px 0 #1d2540}
+.b:hover:not(:disabled){background:#3b4870}
+.b:active:not(:disabled){box-shadow:inset 0 3px 0 #1d2540}
+.b:disabled{opacity:.5;cursor:default}
+.b.sun{background:var(--sun);color:#2b1c02;box-shadow:inset 0 -3px 0 var(--sun-low)}
+.b.sun:hover:not(:disabled){background:#ffd873}
+.b.rose{background:#5b2636;box-shadow:inset 0 -3px 0 #3c1622;color:#ffd9de}
+.b.rose:hover:not(:disabled){background:#743247}
+.link{padding:2px 0;color:var(--soft);text-decoration:underline;text-underline-offset:3px}
+.link:hover{color:var(--text)}
+
+/* the selected modpack: a place, with your characters in it */
+main{display:flex;flex-direction:column;min-width:0;min-height:0;position:relative}
+#scene{position:relative;flex:0 0 clamp(270px,44vh,400px);overflow:hidden;background:#000;border-bottom:3px solid #141a2b}
+#folk{position:absolute;inset:0}#folk>*{position:absolute;width:240px;height:150px;image-rendering:pixelated;pointer-events:none}
+#strip{position:absolute;inset:auto 0 0 0;height:69px;background:linear-gradient(rgba(14,17,30,0),rgba(14,17,30,.78) 26%)}
+#photo.game{object-position:50% 100%}
+.places{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;padding:4px}.places button{padding:0;box-shadow:0 0 0 3px #141a2b}.places button:hover{box-shadow:0 0 0 3px var(--soft)}.places [aria-pressed=true]{box-shadow:0 0 0 3px var(--sun)}.places img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover}
+dialog:has(.places){width:min(720px,94vw)}
+#scene>canvas,#scene>img{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;object-fit:cover}
+#scene .top{position:absolute;inset:0 0 auto 0;padding:22px 26px;display:flex;justify-content:space-between;align-items:flex-start;gap:20px}
+#name{font:700 clamp(30px,4.4vw,46px)/1.02 Pixelify,sans-serif;text-shadow:3px 3px 0 rgba(12,14,30,.75);overflow-wrap:anywhere}
+#facts{margin-top:8px;font-weight:600;text-shadow:0 0 4px #0c0e1e,1px 1px 0 #0c0e1e}
+#go{font:700 30px/1 Pixelify,sans-serif;padding:17px 34px 21px;background:var(--sun);color:#2b1c02;box-shadow:inset 0 -6px 0 var(--sun-low),0 0 0 4px #1a1408;flex:none}
+#go:hover:not(:disabled){background:#ffd873}
+#go:active:not(:disabled){box-shadow:inset 0 5px 0 var(--sun-low),0 0 0 4px #1a1408}
+#go:disabled{background:#d5cba9;box-shadow:inset 0 -6px 0 #978d6c,0 0 0 4px #1a1408;cursor:default}
+.who{position:absolute;transform:translateX(-50%);text-align:center;font-size:12.5px;line-height:1.15;font-weight:600;color:#fff;text-shadow:1px 1px 0 #0c0e1e,-1px 0 0 #0c0e1e,0 -1px 0 #0c0e1e,1px 0 0 #0c0e1e;white-space:nowrap;pointer-events:none}
+.who b{display:block;color:var(--sun);font-weight:700}
+#nobody{position:absolute;left:26px;bottom:14px;font-weight:600;text-shadow:1px 1px 0 #0c0e1e,0 0 4px #0c0e1e}
+
+/* what went wrong */
+#trouble{background:#4b1e2d;border-bottom:3px solid #141a2b;padding:13px 26px 15px}
+#trouble h3{font-size:16px}
+#trouble pre{font:12.5px/1.45 Consolas,monospace;margin:8px 0 10px;padding:9px 11px;background:#2d101a;color:#ffdfe4;max-height:92px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+
+/* mods */
+#mods{flex:1;min-height:0;overflow:auto;padding:16px 26px 22px}
+#mods .head{display:flex;gap:18px;align-items:baseline;margin-bottom:12px}
+#mods h2{font:700 19px/1.2 Figtree,sans-serif;flex:1}
+#list{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:12px}
+.mod{display:grid;grid-template-columns:1fr auto;gap:5px 13px;padding:13px 14px;background:var(--slate);align-content:start;cursor:pointer;position:relative}
+.mod.on{background:var(--raise)}
+.mod h3{font-size:16px;font-weight:700;line-height:1.2;align-self:center;overflow-wrap:anywhere}
+.mod p{grid-column:1/3;color:var(--soft);font-size:14px;line-height:1.4;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.mod.open p{-webkit-line-clamp:unset}
+.mod .more{grid-column:1/3;display:flex;gap:16px;font-size:13.5px;color:var(--soft)}
+.mod input{appearance:none;width:46px;height:24px;margin:0;background:#171d30;position:relative;cursor:pointer;align-self:center}
+.mod input::before{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;background:#7d88ab;transition:transform .12s steps(3)}
+.mod input:checked{background:#2f7a49}
+.mod input:checked::before{background:#d9ffe4;transform:translateX(22px)}
+#drop{margin-top:12px;width:100%;padding:17px;border:3px dashed var(--line);color:var(--soft);font-weight:600}
+#drop:hover{border-color:var(--soft);color:var(--text)}
+#over{position:fixed;inset:0;z-index:20;background:rgba(20,26,43,.9);display:grid;place-content:center;text-align:center;border:6px dashed var(--sun);pointer-events:none;font:600 32px/1.3 Pixelify,sans-serif}
+
+/* dialogs and messages */
+dialog{border:0;padding:24px 26px;background:var(--slate);color:var(--text);box-shadow:0 0 0 4px #0f1424;width:min(500px,92vw);max-height:88vh;overflow:auto}
+dialog::backdrop{background:rgba(12,15,27,.72)}
+dialog h2{font:600 25px/1.15 Pixelify,sans-serif;margin-bottom:10px;overflow-wrap:anywhere}
+dialog p{margin-bottom:12px;color:#d3daf0}
+dialog .row{margin-top:18px;justify-content:flex-end}
+dialog input[type=text]{width:100%;padding:10px 12px;background:#171d30;border:2px solid var(--line);user-select:text}
+dialog ul{margin:0 0 12px;padding:0;list-style:none;display:grid;gap:8px}
+dialog li{padding:9px 12px;background:var(--raise)}
+dialog li small{display:block;color:var(--soft);font-size:13.5px}
+.choice{display:block;width:100%;text-align:left;padding:13px 15px;background:var(--raise);margin-top:10px}
+.choice:hover{background:#3b4870}
+.choice b{display:block;font-size:16px}.choice span{color:var(--soft)}
+.check{display:flex;gap:10px;align-items:center;cursor:pointer}
+.check input{width:19px;height:19px;accent-color:var(--sun)}
+.bad{color:var(--rose)!important}
+#say{position:fixed;right:22px;bottom:20px;max-width:440px;padding:12px 16px;background:#e9fff0;color:#123420;font-weight:600;z-index:30;box-shadow:0 0 0 4px #0f1424;overflow-wrap:anywhere}
+#say.bad{background:#ffe2e6;color:#4b1220!important}
+[hidden]{display:none!important}
+/* the save editor, in this window's look */
+#lm.home{font:15px/1.45 Figtree,"Segoe UI",sans-serif;background:rgba(12,15,27,.72);z-index:10}
+#lm.home .lm-box{background:var(--slate);border:0;border-radius:0;box-shadow:0 0 0 4px #0f1424;width:min(940px,94vw)}
+#lm.home .lm-head{background:var(--ink);padding:14px 18px}#lm.home .lm-head h2{font:600 23px/1.2 Pixelify,sans-serif}
+#lm.home .lm-btn,#lm.home .lm-sub button,#lm.home .lm-item{border-radius:0;font-family:inherit}
+#lm.home .lm-btn{background:var(--raise);border:0;box-shadow:inset 0 -3px 0 #1d2540}#lm.home .lm-btn.go{background:var(--sun);color:#2b1c02;box-shadow:inset 0 -3px 0 var(--sun-low)}
+#lm.home .lm-sub button{color:var(--soft)}#lm.home .lm-sub button.on,#lm.home .lm-keys button.on{background:var(--raise);color:#fff}
+#lm.home .lm-input{background:#171d30;border:2px solid var(--line);border-radius:0;user-select:text}#lm.home .lm-input.bad{border-color:var(--rose)}
+#lm.home .lm-drop{background:none;border:3px dashed var(--line);border-radius:0;color:var(--soft)}
+#lm.home small,#lm.home .lm-hint,#lm.home .lm-table th{color:var(--soft)}#lm.home .lm-message{background:var(--ink)}#lm.home .lm-savebar{border-color:var(--line)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* ---------- the other look: the Idleon Injector's menu. Black and quiet, no boxes, lavender for what is on.
+   After its design guide and tokens (github.com/Idleon-Injector/Idleon-Injector, MIT License) ---------- */
+@font-face{font-family:Geist;src:url(/font/geist.woff2) format("woff2");font-weight:100 900}
+html[data-look=injector]{--ink:#0b0b0c;--slate:#17171a;--raise:rgba(255,255,255,.07);--line:rgba(255,255,255,.09);--text:#f2f2f4;--soft:#9a9aa3;--sun:#b9afff;--sun-low:transparent;--rose:#ff9d94;--btn-hover:rgba(255,255,255,.13);--ease:180ms cubic-bezier(.32,.72,.28,1)}
+[data-look=injector] body{font:400 15px/1.4 Geist,"Segoe UI",system-ui,sans-serif;grid-template-columns:252px 1fr;-webkit-font-smoothing:antialiased}
+[data-look=injector] ::-webkit-scrollbar{width:8px}[data-look=injector] ::-webkit-scrollbar-thumb{border-radius:99px;background:rgba(255,255,255,.16)}
+[data-look=injector] :focus-visible{outline:2px solid var(--sun);outline-offset:2px}
+[data-look=injector] #rail{background:#0e0e10;border-right:1px solid rgba(255,255,255,.08);padding:22px 12px 14px}
+[data-look=injector] #rail h2{font:650 17px/1.2 Geist,sans-serif;letter-spacing:-.015em;padding:0 0 18px 12px}
+[data-look=injector] #packs{padding:2px;gap:2px}
+[data-look=injector] .pack{display:flex;align-items:center;gap:12px;height:44px;padding:0 10px 0 9px;background:none;box-shadow:none;border-radius:11px;color:#b4b4bc;transition:background-color var(--ease),color var(--ease)}
+[data-look=injector] .pack canvas,[data-look=injector] .pack img{width:30px;height:30px;border-radius:8px;flex:none;opacity:.82}
+[data-look=injector] .pack span{padding:0;font-weight:500;letter-spacing:-.005em}
+[data-look=injector] .pack:hover{background:rgba(255,255,255,.05);color:var(--text)}
+[data-look=injector] .pack[aria-current=true]{background:rgba(255,255,255,.09);color:var(--text);box-shadow:none}
+[data-look=injector] .pack[aria-current=true] span{background:none;color:inherit;font-weight:600}
+[data-look=injector] .pack[aria-current=true] img,[data-look=injector] .pack[aria-current=true] canvas{opacity:1}
+[data-look=injector] #rail .foot{border-top:1px solid rgba(255,255,255,.08);padding:12px 2px 0;gap:2px}
+[data-look=injector] #rail .foot .b{height:38px;padding:0 12px;text-align:left;background:none;color:var(--soft);font-weight:500}
+[data-look=injector] #rail .foot .b:hover{background:rgba(255,255,255,.05);color:var(--text)}
+[data-look=injector] .b{height:36px;padding:0 16px;border-radius:11px;background:var(--raise);box-shadow:none;font-weight:550;transition:background-color var(--ease),color var(--ease),transform .12s}
+[data-look=injector] .b:hover:not(:disabled){background:var(--btn-hover)}[data-look=injector] .b:active:not(:disabled){box-shadow:none;transform:scale(.96)}
+[data-look=injector] .b.sun{background:var(--sun);color:#0b0b0c}[data-look=injector] .b.sun:hover:not(:disabled){background:#cfc8ff}
+[data-look=injector] .b.rose{background:rgba(255,138,128,.14);color:var(--rose)}[data-look=injector] .b.rose:hover:not(:disabled){background:rgba(255,138,128,.22)}
+[data-look=injector] .link{text-decoration:none;color:var(--soft);font-weight:500;font-size:16px;transition:color var(--ease)}[data-look=injector] .link:hover{color:var(--text)}
+[data-look=injector] #scene{background:var(--ink);border:0}
+[data-look=injector] #photo,[data-look=injector] #view{-webkit-mask-image:linear-gradient(90deg,rgba(0,0,0,.34),#000 78%),linear-gradient(#000 46%,transparent 84%);-webkit-mask-composite:source-in;mask-image:linear-gradient(90deg,rgba(0,0,0,.34),#000 78%),linear-gradient(#000 46%,transparent 84%);mask-composite:intersect;opacity:.8}
+[data-look=injector] #strip{display:none}
+[data-look=injector] #scene .top{padding:30px 40px 0}
+[data-look=injector] #name{font:650 34px/1.1 Geist,sans-serif;letter-spacing:-.03em;text-shadow:none}
+[data-look=injector] #facts{font-weight:400;color:#c4c4cb;text-shadow:none;margin-top:9px}
+[data-look=injector] #go{font:600 17px/1 Geist,sans-serif;height:46px;padding:0 34px;border-radius:13px;background:var(--sun);color:#0b0b0c;box-shadow:none;transition:background-color var(--ease),transform .12s}
+[data-look=injector] #go:hover:not(:disabled){background:#cfc8ff}[data-look=injector] #go:active:not(:disabled){box-shadow:none;transform:scale(.96)}
+[data-look=injector] #go:disabled{background:var(--raise);color:rgba(242,242,244,.55);box-shadow:none}
+[data-look=injector] .who{color:#cbcbd1;font-weight:500;text-shadow:none;font-size:12px;line-height:1.25}[data-look=injector] .who b{color:var(--soft);font-weight:500}
+[data-look=injector] #nobody{left:40px;font-weight:400;color:var(--soft);text-shadow:none}
+[data-look=injector] #trouble{background:rgba(255,138,128,.07);border:0;margin:0 26px;padding:14px;border-radius:13px}
+[data-look=injector] #trouble h3{color:var(--rose);font-weight:600;font-size:15px}[data-look=injector] #trouble pre{background:none;padding:0;color:#cbcbd1}
+[data-look=injector] #mods{padding:18px 26px 26px}
+[data-look=injector] #mods .head{gap:22px;margin:0 14px 6px;padding-bottom:11px;position:relative}
+[data-look=injector] #mods .head::after{content:"";position:absolute;inset:auto -14px 0;height:1px;background:rgba(255,255,255,.08)}
+[data-look=injector] #mods h2{font:600 16px/1.3 Geist,sans-serif}
+[data-look=injector] #list{gap:2px 26px;grid-template-columns:repeat(auto-fill,minmax(320px,1fr))}
+[data-look=injector] .mod,[data-look=injector] .mod.on{background:none;border-radius:12px;padding:10px 14px;gap:2px 18px;transition:background-color var(--ease)}
+[data-look=injector] .mod:hover{background:rgba(255,255,255,.055)}
+[data-look=injector] .mod h3{font-weight:600;font-size:15px;color:#cbcbd1}[data-look=injector] .mod.on h3{color:var(--text)}
+[data-look=injector] .mod p{font-size:13px;grid-column:1/2;-webkit-line-clamp:1}[data-look=injector] .mod.open p{-webkit-line-clamp:unset}
+[data-look=injector] .mod .more{font-size:13px;color:#888891}[data-look=injector] .mod:not(.open) .more{display:none}[data-look=injector] .mod .more .link{font-size:13px;color:var(--rose)}
+[data-look=injector] .mod input{width:38px;height:22px;border-radius:99px;background:rgba(255,255,255,.17);grid-row:1/3;grid-column:2}
+[data-look=injector] .mod input::before{left:3px;top:3px;width:16px;height:16px;border-radius:50%;background:#d6d6dc;transition:transform var(--ease)}
+[data-look=injector] .mod input:checked{background:#8b7ff5}[data-look=injector] .mod input:checked::before{background:#fff;transform:translateX(16px)}
+[data-look=injector] #drop{border:0;width:auto;margin:8px 0 0;padding:10px 14px;border-radius:12px;font-weight:500;color:#888891}[data-look=injector] #drop:hover{background:rgba(255,255,255,.055);color:var(--text)}
+[data-look=injector] #over{background:rgba(11,11,12,.88);border:0;font:600 24px/1.3 Geist,sans-serif;color:var(--sun)}
+[data-look=injector] dialog{background:#17171a;border-radius:16px;box-shadow:0 24px 60px rgba(0,0,0,.6)}[data-look=injector] dialog::backdrop{background:rgba(0,0,0,.72)}
+[data-look=injector] dialog h2{font:620 19px/1.3 Geist,sans-serif;letter-spacing:-.02em}[data-look=injector] dialog p{color:#cbcbd1}
+[data-look=injector] dialog input[type=text]{background:var(--raise);border:0;border-radius:11px}[data-look=injector] dialog li,[data-look=injector] .choice{background:none;border-radius:12px;padding:10px 14px;margin:0 -14px}[data-look=injector] dialog .choice{width:calc(100% + 28px)}
+[data-look=injector] .choice:hover{background:rgba(255,255,255,.055)}[data-look=injector] .choice b{font-weight:600;font-size:15px}[data-look=injector] .choice span{font-size:13px}
+[data-look=injector] .places button{box-shadow:none;border-radius:11px;overflow:hidden;opacity:.82}[data-look=injector] .places button:hover{box-shadow:none;opacity:1}[data-look=injector] .places [aria-pressed=true]{opacity:1;box-shadow:0 0 0 2px #17171a,0 0 0 4px var(--sun)}
+[data-look=injector] #say{background:#1f1f22;color:var(--text);border-radius:12px;box-shadow:0 24px 60px rgba(0,0,0,.6);font-weight:500}[data-look=injector] #say.bad{background:#2a1a1a;color:var(--rose)!important}
+[data-look=injector] #lm.home{font-family:Geist,sans-serif;background:rgba(0,0,0,.72)}[data-look=injector] #lm.home .lm-box{border-radius:16px;box-shadow:0 24px 60px rgba(0,0,0,.6);background:#17171a}
+[data-look=injector] #lm.home .lm-head,[data-look=injector] #lm.home .lm-message{background:none}[data-look=injector] #lm.home .lm-head h2{font:620 19px/1.3 Geist,sans-serif}
+[data-look=injector] #lm.home .lm-btn{border-radius:11px;box-shadow:none}[data-look=injector] #lm.home .lm-btn:hover:not(:disabled){background:var(--btn-hover)}[data-look=injector] #lm.home .lm-btn.go,[data-look=injector] #lm.home .lm-btn.go:hover:not(:disabled){background:var(--sun);color:#0b0b0c;box-shadow:none}
+[data-look=injector] #lm.home .lm-sub button,[data-look=injector] #lm.home .lm-sub button.on{background:none;padding-left:0;margin-right:10px}[data-look=injector] #lm.home .lm-keys button.on{background:rgba(255,255,255,.09);border-radius:8px}[data-look=injector] #lm.home .lm-keys button:hover{background:rgba(255,255,255,.055)}
+[data-look=injector] #lm.home .lm-input{background:var(--raise);border:1px solid transparent;border-radius:10px}[data-look=injector] #lm.home .lm-input.bad{border-color:var(--rose)}[data-look=injector] #lm.home .lm-drop{border:1px dashed rgba(255,255,255,.2);border-radius:12px}
+/* two looks to choose from */
+.looks{display:flex;gap:8px;margin:0 0 16px}.looks .b{flex:1}.looks [aria-pressed=true]{outline:2px solid var(--sun);outline-offset:1px}
+</style>
+</head>
+<body>
+<nav id="rail" aria-label="Modpacks">
+  <h2>Modpacks</h2>
+  <div id="packs"></div>
+  <div class="foot">
+    <button class="b" id="new">New modpack</button>
+    <button class="b" id="settings">Settings</button>
+  </div>
+</nav>
+<main>
+  <section id="scene">
+    <canvas id="view"></canvas><img id="photo" alt="" hidden><div id="strip" hidden></div><div id="folk"></div>
+    <div id="names"></div>
+    <div class="top">
+      <div><h1 id="name"></h1><p id="facts"></p></div>
+      <button id="go">Play</button>
+    </div>
+    <p id="nobody" hidden>Nobody lives here yet. Press Play and make a character.</p>
+  </section>
+  <section id="trouble" role="alert" hidden></section>
+  <section id="mods">
+    <div class="head"><h2 id="count"></h2><button class="link" id="save">Edit characters</button><button class="link" id="share">Share</button><button class="link" id="edit">Edit modpack</button></div>
+    <div id="list"></div>
+    <button id="drop">Drop a mod or modpack anywhere, or click to choose a file</button>
+  </section>
+</main>
+<div id="over" hidden>Let go to add it</div>
+<dialog id="ask"></dialog>
+<div id="say" role="status" hidden></div>
+<input type="file" id="file" accept=".js,.zip" hidden><input type="file" id="image" accept="image/*" hidden>
+<script>
+"use strict";
+var KEY = "{{KEY}}", state = null, picked = null, seen = "", $ = function (id) { return document.getElementById(id); };
+function el(tag, props, kids) {
+  var e = document.createElement(tag);
+  Object.keys(props || {}).forEach(function (k) { if (k === "class") e.className = props[k]; else if (k.indexOf("aria-") === 0) e.setAttribute(k, props[k]); else e[k] = props[k]; });
+  (kids || []).forEach(function (c) { if (c !== null && c !== undefined) e.append(c); });
+  return e;
+}
+function button(text, kind, fn) { return el("button", { class: "b " + (kind || ""), textContent: text, onclick: fn, type: "button" }); }
+var quiet;
+var note = $("say");
+function say(text, bad) { ($("ask").open ? $("ask") : document.body).append(note); $("say").textContent = text; $("say").className = bad ? "bad" : ""; $("say").hidden = false; clearTimeout(quiet); quiet = setTimeout(function () { note.hidden = true; }, bad ? 9000 : 4500); }
+function failed(e) { say(e.message || String(e), true); }
+function send(path, body, name) {
+  var h = { "X-Key": KEY }; if (name) h["X-Name"] = encodeURIComponent(name);
+  return fetch(path, { method: "POST", headers: h, body: body }).then(function (r) { if (!r.ok) throw new Error("The mod loader did not answer. Close it and start it again."); return r.json(); })
+    .then(function (a) { if (a.error) throw new Error(a.error); return a; });
+}
+function act(what) { return send("/action", JSON.stringify(what)); }
+function load() {
+  return fetch("/state", { headers: { "X-Key": KEY } }).then(function (r) { return r.json(); }).then(function (s) {
+    var now = JSON.stringify(s); state = s;
+    if (!s.modpacks.some(function (p) { return p.name === picked; })) picked = s.playing || s.last || s.modpacks[0].name;
+    document.documentElement.dataset.look = s.look;
+    if (now !== seen) { seen = now; draw(); }
+  });
+}
+function again() { seen = ""; return load(); }
+function pack() { return state.modpacks.filter(function (p) { return p.name === picked; })[0]; }
+
+/* ---------- pixel places: every modpack gets its own, made from its name ---------- */
+function hash(s) { var h = 2166136261; for (var i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; }
+function dice(seed) { return function () { seed = seed + 0x6D2B79F5 | 0; var t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+var PLACES = [
+  { sky: ["#3f8fd2", "#62aee0", "#92cfea", "#c9ecef"], sun: "#fff3b8", far: "#7fbfae", mid: "#4f9a78", top: "#7ccb58", grass: "#4b9b47", dirt: "#7b5235", deep: "#60402c", grow: "tree", a: "#2f7a45", b: "#4b9b4f", stem: "#5d3f2b" },
+  { sky: ["#40306e", "#78417f", "#c4617b", "#f4a06d"], sun: "#ffe19a", far: "#8a4676", mid: "#613663", top: "#e9b065", grass: "#c98a4a", dirt: "#8f5a3c", deep: "#6e432f", grow: "cactus", a: "#3f7d5a", b: "#5da273", stem: "#3f7d5a" },
+  { sky: ["#46639c", "#6d8fc0", "#a3c0de", "#dcebf5"], sun: "#ffffff", far: "#a9c2dc", mid: "#7d9dc4", top: "#ffffff", grass: "#d3e4f2", dirt: "#6c7fa3", deep: "#54658a", grow: "pine", a: "#2f5c63", b: "#dfeef7", stem: "#4c3b3a" },
+  { sky: ["#14112d", "#221a4a", "#372668", "#553587"], sun: "#e7d9ff", far: "#3d2b6e", mid: "#2b1f55", top: "#a57be0", grass: "#6d4bb0", dirt: "#3b2a63", deep: "#2b1e4b", grow: "crystal", a: "#5fd4e0", b: "#c5f7fb", stem: "#2f8fa8", stars: 1 },
+  { sky: ["#241019", "#4c1a24", "#8c2f2a", "#d8622f"], sun: "#ffd27a", far: "#4d1f28", mid: "#341620", top: "#d27a3a", grass: "#6b3a30", dirt: "#43252a", deep: "#311a20", grow: "stump", a: "#1f1217", b: "#ff9a3c", stem: "#1f1217", stars: 1 },
+  { sky: ["#1b6fa3", "#3597bd", "#69c3cd", "#b4ebdc"], sun: "#fffad0", far: "#4aa3b6", mid: "#2d87a4", top: "#fbe6a8", grass: "#ecc97c", dirt: "#c79a5b", deep: "#a67c48", grow: "palm", a: "#3a9a56", b: "#66c26a", stem: "#8d6238" }];
+function place(name) { return PLACES[hash("place " + name) % PLACES.length]; }
+function paint(cv, name, w, h, ground) {
+  cv.width = w; cv.height = h;
+  var g = cv.getContext("2d"), p = place(name), r = dice(hash(name)), x, y, i;
+  function box(c, a, b, q, s) { g.fillStyle = c; g.fillRect(Math.round(a), Math.round(b), Math.round(q), Math.round(s)); }
+  p.sky.forEach(function (c, k) { var a = ground * k / 4; box(c, 0, a, w, ground / 4 + 1); if (k) for (x = 0; x < w; x += 2) { box(p.sky[k - 1], x, a, 1, 1); box(p.sky[k - 1], x + 1, a + 1, 1, 1); if (x % 4 === 0) box(p.sky[k - 1], x, a + 3, 1, 1); } });
+  if (p.stars) for (i = 0; i < w / 5; i++) box(r() < .3 ? "#fff" : "#b9a9dc", r() * w, r() * ground * .7, 1, 1);
+  var sx = w * (.52 + r() * .2), sy = ground * (.3 + r() * .14), sr = Math.max(4, h * .075); for (y = -sr; y <= sr; y++) { var d = Math.floor(Math.sqrt(sr * sr - y * y)); box(p.sun, sx - d, sy + y, d * 2 + 1, 1); }
+  if (!p.stars) for (i = 0; i < 4; i++) { var cx = r() * w, cy = ground * (.12 + r() * .35), cw = h * (.12 + r() * .14); box("rgba(255,255,255,.75)", cx, cy, cw, 2); box("rgba(255,255,255,.75)", cx + cw * .2, cy - 2, cw * .5, 2); box("rgba(255,255,255,.4)", cx - cw * .2, cy + 2, cw * 1.2, 1); }
+  [[p.far, .60, .17, .021], [p.mid, .79, .12, .034]].forEach(function (l) { var a = r() * 9, b = r() * 9; for (x = 0; x < w; x++) { var top = ground * (l[1] - l[2] * (Math.sin(x * l[3] + a) * .6 + Math.sin(x * l[3] * 2.7 + b) * .3 + Math.sin(x * l[3] * 6.1) * .1)); box(l[0], x, top, 1, ground - top); } });
+  for (x = 4 + r() * 12; x < w; x += 13 + r() * 34) grow(box, p, r, x, ground + 1, h);
+  box(p.dirt, 0, ground, w, h); box(p.grass, 0, ground, w, 4); box(p.top, 0, ground, w, 2);
+  for (x = 0; x < w; x++) { if (r() < .45) box(p.grass, x, ground + 4, 1, 1 + r() * 2); if (r() < .16) box(p.top, x, ground - 1, 1, 1); }
+  for (i = 0; i < w * (h - ground) / 60; i++) box(r() < .75 ? p.deep : p.grass, r() * w, ground + 7 + r() * (h - ground), 2 + r() * 4, 1 + r() * 2);
+}
+function grow(box, p, r, x, y, h) {
+  var s = h * (.16 + r() * .13), i, k = p.grow;
+  if (k === "tree") { box(p.stem, x, y - s * .5, 3, s * .5); [[.62, .8, .3], [.86, .56, .28], [1.05, .3, .22]].forEach(function (q) { box(p.a, x + 1 - s * q[1] / 2, y - s * q[0], s * q[1], s * q[2]); box(p.b, x + 1 - s * q[1] / 2 + 1, y - s * q[0], s * q[1] * .55, 2); }); }
+  if (k === "pine") { box(p.stem, x, y - 4, 2, 4); for (i = 0; i < 4; i++) { var w = s * (.62 - i * .13), t = y - 4 - (i + 1) * s * .24; box(p.a, x + 1 - w / 2, t, w, s * .26); box(p.b, x + 1 - w / 2, t, w * .7, 1); } }
+  if (k === "cactus") { s *= .75; box(p.a, x, y - s, 4, s); box(p.b, x, y - s, 1, s); box(p.a, x - 4, y - s * .6, 4, 2); box(p.a, x - 4, y - s * .8, 2, s * .22); box(p.a, x + 4, y - s * .45, 4, 2); box(p.a, x + 6, y - s * .7, 2, s * .28); }
+  if (k === "crystal") { for (i = 0; i < 3; i++) { var ch = s * (.9 - i * .28), cx = x + [0, 4, -4][i]; for (var j = 0; j < ch; j++) { var cw = Math.min(4, 1 + j / 2); box(p.a, cx + 2 - cw / 2, y - ch + j, cw, 1); box(p.b, cx + 2 - cw / 2, y - ch + j, 1, 1); } box(p.stem, cx + 2, y - ch * .5, 1, ch * .5); } }
+  if (k === "stump") { box(p.a, x, y - s * .9, 3, s * .9); box(p.a, x - 4, y - s * .7, 4, 2); box(p.a, x - 5, y - s * .85, 2, s * .16); box(p.a, x + 3, y - s * .5, 5, 2); if (r() < .6) box(p.b, x + 1, y - s * .3, 1, 2); }
+  if (k === "palm") { for (i = 0; i < s; i++) box(p.stem, x + Math.sin(i / s * 1.5) * 4, y - i, 2, 1); var tx = x + 4, ty = y - s; [[-9, 2], [-7, -2], [5, -2], [7, 2]].forEach(function (q) { for (var j = 0; j < 9; j++) box(j < 4 ? p.b : p.a, tx + q[0] * j / 8, ty + q[1] * j / 8 + j * j / 22, 2, 2); }); }
+}
+/* your characters, photographed on the game's character screen (loader/ingame.js) */
+var SKY = { 6: ["#4aa3e0", "#c9ecf5"], 7: ["#26375f", "#8fb3d9"], 13: ["#3c9ee0", "#c5f0f5"], 16: ["#41518f", "#f0a58f"], 23: ["#3c86d0", "#ffd9b0"], 30: ["#a9b8c4", "#f2ebe2"] };
+function real(p) { return p.picture ? "/picture/" + encodeURIComponent(p.name) + "?" + p.picture : p.background !== null ? "/background/" + p.background : null; }
+function sky(e, n) { e.style.background = SKY[n] ? "linear-gradient(" + SKY[n][0] + "," + SKY[n][1] + " 60%)" : "#000"; return e; }
+function stage() {
+  var p = pack(), scenery = real(p), box = $("scene").getBoundingClientRect(), k = 3, w = Math.ceil(box.width / k), h = Math.ceil(box.height / k), ground = h - 23;
+  $("photo").hidden = !scenery; $("view").hidden = !!scenery; $("strip").hidden = !scenery; sky($("photo"), p.picture ? null : p.background);
+  if (scenery) { $("photo").src = scenery; $("photo").className = p.picture ? "" : "game"; } else paint($("view"), p.name, w, h, ground);
+  var n = p.characters.length, room = Math.min(150, (box.width - 90) / Math.max(1, n)), from = 45 + room / 2;
+  $("folk").textContent = ""; $("names").textContent = "";
+  p.characters.forEach(function (c, i) {
+    var x = Math.round(from + i * room), e = c.photo ? el("img", { src: "/portrait/" + encodeURIComponent(p.name + "|" + c.name) + "?" + c.photo, alt: "" }) : shadow();
+    e.style.left = x - 120 + "px"; e.style.bottom = 23 * k - 13 + "px"; $("folk").append(e);
+    $("names").append(el("div", { class: "who" }, [el("b", { textContent: c.level ? "Lv " + c.level : "New" }), c.name]));
+    $("names").lastChild.style.left = x + "px"; $("names").lastChild.style.top = (ground + 3 + (i % 2 && room < 120 ? 10 : 0)) * k - 3 + "px";
+  });
+  $("nobody").hidden = n > 0;
+}
+/* not photographed yet: only a shape */
+function shadow() { var c = el("canvas", { width: 120, height: 75, title: "Open the character screen once to see this one" }), g = c.getContext("2d"); g.fillStyle = "rgba(18,22,38,.55)"; [[56, 44, 8, 1], [55, 45, 10, 8], [56, 53, 8, 1], [55, 54, 10, 10], [54, 55, 12, 6], [55, 64, 4, 6], [61, 64, 4, 6]].forEach(function (r) { g.fillRect(r[0], r[1], r[2], r[3]); }); return c; }
+
+/* ---------- drawing ---------- */
+function ago(s) {
+  if (!s) return "";
+  var m = (Date.now() / 1000 - s) / 60; if (m < 2) return "just now"; if (m < 90) return Math.round(m) + " minutes ago"; if (m < 1440) return Math.round(m / 60) + " hours ago";
+  return m < 2880 ? "yesterday" : new Date(s * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "long" });
+}
+function long(s) { return s < 5400 ? Math.max(1, Math.round(s / 60)) + (s < 90 ? " minute" : " minutes") : Math.round(s / 3600) + " hours"; }
+var shown = "";
+function draw() {
+  var p = pack(), idle = state.phase === "idle", mine = state.playing === p.name;
+  var rail = $("packs"), at = rail.scrollTop; rail.textContent = "";
+  state.modpacks.forEach(function (q) {
+    var own = real(q), pic = own ? sky(el("img", { src: own, alt: "" }), q.picture ? null : q.background) : el("canvas");
+    if (!own) paint(pic, q.name, 104, 37, 29);
+    rail.append(el("button", { class: "pack", type: "button", "aria-current": String(q.name === picked), onclick: function () { picked = q.name; again(); } }, [pic, el("span", { textContent: q.name })]));
+  });
+  rail.scrollTop = at;
+  $("name").textContent = p.name;
+  $("facts").textContent = mine && !idle ? (state.phase === "starting" ? "Getting the game ready. The first start takes a little longer." : "The game is open") : p.played ? "Played " + ago(p.played) + (p.time > 60 ? ", " + long(p.time) + " in total" : "") : p.characters.length ? "" : "Never played";
+  $("go").textContent = mine && state.phase === "starting" ? "Starting" : mine && state.phase === "playing" ? "Close game" : "Play"; $("go").disabled = !idle && !(mine && state.phase === "playing");
+  var look = JSON.stringify([state.look, p.name, p.picture, p.background, p.characters]); if (look !== shown) { shown = look; stage(); }
+  trouble(p); mods(p);
+}
+function copy(text) {
+  var a = el("textarea", { value: text }); document.body.append(a); a.select(); var ok = document.execCommand("copy"); a.remove();
+  say(ok ? "Copied. Paste it wherever you want to ask for help." : "Copying did not work. Mark the text and press Ctrl+C.", !ok);
+}
+function trouble(p) {
+  var t = $("trouble"), e = state.error, bad = p.problems; t.textContent = ""; t.hidden = !e && !bad.length; if (t.hidden) return;
+  var title, text, row = el("div", { class: "row" });
+  if (bad.length) {
+    var files = bad.map(function (b) { return b.file; }).filter(function (f, i, l) { return l.indexOf(f) === i; }), names = files.map(function (f) { return bad.filter(function (b) { return b.file === f; })[0].name; });
+    title = names.join(" and ") + (names.length > 1 ? " had problems" : " had a problem") + " in the last game"; text = bad.map(function (b) { return b.name + "\n" + b.text; }).join("\n\n");
+    var out = p.mods.filter(function (f) { return files.indexOf(f) === -1; });
+    if (out.length < p.mods.length) row.append(button("Start without " + (names.length > 1 ? "them" : names[0]), "sun", function () { act({ do: "mods", name: p.name, mods: out }).then(function () { return act({ do: "play", name: p.name }); }).then(again).catch(failed); }));
+  } else { title = e.title; text = e.text; if (/not found|distBuild|game folder/i.test(text)) row.append(button("Look for IdleOn again", "sun", function () { act({ do: "find-game" }).then(function () { return act({ do: "forget-error" }); }).then(again).then(function () { say("Found it. Press Play."); }).catch(failed); })); }
+  row.append(button("Copy error", "", function () { copy(title + " (" + p.name + ")\n\n" + text); }), button("Dismiss", "", function () { act({ do: "forget-error", name: p.name }).then(again).catch(failed); }));
+  t.append(el("h3", { textContent: title }), el("pre", { textContent: text, tabIndex: 0 }), row);
+}
+var open = {};
+function mods(p) {
+  var on = state.mods.filter(function (m) { return p.mods.indexOf(m.file) !== -1; }).length, list = $("list"), box = $("mods"), at = box.scrollTop, focus = document.activeElement && document.activeElement.dataset.file;
+  $("count").textContent = !state.mods.length ? "No mods yet" : on === 0 ? "Mods, all switched off" : on === state.mods.length ? "Mods, all switched on" : "Mods, " + on + " of " + state.mods.length + " switched on";
+  list.textContent = "";
+  state.mods.forEach(function (m) {
+    var is = p.mods.indexOf(m.file) !== -1, sw = el("input", { type: "checkbox", checked: is, "aria-label": m.name }); sw.dataset.file = m.file;
+    sw.onchange = function () {
+      var next = p.mods.filter(function (f) { return f !== m.file; }); if (sw.checked) next.push(m.file);
+      act({ do: "mods", name: p.name, mods: next }).then(again).then(function () { if (state.playing === p.name) say("This changes with the next start."); }).catch(failed);
+    };
+    var more = [m.version ? "Version " + m.version : null, m.author ? "by " + m.author : null].filter(Boolean).join(" ");
+    var card = el("div", { class: "mod" + (is ? " on" : "") + (open[m.file] ? " open" : ""), onclick: function (e) { if (e.target === sw || e.target.tagName === "BUTTON") return; open[m.file] = !open[m.file]; again(); } }, [
+      el("h3", { textContent: m.name }), sw, el("p", { textContent: m.description || "No description." }),
+      more || open[m.file] ? el("div", { class: "more" }, [more ? el("span", { textContent: more }) : null, open[m.file] ? el("button", { class: "link", type: "button", textContent: "Delete mod", onclick: function () { gone(m); } }) : null]) : null]);
+    list.append(card); if (focus === m.file) sw.focus();
+  });
+  box.scrollTop = at;
+}
+
+/* ---------- dialogs ---------- */
+function dialog(title, parts) { var d = $("ask"); if (note.parentNode === d) { document.body.append(note); note.hidden = true; } d.textContent = ""; d.append(el("h2", { textContent: title })); parts.forEach(function (x) { if (x) d.append(x); }); if (!d.open) d.showModal(); return d; }
+function shut() { $("ask").close(); }
+$("ask").addEventListener("close", function () { document.body.append(note); });
+function row(buttons) { return el("div", { class: "row" }, buttons); }
+function p_(text, bad) { return el("p", { textContent: text, class: bad ? "bad" : "" }); }
+function sure(title, text, yes, what, then) { dialog(title, [p_(text), row([button("Keep it", "", shut), button(yes, "rose", function () { act(what).then(function () { shut(); return again(); }).then(function () { say(then); }).catch(failed); })])]); }
+function gone(m) { sure("Delete " + m.name + "?", "It leaves every modpack and is removed from this computer. Its items wait in your saves and come back if you add the mod again.", "Delete mod", { do: "delete-mod", file: m.file }, m.name + " deleted."); }
+$("new").onclick = function () {
+  var input = el("input", { type: "text", maxLength: 40, "aria-label": "Name" }), form = el("form", {}, [p_("Every modpack has its own characters and its own copy of the game."), input, row([button("Cancel", "", shut), el("button", { class: "b sun", textContent: "Create modpack" })])]);
+  form.onsubmit = function (e) { e.preventDefault(); act({ do: "create", name: input.value }).then(function (a) { picked = a.name; shut(); return again(); }).then(function () { say("Created. Now switch on the mods you want."); }).catch(failed); };
+  dialog("Name your modpack", [form]); input.focus();
+};
+$("settings").onclick = function () {
+  var c = el("input", { type: "checkbox", checked: state.auto }); c.onchange = function () { act({ do: "auto", on: c.checked }).then(again).catch(failed); };
+  function look(id, text) { var b = button(text, "", function () { act({ do: "look", look: id }).then(function () { shown = ""; return again(); }).then($("settings").onclick).catch(failed); }); b.setAttribute("aria-pressed", String(state.look === id)); return b; }
+  dialog("Settings", [p_("Look"), el("div", { class: "looks" }, [look("injector", "Idleon Injector"), look("pixel", "Pixel")]), el("label", { class: "check" }, [c, "Skip this window and start the last modpack right away"]), p_(""), p_(state.auto ? "This window still opens when something goes wrong. To see it again, open Modpacks and saves in the game." : "In the game, F11 switches fullscreen on and off."),
+    p_("IdleOn: " + (state.source || "not found yet")), row([button("Look for IdleOn again", "", function () { act({ do: "find-game" }).then(again).then(function () { shut(); say("Found: " + state.source); }).catch(failed); }), button("Open mods folder", "", function () { act({ do: "mods-folder" }).catch(failed); }), button("Done", "sun", shut)])]);
+};
+$("edit").onclick = function () {
+  var p = pack(), list = [["Change the background", "Pick a place from the game, or use your own picture.", function () { backgrounds(p); }],
+    ["Get a fresh copy of the game", "Useful after an IdleOn update. Your characters stay.", function () { act({ do: "recopy", name: p.name }).then(function () { shut(); say("The next start makes a fresh copy."); }).catch(failed); }],
+    p.characters.length ? ["Delete all characters", "Start over in this modpack.", function () { sure("Delete all characters?", p.characters.map(function (c) { return c.name; }).join(", ") + " will be gone for good.", "Delete characters", { do: "delete-save", name: p.name }, "Characters deleted."); }] : null,
+    ["Delete modpack", "Its characters and its copy of the game go too. The mods stay.", function () { sure("Delete “" + p.name + "”?", "This also deletes " + (p.characters.length ? "its characters: " + p.characters.map(function (c) { return c.name; }).join(", ") : "its copy of the game") + ".", "Delete modpack", { do: "delete", name: p.name }, "Modpack deleted."); }]];
+  dialog(p.name, list.filter(Boolean).map(function (c) { return el("button", { class: "choice", type: "button", onclick: c[2] }, [el("b", { textContent: c[0] }), el("span", { textContent: c[1] })]); }).concat([row([button("Close", "", shut)])]));
+};
+function backgrounds(p) {
+  dialog("Background of “" + p.name + "”", [state.backgrounds.length ? null : p_("The places from the game show up here once IdleOn is found."), el("div", { class: "places" }, state.backgrounds.map(function (n) {
+    var b = el("button", { type: "button", "aria-label": "Background " + n, "aria-pressed": String(!p.picture && p.background === n), onclick: function () {
+      (p.picture ? act({ do: "remove-picture", name: p.name }) : Promise.resolve()).then(function () { return act({ do: "background", name: p.name, number: n }); }).then(function () { shut(); return again(); }).catch(failed); } }, [sky(el("img", { src: "/background/" + n, alt: "", loading: "lazy" }), n)]);
+    return b;
+  })), row([button("Use my own picture", "", function () { shut(); $("image").click(); }), button("Close", "", shut)])]);
+}
+$("share").onclick = function () {
+  var p = pack(), locked = state.mods.filter(function (m) { return m.private && p.mods.indexOf(m.file) !== -1; });
+  function make(whole) { dialog("Making the file", [p_(whole ? "This can take a minute." : "One moment.")]); act({ do: "export", name: p.name, launcher: whole }).then(function (a) { dialog("Ready to send", [p_(a.file + " (" + Math.max(.1, a.size / 1e6).toFixed(1) + " MB)"), p_(whole ? "Your friend unpacks it and starts IdleOnModLauncher.exe. IdleOn has to be installed with Steam." : "Your friend drops it onto their mod loader."), row([button("Done", "sun", shut)])]); }).catch(function (e) { shut(); failed(e); }); }
+  dialog("Share “" + p.name + "”", [p_("Your characters and the game itself are never in the file."), locked.length ? p_("Left out: " + locked.map(function (m) { return m.name + ". " + m.private; }).join(" "), true) : null,
+    el("button", { class: "choice", type: "button", onclick: function () { make(false); } }, [el("b", { textContent: "Only the modpack" }), el("span", { textContent: "For someone who already has this mod loader." })]),
+    el("button", { class: "choice", type: "button", onclick: function () { make(true); } }, [el("b", { textContent: "Modpack and mod loader" }), el("span", { textContent: "For someone who has neither." })]), row([button("Cancel", "", shut)])]);
+};
+$("go").onclick = function () { act({ do: state.phase === "playing" ? "stop" : "play", name: picked }).then(again).catch(failed); };
+
+/* ---------- the save editor: the same one as in the game (loader/ingame.js) ---------- */
+function encode(v) { return JSON.stringify(v, function (k, x) { return typeof x === "number" && !isFinite(x) ? "__num:" + x : x; }); }
+function decode(text) { return JSON.parse(text, function (k, x) { return typeof x === "string" && x.indexOf("__num:") === 0 ? Number(x.slice(6)) : x; }); }
+var host = window.__saveEditorHost = { name: "", loaded: null, backups: [],
+  state: function () { return act({ do: "read-save", name: host.name }).then(function (a) { var s = decode(a.text); host.loaded = { names: s.names || [], data: s.data || {}, account: s.account || null, mods: s.mods || {} }; return { current: host.name, modpacks: [], mods: [], backups: a.backups }; }); },
+  ask: function (a) { return a.do === "backup" ? Promise.resolve({}) /* writing makes one */ : act({ do: a.do === "export" ? "export-save" : a.do, name: host.name, file: a.file, text: a.text }); },
+  save: { ready: function () { return !!host.loaded; }, get: function () { return decode(encode(host.loaded)); }, encode: encode, decode: decode,
+    replace: function (n) { return act({ do: "write-save", name: host.name, text: encode({ names: n.names, data: n.data, account: n.account || host.loaded.account, mods: n.mods || host.loaded.mods }) }); } },
+  saved: function () { return again().then(function () { say("Saved. The next start uses it."); }); } };
+$("save").onclick = function () {
+  if (state.playing === picked) return say("Close the game first. It would overwrite your changes.", true);
+  host.name = picked; host.loaded = null;
+  if (host.open) return host.open();
+  document.body.append(el("script", { src: "/editor.js", onload: function () { host.open(); } }));
+};
+
+/* ---------- adding files ---------- */
+function take(f) {
+  if (!f) return;
+  if (/^image\//.test(f.type)) return picture(f);
+  say("Reading " + f.name);
+  send("/drop", f, f.name).then(function (a) {
+    note.hidden = true;
+    var fresh = a.mods.filter(function (m) { return !m.same; }), isPack = a.pack !== null;
+    if (!isPack && !fresh.length) { var off = a.mods.filter(function (m) { return pack().mods.indexOf(m.file) === -1; }); if (!off.length) { act({ do: "cancel", token: a.token }); return say("You already have this version of " + a.mods[0].name + "."); } }
+    dialog(isPack ? "Add the modpack “" + a.pack + "”?" : "Add " + (a.mods.length > 1 ? a.mods.length + " mods" : a.mods[0].name) + "?", [
+      a.mods.length ? el("ul", {}, a.mods.map(function (m) { return el("li", {}, [m.name, el("small", { textContent: m.same ? "You already have this version" : m.replaces ? "Replaces your version" + (m.old ? " " + m.old : "") + (m.version ? " with " + m.version : "") : "New" + (m.version ? ", version " + m.version : "") + (m.author ? ", by " + m.author : "") })]); })) : p_("It has no mods in it."),
+      p_("Mods run code in the game. Only add files from people you trust."), isPack ? null : p_("It will be switched on in “" + picked + "”."),
+      row([button("Cancel", "", function () { act({ do: "cancel", token: a.token }); shut(); }), button(isPack ? "Add modpack" : a.mods.length > 1 ? "Add mods" : "Add mod", "sun", function () { act({ do: "install", token: a.token, name: isPack ? null : picked }).then(function (r) { shut(); if (r.name) picked = r.name; return again(); }).then(function () { say(isPack ? "Modpack added." : "Added and switched on."); }).catch(failed); })])]);
+  }).catch(failed);
+}
+function picture(f) {
+  var img = new Image(), url = URL.createObjectURL(f), name = picked;
+  img.onerror = function () { failed(new Error("This picture can't be opened.")); };
+  img.onload = function () { var k = Math.min(1, 1600 / img.width), c = el("canvas", { width: Math.round(img.width * k), height: Math.round(img.height * k) }); c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url); c.toBlob(function (b) { send("/picture", b, name).then(function () { shown = ""; return again(); }).then(function () { say("New picture for “" + name + "”."); }).catch(failed); }, "image/png"); };
+  img.src = url;
+}
+$("drop").onclick = function () { $("file").click(); };
+$("file").onchange = function () { take(this.files[0]); this.value = ""; };
+$("image").onchange = function () { if (this.files[0]) picture(this.files[0]); this.value = ""; };
+var inside = 0;
+function hasFile(e) { return e.dataTransfer && [].indexOf.call(e.dataTransfer.types, "Files") !== -1; }
+addEventListener("dragenter", function (e) { if (hasFile(e)) { e.preventDefault(); inside++; $("over").hidden = false; } });
+addEventListener("dragleave", function () { if (--inside <= 0) { inside = 0; $("over").hidden = true; } });
+addEventListener("dragover", function (e) { if (hasFile(e)) e.preventDefault(); });
+addEventListener("drop", function (e) { e.preventDefault(); inside = 0; $("over").hidden = true; if (e.dataTransfer.files.length > 1) say("One file at a time. Taking the first one."); take(e.dataTransfer.files[0]); });
+var late; addEventListener("resize", function () { clearTimeout(late); late = setTimeout(function () { if (state) stage(); }, 80); });
+load().catch(failed); setInterval(function () { load().catch(function () { /* the launcher is closing */ }); }, 700);
+</script>
+</body>
+</html>
