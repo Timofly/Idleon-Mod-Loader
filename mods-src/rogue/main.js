@@ -1,6 +1,6 @@
 // @name        IdleOn Roguelike
 // @description IdleOn as a roguelike: pick a class, start with nothing, clear real maps with your real character, choose your way between easy and extreme maps, take an item after each, spend your cash in the shop, beat three bosses. The character screen shows the three classes: choose one and press PLAY.
-// @version     0.5.11
+// @version     0.6.0
 // @author      Timo & Claude
 /* Runs inside IdleOn on IdleOn's own dungeon rules (own health, damage, item cards). Everything on screen is read from your running game.
    Your own characters are never loaded: the game only gets three fresh ones, and nothing they do is saved. Untick the mod to play your own. Font: Jersey 15, SIL Open Font License. */
@@ -138,13 +138,14 @@
   var hopping = false;
   function go(w) {
     var m = w.m; R.way = w; R.log.push({ w: R.world, i: w.kind === "boss" ? ROOMS : R.step, m: m, d: w.d, kind: w.kind }); R.prizes = []; R.ways = null; R.route = null;
-    R.room++; R.at = m; R.kind = w.kind; R.state = "travel"; R.waves = null; R.acts = []; R.shots = []; R.ask = null; R.mobs = {}; R.left = 0; R.extra = []; R.show = undefined; R.moved = Date.now(); R.boss = null;
+    R.room++; R.at = m; R.kind = w.kind; R.state = "travel"; R.waves = null; R.acts = []; R.shots = []; R.ask = null; R.mobs = {}; R.left = 0; R.extra = []; R.show = undefined; R.moved = Date.now(); R.boss = null; R.event = null; R.talk = false; if (R.dash) endDash();
     var name = G.CustomLists.h.MapName[m[0]], id = S.getIDForScene(name); G.CurrentMap = m[0]; if (R.inside) R.cash = cash(); R.shop = null; hopping = true; S.switchScene(id, S.createFadeOut(.3, 0), S.createFadeIn(.3, 0)); setTimeout(function () { hopping = false; }, 1200);
   }
   function arrive() {  /* the new map is there: its own mobs leave, ours come */
     hardness(); R.state = "ready"; R.inside = true; G.NONdummies[12] = num(R.cash); hud()._CashDisp = num(R.cash);  /* the game empties the pockets on every map */
     R.safe = Date.now() + 2500; quiet(); if (R.kind === "boss") arena(); else if (R.kind !== "shop") roomy(); var max = A345._customBlock_DungeonStat("HP"); if (!R.cls) G.PlayerHP = max; G.PlayerHP = clamp(num(G.PlayerHP), 1, max); G.PlayerMP = 1 * A345._customBlock_DungeonStat("MP");
-    var nm = String(G.CustomLists.h.MapDispName[R.at[0]]).replace(/_/g, " "); banner = { text: nm, sub: R.kind === "shop" ? "No fight here. Gear up, the boss is next!" : R.kind === "boss" ? title(R.at[1]) : DIFF[R.way.d].name + (R.way.twist ? ". " + TWIST[R.way.twist] : ""), t: Date.now() };
+    var nm = String(G.CustomLists.h.MapDispName[R.at[0]]).replace(/_/g, " "); banner = { text: nm, sub: R.kind === "event" ? "Somebody is waiting for you" : R.kind === "shop" ? "No fight here. Gear up, the boss is next!" : R.kind === "boss" ? title(R.at[1]) : DIFF[R.way.d].name + (R.way.twist ? ". " + TWIST[R.way.twist] : ""), t: Date.now() };
+    if (R.kind === "event") { R.state = "clear"; R.safe = Date.now() + 9e7; R.free = Date.now(); meet(); makeWays(); return; }
     if (R.kind === "shop") { R.state = "clear"; R.safe = Date.now() + 9e7; R.free = Date.now() + 900; makeWays(); return; }
     if (!R.cls) { R.step = 0; choose(R.pick); later(1500, fight); } else later(900, fight);
   }
@@ -182,7 +183,7 @@
 function quiet() { (G.MapMonstersList || []).forEach(function (a) { try { var m = mind(a); if (num(m._TempMonster) !== 1) hush(a, m); } catch (e) { /* not a mob */ } }); }
   function hush(a, m) { G.MonsterAlive[m._MonsterID] = 0; G.MonsterWillDie[m._MonsterID] = 1; G.MonsterRespawnTime[m._MonsterID + num(S.getValueForScene(G.SceneEvents_n, "_NumberOfEnemies")) | 0] = 9e8; a.disableActorDrawing(); a.setXVelocity(0); }
   function choose(c) {
-    R.cls = c; c = R.cls = made(c, roleOf(c)); G.CharacterClass = c.id; G.EquipmentOrder[0][1] = c.weapon; G.EquipmentQuantity[0][1] = 1; G.EquipmentMap[0][1] = noStats(); c.firsts.forEach(function (k) { learn(k); }); note = { text: "Attacks are on your attack bar: press 1", t: Date.now() + 600, ms: 5000 };
+    R.cls = c; c = R.cls = made(c, roleOf(c)); G.CharacterClass = c.id; G.EquipmentOrder[0][1] = c.weapon; G.EquipmentQuantity[0][1] = 1; G.EquipmentMap[0][1] = noStats(); c.firsts.forEach(function (k) { learn(k); }); note = { text: "Press 1 to 6 for your attacks, and Shift to dash", t: Date.now() + 600, ms: 5000 };
     G.PlayerHP = A345._customBlock_DungeonStat("HP");
   }
 
@@ -236,7 +237,7 @@ function quiet() { (G.MapMonstersList || []).forEach(function (a) { try { var m 
       if (kind === "item") { l = Object.keys(T).map(Number).filter(function (n) { return n < 48 && num(T[n][3]) === r && DULL.indexOf(n) === -1 && out.indexOf(n) === -1 && !(r > 2 && num(G.DungItems.h[n]) > 1); }); if (l.length) out.push(pick(l)); return; }
       if (gearCard(id, r, kind === "weapon") && !out.some(function (o) { var q = gearOf(o); return q && (q.key === R.gear[id].key || kind === "gear" && q.slot === R.gear[id].slot); })) { out.push(id); R.gid++; }
     }
-    for (var n = 0; out.length < 3 && n < 90; n++) add(n > 60 ? "item" : out.length < 2 && n < 40 ? way.prize || "item" : pick(["attack", "weapon", "gear", "item", "item"].filter(function (k) { return k !== way.prize; })), Math.min(4, rarity(way.d, boss) + (n > 25 ? 1 : 0)));
+    for (var n = 0; out.length < 3 && n < 90; n++) add(n > 60 ? "item" : out.length < 2 && n < 40 ? way.prize || "item" : pick(["attack", "weapon", "gear", "item", "item"].filter(function (k) { return k !== way.prize; })), Math.min(4, (way.r === undefined ? rarity(way.d, boss) : way.r) + (n > 25 ? 1 : 0)));
     return out;
   }
   /* ---------- weapons and armor: the ones from IdleOn's dungeon, on a card ---------- */

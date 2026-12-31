@@ -30,7 +30,7 @@
         if (d === 3 || d === 2 && Math.random() < .5) w.twist = pick(w.kind === "tough" ? ["swarm", "fury", "thick"] : ["swarm", "fury", "thick", "long"]); else if (Math.random() < .09) w.twist = "gold"; ways.push(w);
       }
     }
-    R.ways = ways; R.route = null; R.stop = n;
+    if (!n.shop && !n.boss) eventWay(ways, n); R.ways = ways; R.route = null; R.stop = n;
   }
   function take(w) {  /* off we go */
     var n = R.stop; if (n.w !== R.world) { R.world = n.w; R.rerolls = 1; } R.step = n.s; R.log = R.log || []; go(w);
@@ -54,6 +54,7 @@
     var c = cv(W, H), g = c.getContext("2d"), L = LOOK[w.m[0]], sky = g.createLinearGradient(0, 0, 0, H), t = [["#4aa6de", "#b5e4f5"], ["#7cc7d8", "#f6e3b4"], ["#7fb2dc", "#e2f1fa"]][R.stop.w]; sky.addColorStop(0, t[0]); sky.addColorStop(1, t[1]); g.fillStyle = sky; g.fillRect(0, 0, W, H); g.imageSmoothingEnabled = true;
     var foot = H - 20; if (L) { var b = asset(L[0] + "bg"), p = asset("Plat" + L[1]), k = W / 1000; if (b) g.drawImage(b, -40 * k * 2, H - 675 * k + 8, 1200 * k, 675 * k); if (p) { g.imageSmoothingEnabled = false; g.drawImage(p, Math.round(W / 2 - L[2] * .5), Math.round(foot - L[3] * .5 - 1), p.width * .5, p.height * .5); } }
     var m; if (w.kind === "shop") { m = art("DungMerchNPC1"); if (m) g.drawImage(m, 96, 8, 74, 82, Math.round(W / 2 - 37), foot - 80, 74, 82); }
+    else if (w.kind === "event") { g.fillStyle = "rgba(20,14,40,.55)"; g.fillRect(0, 0, W, H); }
     else if ((m = mobPic(w.m[1]))) { var want = w.kind === "boss" ? 76 : w.kind === "tough" ? 60 : 38, z = want / Math.max(m.width * .8, m.height); g.imageSmoothingEnabled = z < 1; (w.kind === "map" ? [-46, 0, 46] : [0]).forEach(function (o, i) { var q = z * (i === 1 || w.kind !== "map" ? 1 : .8); g.drawImage(m, Math.round(W / 2 + o - m.width * q / 2), Math.round(foot + 2 - m.height * q), Math.round(m.width * q), Math.round(m.height * q)); }); }
     return c;
   }
@@ -65,8 +66,9 @@
     if (n === 0) { g.clearRect(192, 0, 34, 20); g.save(); g.scale(-1, 1); g.drawImage(f, 49, 0, 34, 25, -226, 0, 34, 25); g.restore(); } if (n === 2) { g.clearRect(182, 0, 26, 19); g.save(); g.scale(-1, 1); g.drawImage(f, 67, 0, 26, 21, -208, 0, 26, 21); g.restore(); }
     for (i = h[1]; i < 54; i++) g.drawImage(f, n === 1 ? 30 : h[3], n === 1 ? Math.max(34, i) : i, 1, 1, h[0], i, h[2], 1);
     function pane(y, hh) { var q = g.createLinearGradient(0, y, 0, y + hh); q.addColorStop(0, PANE[n][0]); q.addColorStop(1, PANE[n][1]); g.fillStyle = q; g.fillRect(32, y, 212, hh); g.fillStyle = "rgba(255,255,255,.28)"; g.fillRect(40, y - 1, 196, 1); g.fillRect(40, y + hh, 196, 1); }
-    fitWord(g, w.kind === "shop" ? "Shop" : String(G.CustomLists.h.MapDispName[w.m[0]]).replace(/_/g, " "), 138, 47, 23, "#ffffff", 200);
+    fitWord(g, w.kind === "shop" ? "Shop" : w.kind === "event" ? "???" : String(G.CustomLists.h.MapDispName[w.m[0]]).replace(/_/g, " "), 138, 47, 23, "#ffffff", 200);
     g.fillStyle = "#17131f"; g.fillRect(32, 60, 212, 112); g.drawImage(preview(w, 208, 108), 34, 62);
+    if (w.kind === "event") { word(g, "?", 138, 146, 84, "#ffe27a"); pane(180, 48); fitWord(g, "Event", 138, 201, 20, "#ffe27a", 200); fitWord(g, "No fight, but a surprise", 138, 220, 16, "#d5dbe6", 202); pane(236, 78); fitWord(g, "Somebody makes you an offer", 138, 262, 18, "#ffffff", 200); fitWord(g, "It can be good. Or not.", 138, 284, 16, "#d5dbe6", 200); g.drawImage(f, 179, 116, 64, 34, 106, 321, 64, 34); return c; }
     if (w.kind !== "shop") {  /* how hard, on a flag in the corner of the picture, and as skulls */
       var name = w.kind === "boss" ? w.d === 3 ? "Extreme" : "Boss" : D.name, col = w.kind === "boss" && w.d === 1 ? DIFF[2].c : D.c; g.font = "20px " + FONT; var tw = Math.ceil(g.measureText(name).width) + 20; g.fillStyle = "#17131f"; g.fillRect(32, 60, tw + 4, 28); g.fillStyle = col; g.fillRect(34, 62, tw, 24); g.fillStyle = "rgba(255,255,255,.3)"; g.fillRect(34, 62, tw, 4); word(g, name, 34 + tw / 2, 81, 20, "#ffffff");
       var sk = art("CaveSkull"), s = w.kind === "boss" ? w.d === 3 ? 5 : 4 : w.d + 1; for (i = 0; i < s && sk; i++) g.drawImage(sk, 242 - 24 * (i + 1), 61, 24, 24);
@@ -88,9 +90,9 @@
     fitWord(g, WORLDS[n.w].name, x + w / 2, y + 27, 18, "#ffe27a", w - 16); var now = n.boss ? k - 1 : n.s, at = function (q) { return y + h - 30 - q * 50; };
     g.fillStyle = "#4b5a96"; g.fillRect(x + 35, at(k - 1), 4, at(0) - at(k - 1)); g.fillStyle = "#ffe27a"; if (now) g.fillRect(x + 35, at(now), 4, at(0) - at(now));
     for (i = 0; i < k; i++) {
-      var old = (R.log || []).filter(function (q) { return q.w === n.w && q.i === i; })[0], cy = at(i), c = old ? old.kind === "shop" ? "#ffe27a" : DIFF[old.d].c : i === now ? "#ffffff" : "#4b5a96", s = i === now ? 21 : 17; g.fillStyle = "#17131f"; g.fillRect(x + 37 - s - 2, cy - s - 2, s * 2 + 4, s * 2 + 4); g.fillStyle = c; g.fillRect(x + 37 - s, cy - s, s * 2, s * 2); g.fillStyle = "#24243c"; g.fillRect(x + 37 - s + 3, cy - s + 3, s * 2 - 6, s * 2 - 6);
-      var p = i === k - 1 ? kept["mob" + WORLDS[n.w].boss[1]] || (kept["mob" + WORLDS[n.w].boss[1]] = mobPic(WORLDS[n.w].boss[1])) : i === k - 2 ? art("Cash_x1") : old ? old.pic || (old.pic = mobPic(old.m[1])) : null; if (p) { var z = fitTo(p, s * 2 - 8); g.globalAlpha = i > now ? .75 : 1; g.drawImage(z, x + 37 - s + 4, cy - s + 4); g.globalAlpha = 1; } else word(g, i === now ? "?" : String(i + 1), x + 37, cy + 7, 20, i === now ? "#ffffff" : "#7d88b8");
-      fitWord(g, i === k - 1 ? "Boss" : i === k - 2 ? "Shop" : old ? DIFF[old.d].name : i === now ? "You go here" : "Map " + (i + 1), x + 64, cy + 5, 16, i === now ? "#ffffff" : old ? c : "#8f98bf", w - 70, "left");
+      var old = (R.log || []).filter(function (q) { return q.w === n.w && q.i === i; })[0], cy = at(i), c = old ? old.kind === "shop" || old.kind === "event" ? "#ffe27a" : DIFF[old.d].c : i === now ? "#ffffff" : "#4b5a96", s = i === now ? 21 : 17; g.fillStyle = "#17131f"; g.fillRect(x + 37 - s - 2, cy - s - 2, s * 2 + 4, s * 2 + 4); g.fillStyle = c; g.fillRect(x + 37 - s, cy - s, s * 2, s * 2); g.fillStyle = "#24243c"; g.fillRect(x + 37 - s + 3, cy - s + 3, s * 2 - 6, s * 2 - 6);
+      var p = i === k - 1 ? kept["mob" + WORLDS[n.w].boss[1]] || (kept["mob" + WORLDS[n.w].boss[1]] = mobPic(WORLDS[n.w].boss[1])) : i === k - 2 ? art("Cash_x1") : old && old.kind !== "event" ? old.pic || (old.pic = mobPic(old.m[1])) : null; if (p) { var z = fitTo(p, s * 2 - 8); g.globalAlpha = i > now ? .75 : 1; g.drawImage(z, x + 37 - s + 4, cy - s + 4); g.globalAlpha = 1; } else word(g, i === now || old ? "?" : String(i + 1), x + 37, cy + 7, 20, i === now ? "#ffffff" : "#7d88b8");
+      fitWord(g, i === k - 1 ? "Boss" : i === k - 2 ? "Shop" : old ? old.kind === "event" ? "Event" : DIFF[old.d].name : i === now ? "You go here" : "Map " + (i + 1), x + 64, cy + 5, 16, i === now ? "#ffffff" : old ? c : "#8f98bf", w - 70, "left");
     }
   }
   function paintRoute(g) {
@@ -104,14 +106,14 @@
   /* ---------- buttons after a map ---------- */
   var btnPics = {};
   function buttons() {
-    if (!R || !R.cls || R.state !== "clear" || R.ask || R.route || R.shop || menuOpen() || !R.ways || Date.now() - R.free < 700) return [];
-    var l = []; if (R.prizes.length) l.push({ t: R.prizes.length > 1 ? "Take your items (" + R.prizes.length + ")" : R.prizes[0].text, w: 214, pic: "item", f: takePrize }); if (R.kind === "shop") l.push({ t: "Open the shop", w: 190, pic: "cash", f: shop }); l.push({ t: "Choose where to go next", w: 270, pic: "go", f: openRoute });
+    if (!R || !R.cls || R.state !== "clear" || R.ask || R.route || R.shop || R.talk || menuOpen() || !R.ways || Date.now() - R.free < 700) return [];
+    var l = []; if (R.prizes.length) l.push({ t: R.prizes.length > 1 ? "Take your items (" + R.prizes.length + ")" : R.prizes[0].text, w: 214, pic: "item", f: takePrize }); if (R.event && !R.event.done) l.push({ t: R.event.e.who === "Giftmas_Blobulyte" ? "Look at the present" : "Talk to " + calledName(R.event.e), w: 270, pic: "talk", f: openTalk }); if (R.kind === "shop") l.push({ t: "Open the shop", w: 190, pic: "cash", f: shop }); l.push({ t: "Choose where to go next", w: 270, pic: "go", f: openRoute });
     var all = l.reduce(function (a, b) { return a + b.w + 14; }, -14), x = 480 - all / 2; l.forEach(function (b) { b.x = Math.round(x); b.y = 422; b.h = 42; x += b.w + 14; }); return l;
   }
   function takePrize() { var q = R.prizes[0]; askCards(q.ids, function (id) { R.free = 0; if (id === null) return; gained(id); R.prizes = R.prizes.filter(function (p) { return p !== q; }); }); if (q.way) R.ask.prize = q; }
   function paintButtons(g) {
     var m = mouse(), now = Date.now(); buttons().forEach(function (b, i) {
-      var key = b.t + b.w; if (!btnPics[key]) btnPics[key] = button(b.w, b.h, b.t, b.pic === "item" ? art("DungRNG4_x1") : b.pic === "cash" ? art("Cash_x1") : art("CaveSkull")); var on = m.x > b.x && m.x < b.x + b.w && m.y > b.y && m.y < b.y + b.h, y = b.y - (on ? 3 : 0) - (!i && !on ? Math.round(Math.max(0, Math.sin(now / 260)) * 3) : 0); g.imageSmoothingEnabled = false; g.drawImage(btnPics[key], b.x, y); if (on) { g.fillStyle = "rgba(255,255,255,.22)"; g.fillRect(b.x + 3, y + 3, b.w - 6, b.h - 10); } });
+      var key = b.t + b.w; if (!btnPics[key]) btnPics[key] = button(b.w, b.h, b.t, b.pic === "item" ? art("DungRNG4_x1") : b.pic === "cash" ? art("Cash_x1") : b.pic === "talk" ? person(R.event.e.who).f[0] : art("CaveSkull")); var on = m.x > b.x && m.x < b.x + b.w && m.y > b.y && m.y < b.y + b.h, y = b.y - (on ? 3 : 0) - (!i && !on ? Math.round(Math.max(0, Math.sin(now / 260)) * 3) : 0); g.imageSmoothingEnabled = false; g.drawImage(btnPics[key], b.x, y); if (on) { g.fillStyle = "rgba(255,255,255,.22)"; g.fillRect(b.x + 3, y + 3, b.w - 6, b.h - 10); } });
   }
   function mouse() { return { x: num(S.getMouseX()), y: num(S.getMouseY()) }; }
   /* where a click really was; the game itself only knows the place of the last frame */
@@ -135,7 +137,8 @@
         if (m.x > 6 && m.x < 110 && m.y > 44 && m.y < 76 && !R.route) { if (eat(e)) R.book = true; return; }
         if (R.ask) { if (R.ask.open && R.ask.prize && R.rerolls > 0 && inside(m, rerollAt()) && eat(e)) reroll(); return; }
         if (R.state === "fight" && again_(m)) { eat(e); return; }
-        if (R.state !== "clear" || R.shop) return;
+        if (R.talk) { if (m.y > 474) return; if (eat(e)) talkClick(m); return; }
+        if (R.state !== "clear" || R.shop) return; if (R.event && !R.route && !R.event.done && onPerson(m)) { if (eat(e)) openTalk(); return; }
         if (R.route) { if (m.y > 474) return; } else { hit = buttons().filter(function (b) { return inside(m, b); })[0]; if (!hit) return; }
         if (!eat(e)) return; if (hit) hit.f(); else if (m.x > 904 && m.y < 58) { R.route = null; R.free = 0; } else if (R.route.over >= 0 && Date.now() - R.route.t > 350) take(R.ways[R.route.over]);
       } catch (x) { fail(x); }
