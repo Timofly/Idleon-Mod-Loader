@@ -33,6 +33,7 @@ IdleOn as a roguelike. Start with nothing, get stronger after every map, and los
 - Choose your way after every map. Harder maps give better items.
 - Every enemy has its own attacks, with a warning before they hit
 - Attacks can be upgraded and have an ultimate at the end
+- Some weapons have Lifesteal and heal you with every kill
 - Four difficulties, from Easy to Nightmare
 - Flurbos from every run buy better classes
 

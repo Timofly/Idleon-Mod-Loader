@@ -1,6 +1,6 @@
 // @name        IdleOn Roguelike
 // @description IdleOn as a roguelike: pick a class, start with nothing, clear real maps with your real character, choose your way between easy and extreme maps, take an item after each, spend your cash in the shop, beat three bosses. The character screen shows the three classes: choose one and press PLAY.
-// @version     0.5.9
+// @version     0.5.10
 // @author      Timo & Claude
 /* Runs inside IdleOn on IdleOn's own dungeon rules (own health, damage, item cards). Everything on screen is read from your running game.
    Your own characters are never loaded: the game only gets three fresh ones, and nothing they do is saved. Untick the mod to play your own. Font: Jersey 15, SIL Open Font License. */
@@ -240,12 +240,18 @@ function quiet() { (G.MapMonstersList || []).forEach(function (a) { try { var m 
   function gearCard(id, r, weapon, slots) {
     R.gear = R.gear || {}; if (weapon) {  /* a quick one hits softer, a heavy one swings slower */
       var l = steps(), t = Math.floor(clamp((R.world + (R.kind === "boss" ? .5 : 0)) * 6 + 3.6 + r * 1.5 + Math.random(), 0, 29)), v = pick([0, 0, 1, -1]), d = num(itemDef(l[t]).Weapon_Power), wp = Math.round(d * (v > 0 ? .86 : v < 0 ? 1.18 : 1)), have = own("Weapon_Power"); if (wp < have * (v > 0 ? .9 : 1) || !v && wp <= have) return false;
-      card(id, itemDef(l[t]).displayName, r, "_", asset(l[t] + "_x1")); R.gear[id] = { slot: 1, key: l[t], mods: { Weapon_Power: wp - d, Speed: 1.4 * v } }; return true;
+      card(id, itemDef(l[t]).displayName, r, "_", asset(l[t] + "_x1")); R.gear[id] = { slot: 1, key: l[t], mods: { Weapon_Power: wp - d, Speed: 1.4 * v, Lifesteal: Math.random() < .25 ? LEECH[r] : 0 } }; return true;
     }
     function gives(s, r) { return Math.max(1, Math.round(GIVES[s][r] * (s === "WIS" ? 1 + R.world * .5 : s === "STR" ? 1 + R.world : 1))); }
     var free = ARMOR.filter(function (q) { if (slots && slots.indexOf(q[1]) === -1) return false; var w = (R.worn || {})[q[1]]; return w === undefined || w < r + R.world * 2; }); if (!free.length) return false; var q = pick(free), key = "DungEquipment" + q[0] + r, base = itemDef(key), m = {}, two; m[q[2]] = gives(q[2], r);
     if (Math.random() < .35 + .15 * r) { two = pick(ARMOR.filter(function (z) { return z !== q; }))[2]; m[two] = Math.max(1, Math.round(gives(two, r) * .45)); }  /* a second bonus: that is what you may lose with the next one */
     ARMOR.forEach(function (z) { if (num(base[z[2]])) m[z[2]] = num(m[z[2]]) - num(base[z[2]]); }); card(id, base.displayName.replace(/\|/g, "_"), r, "_", asset(key + "_x1")); R.gear[id] = { slot: q[1], key: key, mods: m, r: r + R.world * 2 }; return true;
+  }
+  /* some weapons have Lifesteal: every kill heals this many percent of your max HP. What is less than 1 HP is kept for the next kill */
+  var LEECH = [1, 2, 2, 3, 4], gains = [];
+  function leech(q) {
+    var p = own("Lifesteal"), max = A345._customBlock_DungeonStat("HP"), n; if (!p || G.PlayerHP <= 0) return; if (num(G.PlayerHP) >= max) { R.blood = 0; return; }
+    R.blood = num(R.blood) + max * p / 100; n = Math.min(Math.floor(R.blood + 1e-6), Math.ceil(max - num(G.PlayerHP))); if (n < 1) return; R.blood -= n; G.PlayerHP = Math.min(max, num(G.PlayerHP) + n); gains.push({ n: n, t: Date.now() });
   }
   function wear(g) { G.EquipmentOrder[0][g.slot] = g.key; G.EquipmentQuantity[0][g.slot] = 1; var s = noStats(); Object.keys(g.mods).forEach(function (k) { s.h[k] = g.mods[k]; }); if (g.r !== undefined) { R.worn = R.worn || {}; R.worn[g.slot] = g.r; } G.EquipmentMap[0][g.slot] = s; }
   function gained(id) { if (id >= 220) wear(R.gear[id]); else if (id >= 100) { Object.keys(IDS).forEach(function (k) { if (IDS[k] === id) learn(k); }); }}
