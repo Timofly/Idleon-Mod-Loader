@@ -60,6 +60,7 @@ dialog:has(.places){width:min(720px,94vw)}
 #nobody{position:absolute;left:26px;bottom:14px;font-weight:600;text-shadow:1px 1px 0 #0c0e1e,0 0 4px #0c0e1e}
 
 /* what went wrong */
+#news{background:#24425c;border-bottom:3px solid #141a2b;padding:13px 26px 15px}#news h3{font-size:16px}#news p{margin:4px 0 11px}
 #trouble{background:#4b1e2d;border-bottom:3px solid #141a2b;padding:13px 26px 15px}
 #trouble h3{font-size:16px}
 #trouble pre{font:12.5px/1.45 Consolas,monospace;margin:8px 0 10px;padding:9px 11px;background:#2d101a;color:#ffdfe4;max-height:92px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text}
@@ -151,6 +152,7 @@ html[data-look=injector]{--ink:#0b0b0c;--slate:#17171a;--raise:rgba(255,255,255,
 [data-look=injector] #go:disabled{background:var(--raise);color:rgba(242,242,244,.55);box-shadow:none}
 [data-look=injector] .who{color:#cbcbd1;font-weight:500;text-shadow:none;font-size:12px;line-height:1.25}[data-look=injector] .who b{color:var(--soft);font-weight:500}
 [data-look=injector] #nobody{left:40px;font-weight:400;color:var(--soft);text-shadow:none}
+[data-look=injector] #news{background:rgba(255,255,255,.05);border:0;margin:0 26px 12px;padding:14px;border-radius:13px}[data-look=injector] #news h3{font-weight:600;font-size:15px}
 [data-look=injector] #trouble{background:rgba(255,138,128,.07);border:0;margin:0 26px;padding:14px;border-radius:13px}
 [data-look=injector] #trouble h3{color:var(--rose);font-weight:600;font-size:15px}[data-look=injector] #trouble pre{background:none;padding:0;color:#cbcbd1}
 [data-look=injector] #mods{padding:18px 26px 26px}
@@ -203,6 +205,7 @@ html[data-look=injector]{--ink:#0b0b0c;--slate:#17171a;--raise:rgba(255,255,255,
     <p id="nobody" hidden>Nobody lives here yet. Press Play and make a character.</p>
   </section>
   <section id="trouble" role="alert" hidden></section>
+  <section id="news" role="status" hidden></section>
   <section id="mods">
     <div class="head"><h2 id="count"></h2><button class="link" id="save">Edit characters</button><button class="link" id="share">Share</button><button class="link" id="edit">Edit modpack</button></div>
     <div id="list"></div>
@@ -320,11 +323,34 @@ function draw() {
   $("facts").textContent = mine && !idle ? (state.phase === "starting" ? "Getting the game ready. The first start takes a little longer." : "The game is open") : p.played ? "Played " + ago(p.played) + (p.time > 60 ? ", " + long(p.time) + " in total" : "") : p.characters.length ? "" : "Never played";
   $("go").textContent = mine && state.phase === "starting" ? "Starting" : mine && state.phase === "playing" ? "Close game" : "Play"; $("go").disabled = !idle && !(mine && state.phase === "playing");
   var look = JSON.stringify([state.look, p.name, p.picture, p.background, p.characters]); if (look !== shown) { shown = look; stage(); }
-  trouble(p); mods(p);
+  trouble(p); news(p); mods(p);
 }
 function copy(text) {
   var a = el("textarea", { value: text }); document.body.append(a); a.select(); var ok = document.execCommand("copy"); a.remove();
   say(ok ? "Copied. Paste it wherever you want to ask for help." : "Copying did not work. Mark the text and press Ctrl+C.", !ok);
+}
+/* IdleOn was updated. Every modpack keeps its own copy of the game until you want the new one. */
+function numbers(u) { return u.from && u.to > u.from ? " (" + u.from + " to " + u.to + ")" : ""; }
+function news(p) {
+  var n = $("news"), u = p.update; n.textContent = ""; n.hidden = !u || u.kept || state.phase !== "idle"; if (n.hidden) return;
+  n.append(el("h3", { textContent: "There is a newer IdleOn" + numbers(u) }));
+  if (!u.ok) return n.append(p_("This mod loader can't use it yet, so “" + p.name + "” stays on its version and keeps working."), row([button("OK", "", function () { keep(p); })]));
+  n.append(p_("“" + p.name + "” still uses the older one. Your characters stay either way."), row([button("Update this modpack", "sun", function () { update(p); }), button("Keep this version", "", function () { keep(p); })]));
+}
+function keep(p) { act({ do: "keep-version", name: p.name }).then(again).then(function () { say("It stays as it is. You can still update under Edit modpack."); }).catch(failed); }
+function update(p) {
+  var u = p.update; if (u && !u.ok) return keep(p);
+  dialog((u ? "Update “" : "Fresh copy for “") + p.name + "”?", [p_("Your characters stay, and a backup of them is made first."), u ? p_("Mods may need an update of their own before they work with a new IdleOn. If something breaks, Edit modpack takes you back to the old version.") : null,
+    row([button("Cancel", "", shut), button(u ? "Update" : "Make a fresh copy", "sun", function () {
+      dialog(u ? "Updating" : "Copying", [p_("Copying the game. This can take a minute.")]);
+      act({ do: "update-game", name: p.name }).then(function () { shut(); return again(); }).then(function () { say(u ? "Updated. Your characters are still here." : "Done. Your characters are still here."); }).catch(function (e) { shut(); failed(e); });
+    })])]);
+}
+function back(p) {
+  function go(old) { act({ do: "go-back", name: p.name, save: old }).then(function () { shut(); return again(); }).then(function () { say("“" + p.name + "” is back on the old version."); }).catch(failed); }
+  dialog("Go back to the old version?", [p_("Which characters do you want? A backup of today's is made first."),
+    el("button", { class: "choice", type: "button", onclick: function () { go(false); } }, [el("b", { textContent: "As they are now" }), el("span", { textContent: "Keeps everything since the update. Things that only exist in the newer IdleOn may cause trouble." })]),
+    el("button", { class: "choice", type: "button", onclick: function () { go(true); } }, [el("b", { textContent: "As they were before the update" }), el("span", { textContent: "From " + new Date(p.old.time * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "long" }) + ". The safest choice if the game doesn't start anymore." })]), row([button("Cancel", "", shut)])]);
 }
 function trouble(p) {
   var t = $("trouble"), e = state.error, bad = p.problems; t.textContent = ""; t.hidden = !e && !bad.length; if (t.hidden) return;
@@ -379,7 +405,8 @@ $("settings").onclick = function () {
 };
 $("edit").onclick = function () {
   var p = pack(), list = [["Change the background", "Pick a place from the game, or use your own picture.", function () { backgrounds(p); }],
-    ["Get a fresh copy of the game", "Useful after an IdleOn update. Your characters stay.", function () { act({ do: "recopy", name: p.name }).then(function () { shut(); say("The next start makes a fresh copy."); }).catch(failed); }],
+    p.update ? ["Update to the newer IdleOn", "Your characters stay.", function () { update(p); }] : ["Get a fresh copy of the game", "If the game is broken. Your characters stay.", function () { update(p); }],
+    p.old ? ["Go back to the old IdleOn version", "The one this modpack had before the update.", function () { back(p); }] : null,
     p.characters.length ? ["Delete all characters", "Start over in this modpack.", function () { sure("Delete all characters?", p.characters.map(function (c) { return c.name; }).join(", ") + " will be gone for good.", "Delete characters", { do: "delete-save", name: p.name }, "Characters deleted."); }] : null,
     ["Delete modpack", "Its characters and its copy of the game go too. The mods stay.", function () { sure("Delete “" + p.name + "”?", "This also deletes " + (p.characters.length ? "its characters: " + p.characters.map(function (c) { return c.name; }).join(", ") : "its copy of the game") + ".", "Delete modpack", { do: "delete", name: p.name }, "Modpack deleted."); }]];
   dialog(p.name, list.filter(Boolean).map(function (c) { return el("button", { class: "choice", type: "button", onclick: c[2] }, [el("b", { textContent: c[0] }), el("span", { textContent: c[1] })]); }).concat([row([button("Close", "", shut)])]));

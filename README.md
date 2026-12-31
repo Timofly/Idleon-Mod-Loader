@@ -77,7 +77,14 @@ The Idleon Injector only works on Windows. Everything else is the same.
 
 ### After an IdleOn update
 
-Use **Edit modpack**, then **Get a fresh copy of the game**. On a Mac, replace `app.asar` first.
+Every modpack has its own copy of the game, so an update can't break it. When there is a newer IdleOn on your computer, the mod loader tells you and you choose:
+
+- **Update this modpack** gives it the newer game. Your characters stay, and a backup of them is made first.
+- **Keep this version** leaves it as it is. You won't be asked again until the next update.
+
+If something doesn't work afterwards, **Edit modpack**, then **Go back to the old IdleOn version**. The mod loader keeps the previous copy of the game for this. New modpacks always start with the newest version.
+
+Mods, the Idleon Injector and the mod loader itself may need an update of their own after a big IdleOn update. On a Mac, replace `app.asar` first.
 
 ### Without the .exe
 

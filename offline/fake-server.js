@@ -272,6 +272,8 @@
     voteCategories: [0, 1, 2, 3], voteCat2: [0, 1, 2, 3]
   };
   function serverVar(name, fallback) {
+    /* the game only starts if the server names its own version: the mod loader has read it out of the game (core.py) */
+    if (name === "GameVERSION" && window.IDLEON_GAME_VERSION > 0) return window.IDLEON_GAME_VERSION;
     return Object.prototype.hasOwnProperty.call(VARS, name) ? clone(VARS[name]) : fallback;
   }
 

@@ -95,7 +95,7 @@ class Home:
                 packs.append({"name": name, "mods": pack["mods"], "characters": people,
                               "played": pack.get("played"), "time": pack.get("time", 0),
                               "background": self.chosen_background(name), "picture": int(os.path.getmtime(picture)) if picture else None,
-                              "problems": launcher.problems.get(name, [])})
+                              "problems": launcher.problems.get(name, []), "update": launcher.updates.get(name), "old": pack.get("old")})
             last = launcher.data.get("last")
             return {"backgrounds": list(self.scenery), "phase": self.phase, "playing": self.playing, "error": self.error, "modpacks": packs,
                     "last": last if last in launcher.data["modpacks"] else None, "mods": launcher.mods(),
@@ -156,9 +156,19 @@ class Home:
         elif what == "delete-save":
             self.not_playing(name)
             launcher.delete_save(name)
-        elif what == "recopy":
+        elif what in ("update-game", "go-back"):
             self.not_playing(name)
-            launcher.reset_copy(name)
+            launcher.instance_path(name)  # checks that the modpack exists
+            if not self.busy.acquire(timeout=10):
+                raise core.LauncherError("One moment, the mod loader is still busy.")
+            try:
+                if what == "update-game":
+                    return {"version": launcher.update_game(name)}
+                launcher.go_back(name, bool(data.get("save")))
+            finally:
+                self.busy.release()
+        elif what == "keep-version":
+            launcher.keep_version(name)
         elif what == "delete-mod":
             self.not_playing(self.playing)
             launcher.delete_mod(str(data["file"]))
@@ -240,7 +250,7 @@ class Home:
     def play(self, name):
         launcher = self.launcher
         launcher.instance_path(name)  # checks that the modpack exists
-        if not self.busy.acquire(blocking=False):
+        if not self.busy.acquire(timeout=10):  # looking for updates takes a second
             return
         self.phase, self.playing, self.error, self.called = "starting", name, None, False
 
@@ -326,9 +336,17 @@ class Home:
     def run(self):
         """In the background, as long as the window is open."""
         self.find_scenery()
+        looked = 0
         while not self.done:
             try:
                 self.watch()
+                if self.phase == "idle" and time.monotonic() - looked > 30:  # Steam may update IdleOn while this window is open
+                    looked = time.monotonic()
+                    if self.busy.acquire(blocking=False):
+                        try:
+                            self.launcher.look_for_updates()
+                        finally:
+                            self.busy.release()
             except Exception as error:  # the watch must go on, whatever a file or a process does
                 self.error = {"title": "Something went wrong", "text": str(error)}
             time.sleep(0.3)

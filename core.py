@@ -1,5 +1,5 @@
 """Logic of the launcher (no window code here)."""
-import base64, functools, io, json, os, re, shutil, socket, stat, struct, subprocess, sys, threading, time, uuid, zipfile
+import base64, functools, hashlib, io, json, os, re, shutil, socket, stat, struct, subprocess, sys, threading, time, uuid, zipfile
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
 TAG = b'<script src="modloader/loader.js" data-idleon-modloader></script>'
@@ -19,6 +19,7 @@ OLD_PATCH = re.compile(rb'window\.__idleon_cheats__=\w+;')
 # content mods (new maps, monsters, items) need the game's own classes: the copy's N.js hands them out
 CLASSES_AT = re.compile(rb'(\b\w+)\.ApplicationMain\s*?=')
 CLASSES_TAG = b"window.__idleonClasses="
+VERSION_AT = re.compile(rb'(\d+)==[\w$.]+\(\s*"GameVERSION"\s*\)')
 # scripts and styles from the internet: useless offline, and the page never needs to ask for them
 EXTERNAL = re.compile(rb'<script [^>]*src="https?://[^>]*>\s*</script>|<link\s[^>]*href="https?://[^>]*>', re.I)
 INJECTOR_EXE = "InjectCheatsUI.exe"
@@ -34,9 +35,9 @@ KEEP_BACKUPS = 20
 MAX_PACKAGE = 400_000_000
 MOD_FILES = {".js", ".json", ".txt", ".css", ".pack", ".bin", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg",
              ".mp3", ".ogg", ".wav", ".woff", ".woff2", ".ttf"}
-LAUNCHER_PARTS = ("IdleOnModLoader.exe", "app.py", "core.py", "home.py", "launcher.py", "Start Mod Loader.bat", "Start Mod Loader.command", "README.md",
+LAUNCHER_PARTS = ("IdleOnModLoader.exe", "IdleOnModLauncher.exe", "app.py", "core.py", "home.py", "launcher.py", "Start Mod Loader.bat", "Start Mod Loader.command", "README.md",
                   "loader", "offline", "injector")
-INSTALL_VERSION = 1            # raise it when prepare() changes what it does to the game copy
+INSTALL_VERSION = 2            # raise it when prepare() changes what it does to the game copy
 BRIDGE = "lib/firebase.js"     # the online connection: the fake server takes its place
 _SAVE_LOCK = threading.Lock()
 
@@ -45,8 +46,8 @@ class LauncherError(Exception):
     pass
 
 
-def check_source(path):
-    """The game: a 'distBuild' folder, or the app.asar of an IdleOn installed with Steam (distBuild is packed inside)."""
+def _read_code(path):
+    """The game's code. path: a 'distBuild' folder, or the app.asar of an IdleOn installed with Steam (distBuild is packed inside)."""
     if path.lower().endswith(".asar"):
         with open(path, "rb") as f:
             files = dict(_asar_files(f))
@@ -63,8 +64,35 @@ def check_source(path):
                 raise LauncherError("Choose the 'distBuild' folder. Missing: static/game/" + name)
         with open(os.path.join(game, "N.js"), "rb") as f:
             code = f.read()
-    if any(s not in code for s in SIGNATURES):
-        raise LauncherError("This N.js differs from the analysed version. The loader needs an update.")
+    return code
+
+
+def check_source(path):
+    if any(s not in _read_code(path) for s in SIGNATURES):
+        raise LauncherError("This IdleOn version is not supported yet. The mod loader needs an update.")
+
+
+def _clean(code):
+    """Take launcher 0.4's change out of the copy's N.js (the injector patches it itself, in memory)
+    and let content mods reach the game's classes."""
+    code = OLD_PATCH.sub(b"", code)
+    return code if CLASSES_TAG in code else CLASSES_AT.sub(lambda m: CLASSES_TAG + m[1] + b";" + m[0], code, count=1)
+
+
+def _game_version(code):
+    """The number the game wants to hear from its server. It goes up with every bigger update."""
+    return max((int(n) for n in VERSION_AT.findall(code) if int(n) < 9999), default=0)
+
+
+def _game_file(path):
+    return path if path.lower().endswith(".asar") else os.path.join(path, "static", "game", "N.js")
+
+
+def game_info(path):
+    """Which IdleOn this is. Two copies of the same version have the same id, also when one is already prepared for mods."""
+    code = _read_code(path)
+    return {"id": hashlib.sha256(_clean(code)).hexdigest()[:16], "version": _game_version(code),
+            "ok": all(s in code for s in SIGNATURES), "time": int(os.path.getmtime(_game_file(path)))}
 
 
 def _asar_files(f):
@@ -198,15 +226,17 @@ class Launcher:
         self.injector = None  # the running injector program
         self.current = None   # the modpack that is being played
         self.next = None      # the modpack the menu in the game asked for; the window code switches to it
+        self.updates = {}        # {modpack: a newer IdleOn}, see look_for_updates
         self.page_seen = False
         self.problems = {}    # modpack: what its mods did wrong in the last game
         self.lock = threading.RLock()
 
     def save(self):
-        tmp = self.settings_file + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(self.data, f, indent=2)
-        os.replace(tmp, self.settings_file)
+        with self.lock:
+            tmp = self.settings_file + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(self.data, f, indent=2)
+            os.replace(tmp, self.settings_file)
 
     # ----- mods -----
     def mods(self):
@@ -397,7 +427,7 @@ class Launcher:
     def delete_save(self, name):
         if name == self.current:
             self.stop()
-        for path in (self.save_path(name), self.save_path(name) + ".bak"):
+        for path in (self.save_path(name), self.save_path(name) + ".bak", self._save_before(name)):
             if os.path.isfile(path):
                 os.remove(path)
         _remove_tree(os.path.join(self.root, "portraits", name))
@@ -426,10 +456,185 @@ class Launcher:
             return True
         return False
 
-    def reset_copy(self, name):
+    # ----- a new version of IdleOn: every modpack keeps its own until the player wants the new one -----
+    def _known(self, path):
+        """game_info, but the file is only read again when it has changed."""
+        file, cache = _game_file(path), self.data.setdefault("games", {})
+        mark = _mark(file)
+        old = cache.get(path)
+        if not old or old["mark"] != mark:
+            info = game_info(path)
+            with self.lock:
+                for gone in [p for p in cache if not os.path.exists(p)]:
+                    del cache[gone]
+                old = cache[path] = dict(info, mark=mark)
+                self.save()
+        return old
+
+    def _newest(self):
+        """The newest IdleOn on this computer: (path, info), or None."""
+        best = None
+        for path in dict.fromkeys([self.data["source"]] + list(find_games())):
+            try:
+                if not path or not os.path.exists(path):
+                    continue
+                path = os.path.normpath(path)
+                info = self._known(path)
+            except (LauncherError, OSError):  # Steam is just writing it, or it is something else
+                continue
+            if not best or (info["version"], info["time"]) > (best[1]["version"], best[1]["time"]):
+                best = (path, info)
+        return best
+
+    def _best_source(self):
+        """Where a new copy comes from: the chosen game, or a newer version if there is one."""
+        best = self._newest()
+        if best and best[1]["ok"]:
+            self.data["source"] = best[0]
+        return self.data["source"]
+
+    def _age(self, name):
+        """From when the modpack's game is: a small update doesn't change the version number, only the date."""
+        pack = self.data["modpacks"][name]
+        if "game_time" not in pack:  # made before this was written down: the files the mods never touch still tell
+            game = os.path.join(self._dist(name), "static", "game")
+            pack["game_time"] = int(max((os.path.getmtime(e.path) for e in os.scandir(game)
+                                         if e.is_file() and e.name not in ("index.html", "N.js")), default=0)
+                                    or os.path.getmtime(os.path.join(game, "N.js")))
+        return pack["game_time"]
+
+    def _dist(self, name):
+        return os.path.join(self.instance_path(name), "distBuild")
+
+    def _save_before(self, name):
+        return os.path.join(self.saves_dir, name + ".before-update.json")
+
+    def look_for_updates(self):
+        """Fills self.updates: {modpack: the newer IdleOn}. Reading a game takes a moment, so this runs in the background."""
+        best, found = self._newest(), {}
+        for name, pack in list(self.data["modpacks"].items()):
+            dist = self._dist(name)
+            try:
+                if not best or not os.path.isfile(_game_file(dist)):
+                    continue  # not installed yet: the first start takes the newest one anyway
+                mine = self._known(dist)
+                age = self._age(name)
+            except (LauncherError, OSError):
+                continue
+            info = best[1]
+            # the same number but other code is a small update
+            if info["id"] != mine["id"] and (info["version"] > mine["version"] or
+                                             info["version"] == mine["version"] and info["time"] > age):
+                found[name] = {"id": info["id"], "from": mine["version"], "to": info["version"], "ok": info["ok"],
+                               "kept": pack.get("keep") == info["id"]}
+        self.updates = found
+        return found
+
+    def keep_version(self, name):
+        """The player doesn't want this version: say nothing until there is another one."""
+        self.instance_path(name)
+        if name in self.updates:
+            self.data["modpacks"][name]["keep"] = self.updates[name]["id"]
+            self.updates[name]["kept"] = True
+            self.save()
+
+    def _copy_game(self, source, dist):
+        """Copy the game next to dist, complete or not at all."""
+        partial = dist + ".partial"
+        _remove_tree(partial)
+        try:
+            if source.lower().endswith(".asar"):
+                _unpack_asar(source, partial)
+            else:
+                shutil.copytree(source, partial)
+            check_source(partial)
+        except BaseException:
+            _remove_tree(partial)
+            raise
+        return partial
+
+    def update_game(self, name):
+        """Give a modpack the newest IdleOn. Its save is a file of its own and isn't touched; the old game stays for going back."""
         if name == self.current:
-            self.stop()
-        _remove_tree(self.instance_path(name))
+            raise LauncherError("Close the game first.")
+        best = self._newest()
+        if not best:
+            raise LauncherError(NOT_FOUND)
+        if not best[1]["ok"]:
+            raise LauncherError("This IdleOn version is not supported yet. The mod loader needs an update. "
+                                "Your modpack keeps working as it is.")
+        dist, pack = self._dist(name), self.data["modpacks"][name]
+        before, tmp, mine = self._save_before(name), self._save_before(name) + ".tmp", None
+        if os.path.isfile(_game_file(dist)):
+            mine = dict(self._known(dist), age=self._age(name))
+        keep_old = bool(mine) and mine["id"] != best[1]["id"]  # a fresh copy of the same version needs no way back
+        partial = self._copy_game(best[0], dist)
+        self.backup(name)
+        if keep_old and os.path.isfile(self.save_path(name)):
+            with _SAVE_LOCK:
+                shutil.copyfile(self.save_path(name), tmp)
+        self._swap(name, partial, keep_old)
+        if keep_old:
+            if os.path.isfile(tmp):
+                os.replace(tmp, before)
+            elif os.path.isfile(before):
+                os.remove(before)
+            pack["old"] = {"version": mine["version"], "time": int(time.time()), "age": mine["age"]}
+        pack.pop("keep", None)
+        pack["game_time"] = best[1]["time"]
+        self.data["source"] = best[0]
+        self.updates.pop(name, None)
+        self.save()
+        return best[1]["version"]
+
+    def _swap(self, name, new, keep_old):
+        """new becomes the modpack's game. If Windows doesn't let go of a file, everything stays as it was."""
+        dist, old = self._dist(name), self._dist(name) + ".old"
+        stamp = os.path.join(self.instance_path(name), "installed.json")
+        try:
+            if os.path.isdir(dist):
+                aside = dist + ".aside"
+                _remove_tree(aside)
+                os.rename(dist, aside)
+                try:
+                    os.rename(new, dist)
+                except OSError:
+                    os.rename(aside, dist)
+                    raise
+                if keep_old:
+                    _remove_tree(old)
+                    os.rename(aside, old)
+                else:
+                    _remove_tree(aside)
+            else:
+                os.rename(new, dist)
+        except OSError:
+            raise LauncherError("Windows is still using the game's files. Close the game, wait a moment and try again. Nothing was changed.")
+        if os.path.isfile(stamp):
+            os.remove(stamp)  # the next start prepares the new copy for the mods
+
+    def go_back(self, name, old_save):
+        """Back to the IdleOn from before the update, with the save of today or the one from then."""
+        if name == self.current:
+            raise LauncherError("Close the game first.")
+        old, before = self._dist(name) + ".old", self._save_before(name)
+        if not os.path.isdir(old):
+            raise LauncherError("The old version is gone.")
+        self.backup(name)
+        self._swap(name, old, keep_old=False)
+        pack = self.data["modpacks"][name]
+        if old_save and os.path.isfile(before):
+            with _SAVE_LOCK:
+                shutil.copyfile(before, self.save_path(name))
+            pack["edited"] = True  # the game must drop its own quick save, see FRESH_PATH
+        if os.path.isfile(before):
+            os.remove(before)
+        pack["game_time"] = pack.pop("old", {}).get("age", 0)
+        best = self._newest()
+        if best:
+            pack["keep"] = best[1]["id"]  # don't offer the same update again right away
+        self.save()
+        self.look_for_updates()
 
     def prepare(self, name):
         """Install the modpack as a game of its own. After that a start copies nothing:
@@ -442,21 +647,20 @@ class Launcher:
             return dist
         if os.path.isfile(stamp_file):
             os.remove(stamp_file)  # an install that is cut off halfway is done again next time
+        if not os.path.isdir(dist) and os.path.isdir(dist + ".aside"):
+            os.rename(dist + ".aside", dist)  # an update that was cut off in the middle
         if not os.path.isdir(dist):
             if not os.path.exists(self.data["source"] or "") and not self.find_source():
                 raise LauncherError(NOT_FOUND)
-            source = self.data["source"]
+            source = self._best_source()
             check_source(source)
             real_source = os.path.realpath(source)
             if os.path.realpath(self.instances_dir).startswith(real_source + os.sep):
                 raise LauncherError("The mod loader must not be inside the game folder.")
-            partial = dist + ".partial"
-            _remove_tree(partial)
-            if source.lower().endswith(".asar"):
-                _unpack_asar(source, partial)
-            else:
-                shutil.copytree(source, partial)
-            os.rename(partial, dist)
+            os.rename(self._copy_game(source, dist), dist)
+            with self.lock:
+                self.data["modpacks"][name]["game_time"] = int(os.path.getmtime(_game_file(source)))
+                self.save()
         check_source(dist)
         game = os.path.join(dist, "static", "game")
 
@@ -478,9 +682,8 @@ class Launcher:
                     os.chmod(target, stat.S_IWRITE | stat.S_IREAD)
                 shutil.copy2(path, target)
         with open(os.path.join(loader_dir, "mods", "mods.js"), "w", encoding="utf-8") as f:
-            f.write("window.IDLEON_MOD_LIST = %s;\n" % json.dumps(chosen))
-
-        self._unpatch(os.path.join(game, "N.js"))
+            f.write("window.IDLEON_MOD_LIST = %s;\nwindow.IDLEON_GAME_VERSION = %d;\n" %
+                    (json.dumps(chosen), self._unpatch(os.path.join(game, "N.js"))))
 
         # the copy gets the offline fake server instead of the online connection
         bridge = os.path.join(game, "lib", "firebase.js")
@@ -533,17 +736,15 @@ class Launcher:
 
     @staticmethod
     def _unpatch(path):
-        """Take launcher 0.4's change out of the copy's N.js (the injector patches it itself, in memory)
-        and let content mods reach the game's classes."""
+        """Prepare the copy's N.js for mods. Gives back the game's version number."""
         with open(path, "rb") as f:
             code = f.read()
-        clean = OLD_PATCH.sub(b"", code)
-        if CLASSES_TAG not in clean:
-            clean = CLASSES_AT.sub(lambda m: CLASSES_TAG + m[1] + b";" + m[0], clean, count=1)
+        clean = _clean(code)
         if clean != code:
             os.chmod(path, stat.S_IWRITE | stat.S_IREAD)
             with open(path, "wb") as f:
                 f.write(clean)
+        return _game_version(clean)
 
     # ----- Idleon Injector (the real program) -----
     def uses_injector(self, name):

@@ -199,10 +199,10 @@ class App:
     def reset_pack(self):
         def action():
             name = self.selected()
-            if name and messagebox.askyesno("Re-copy", "Delete the game copy of '%s'? "
-                                            "The next PLAY makes a fresh one." % name):
-                self.launcher.reset_copy(name)
-                self.status.config(text="Copy removed.")
+            if name and messagebox.askyesno("Update the game", "Give '%s' the newest IdleOn on this computer? "
+                                            "Its characters stay." % name):
+                self.launcher.update_game(name)
+                self.status.config(text="Updated.")
         self.guard(action)
 
     def delete_save(self):
@@ -335,7 +335,8 @@ def home_window():
     with open(RUNNING, "w", encoding="utf-8") as f:
         json.dump({"url": home.url, "key": home.key}, f)
     data = home.launcher.data
-    if data.get("auto") and data.get("last") in data["modpacks"]:  # "Start the game right away"
+    news = home.launcher.look_for_updates().get(data.get("last")) if data.get("auto") else None
+    if data.get("auto") and data.get("last") in data["modpacks"] and (not news or news["kept"]):  # "Start the game right away"
         home.auto = True
         home.play(data["last"])
     try:
