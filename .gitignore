@@ -16,9 +16,13 @@ injector-data/
 injector/*
 !injector/README.md
 
-# mods with pictures or sounds of the game
-mods/wayback*
-mods-src/wayback/
+# only these mods belong in here, every other one stays on the PC
+mods/*
+!mods/roguelike.js
+!mods/idleon-injector.js
+!mods/idleon-injector.png
+mods-src/*
+!mods-src/rogue/
 
 # builds
 exports/

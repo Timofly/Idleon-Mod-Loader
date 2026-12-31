@@ -20,7 +20,6 @@ Guilds, parties, chat, trading, the shop, tournaments and raids don't work, beca
 | Mod | In this repository? |
 |---|---|
 | [IdleOn Roguelike](#idleon-roguelike) | Yes |
-| [The Way Back](#the-way-back) | No, only described |
 | [Idleon Injector](#idleon-injector) | Only the connection to it |
 
 ### IdleOn Roguelike
@@ -36,17 +35,6 @@ IdleOn as a roguelike. Start with nothing, get stronger after every map, and los
 - Flurbos from every run buy better classes
 
 It works without an existing character, and your own characters are never used or changed. Keep it in a modpack of its own.
-
-### The Way Back
-
-A secret late-game world. Climb back out of the crash site, walk through the tutorial backwards, and then through Fortune Mill in reverse, up to the Boilerman.
-
-- Ten maps, eleven enemies and a boss with three phases
-- 24 quests from nine characters
-- Nine minigames, eight secret case files, new gear and permanent upgrades
-- Three difficulties: Story, Adventure and The Real Thing
-
-**It can't be downloaded here.** It uses pictures, music and sounds from Fortune Mill and IdleOn, which belong to LavaFlame2.
 
 ### Idleon Injector
 
@@ -104,7 +92,7 @@ Open an [issue](../../issues) and write what you did, what happened, and which m
 
 ## Credits
 
-- Legends of IdleOn and Fortune Mill belong to LavaFlame2
+- Legends of IdleOn belongs to LavaFlame2
 - [Idleon Injector](https://github.com/Idleon-Injector/Idleon-Injector) by its contributors
 - Fonts under the SIL Open Font License, see `loader/fonts/LICENSE.txt` and `mods-src/rogue/font-LICENSE.txt`
 - Made by Timo, with help from Claude
