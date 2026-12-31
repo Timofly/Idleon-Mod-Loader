@@ -1,8 +1,10 @@
 # IdleOn Mod Loader
 
-A mod loader for **Legends of IdleOn** on Windows. It makes its own offline copy of the game, so you can play with mods without touching your real account.
+A mod loader for **Legends of IdleOn** on Windows and Mac. It makes its own offline copy of the game, so you can play with mods without touching your real account.
 
 > **Unofficial fan project.** Not made or supported by LavaFlame2. There are no game files in this repository. You need your own copy of IdleOn from Steam.
+
+**[Download the newest version](../../releases/latest)**
 
 ## Features
 
@@ -38,20 +40,45 @@ It works without an existing character, and your own characters are never used o
 
 ### Idleon Injector
 
-Opens the menu of the [Idleon Injector](https://github.com/Idleon-Injector/Idleon-Injector) in the offline copy, with the "Cheats" button or F1. The injector is a separate project and has to be downloaded there. See [`injector/README.md`](injector/README.md).
+Opens the menu of the [Idleon Injector](https://github.com/Idleon-Injector/Idleon-Injector) in the offline copy, with the "Cheats" button or F1. Windows only. The injector is a separate project and has to be downloaded there. See [`injector/README.md`](injector/README.md).
 
 ## Installation
 
+### Windows
+
 1. Install IdleOn with Steam.
-2. Install [Python 3](https://www.python.org/downloads/) and tick **Add python.exe to PATH**.
-3. Click **Code**, then **Download ZIP**, and unzip it into a new folder.
-4. Double-click `Build EXE.bat` once.
-5. Start `IdleOnModLoader.exe`. Keep it in this folder.
-6. Press **Play**. A modpack with the Roguelike is already there on the first start.
+2. Download `IdleOn-Mod-Loader-Windows.zip` from the [newest release](../../releases/latest) and unzip it into a new folder.
+3. Start `IdleOnModLoader.exe`. Keep it in this folder.
+4. Press **Play**. A modpack with the Roguelike is already there on the first start.
 
-The mod loader finds IdleOn by itself. If it doesn't, start `Start Mod Loader.bat` and choose the game's `distBuild` folder there.
+Windows may warn you about the `.exe`, because it isn't signed. Click **More info**, then **Run anyway**.
 
-After an IdleOn update, use **Edit modpack**, then **Get a fresh copy of the game**.
+The mod loader finds IdleOn by itself. If it doesn't, put the game's `distBuild` folder on the Desktop.
+
+### Mac
+
+**This version is new and hasn't been tested on a real Mac yet.** Please open an [issue](../../issues) if something doesn't work.
+
+IdleOn has no Mac version on Steam, so the mod loader needs one file of your own Windows copy.
+
+1. Get the file `app.asar` from a Windows PC with IdleOn. It is in `C:\Program Files (x86)\Steam\steamapps\common\Legends of Idleon\resources`.
+2. Put it into the **Downloads** folder of your Mac. If you play IdleOn with CrossOver, you can skip these two steps.
+3. Install [Python 3](https://www.python.org/downloads/).
+4. Download `IdleOn-Mod-Loader-Mac.zip` from the [newest release](../../releases/latest) and unzip it into a new folder.
+5. Double-click `Start Mod Loader.command`. The first start needs the internet and takes a bit longer.
+6. Press **Play**.
+
+If macOS blocks the file, open **System Settings > Privacy & Security**, scroll down and click **Open Anyway**.
+
+The Idleon Injector only works on Windows. Everything else is the same.
+
+### After an IdleOn update
+
+Use **Edit modpack**, then **Get a fresh copy of the game**. On a Mac, replace `app.asar` first.
+
+### Without the .exe
+
+On Windows you can also download the code, install [Python 3](https://www.python.org/downloads/) with **Add python.exe to PATH** ticked, and build the `.exe` yourself with `Build EXE.bat`.
 
 ## Make your own mod
 

@@ -32,3 +32,5 @@ build/
 *.spec
 *.zip
 __pycache__/
+.venv/
+launcher-error.txt

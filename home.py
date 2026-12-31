@@ -1,5 +1,5 @@
 """The launcher's start window: its little web server and everything its buttons do. The page is loader/home.html."""
-import json, os, re, subprocess, threading, time, urllib.parse, uuid, zlib
+import json, os, re, subprocess, sys, threading, time, urllib.parse, uuid, zlib
 from http.server import BaseHTTPRequestHandler
 import core
 
@@ -195,8 +195,7 @@ class Home:
             launcher.save()
         elif what == "find-game":
             if not launcher.find_source():
-                raise core.LauncherError("IdleOn was not found on this computer. Install it with Steam, "
-                                         "or put its 'distBuild' folder on the Desktop.")
+                raise core.LauncherError(core.NOT_FOUND)
             self.find_scenery()
         elif what == "background":
             launcher.instance_path(name)  # checks that the modpack exists
@@ -349,11 +348,15 @@ def photo_time(path):
 def show_file(path):
     if os.name == "nt":
         subprocess.Popen('explorer /select,"%s"' % os.path.normpath(path))
+    elif sys.platform == "darwin":
+        subprocess.Popen(["open", "-R", path])
 
 
 def open_folder(path):
     if os.name == "nt":
         os.startfile(path)
+    elif sys.platform == "darwin":
+        subprocess.Popen(["open", path])
 
 
 class _Page(BaseHTTPRequestHandler):

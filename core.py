@@ -1,5 +1,5 @@
 """Logic of the launcher (no window code here)."""
-import base64, functools, io, json, os, re, shutil, socket, stat, struct, subprocess, threading, time, uuid, zipfile
+import base64, functools, io, json, os, re, shutil, socket, stat, struct, subprocess, sys, threading, time, uuid, zipfile
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
 TAG = b'<script src="modloader/loader.js" data-idleon-modloader></script>'
@@ -10,6 +10,9 @@ SIGNATURES = (b"Ma.extensions=[]", b"this.extensions=t",
               b'a.stage.addEventListener("enterFrame",x(this,this.onUpdate))')
 RESERVED = {"con", "prn", "aux", "nul"} | {p + str(i) for p in ("com", "lpt") for i in range(1, 10)}
 FIRST_PORT = 8100
+NOT_FOUND = ("IdleOn was not found on this Mac. Put the file 'app.asar' of your own IdleOn into the Downloads folder. "
+             "The README says where to get it." if sys.platform == "darwin" else
+             "IdleOn was not found. Install it with Steam, or put its 'distBuild' folder on the Desktop.")
 # tags of launcher 0.4, which imitated the injector inside the page: removed again from old copies
 INJECTOR_TAG = re.compile(rb'<script [^>]*data-idleon-injector></script>\r?\n?')
 OLD_PATCH = re.compile(rb'window\.__idleon_cheats__=\w+;')
@@ -31,7 +34,7 @@ KEEP_BACKUPS = 20
 MAX_PACKAGE = 400_000_000
 MOD_FILES = {".js", ".json", ".txt", ".css", ".pack", ".bin", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg",
              ".mp3", ".ogg", ".wav", ".woff", ".woff2", ".ttf"}
-LAUNCHER_PARTS = ("IdleOnModLoader.exe", "app.py", "core.py", "home.py", "launcher.py", "Start Mod Loader.bat", "README.md",
+LAUNCHER_PARTS = ("IdleOnModLoader.exe", "app.py", "core.py", "home.py", "launcher.py", "Start Mod Loader.bat", "Start Mod Loader.command", "README.md",
                   "loader", "offline", "injector")
 INSTALL_VERSION = 1            # raise it when prepare() changes what it does to the game copy
 BRIDGE = "lib/firebase.js"     # the online connection: the fake server takes its place
@@ -112,6 +115,12 @@ def _steam_folders():
     except ImportError:
         pass
     roots += [os.path.join(os.environ.get(v, ""), "Steam") for v in ("ProgramFiles(x86)", "ProgramFiles") if os.environ.get(v)]
+    if sys.platform == "darwin":  # IdleOn has no Mac version: Steam for Windows inside CrossOver has it
+        support = os.path.expanduser("~/Library/Application Support")
+        bottles = os.path.join(support, "CrossOver", "Bottles")
+        roots.append(os.path.join(support, "Steam"))
+        roots += [os.path.join(bottles, b, "drive_c", "Program Files (x86)", "Steam")
+                  for b in (sorted(os.listdir(bottles)) if os.path.isdir(bottles) else [])]
     found = []
     for root in roots:
         try:
@@ -141,6 +150,8 @@ def find_games():
     for base in (home, os.environ.get("OneDrive", home)):
         for place in ("Desktop", "Downloads", "Documents"):
             yield os.path.join(base, place, "distBuild")
+            yield os.path.join(base, place, "app.asar")
+    yield os.path.join(os.path.dirname(os.path.abspath(__file__)), "app.asar")
 
 
 def _remove_tree(path):
@@ -433,7 +444,7 @@ class Launcher:
             os.remove(stamp_file)  # an install that is cut off halfway is done again next time
         if not os.path.isdir(dist):
             if not os.path.exists(self.data["source"] or "") and not self.find_source():
-                raise LauncherError("IdleOn was not found. Install it with Steam, or choose its 'distBuild' folder.")
+                raise LauncherError(NOT_FOUND)
             source = self.data["source"]
             check_source(source)
             real_source = os.path.realpath(source)
@@ -599,6 +610,8 @@ class Launcher:
         return os.path.join(folder, INJECTOR_EXE)
 
     def start_injector(self, name, url, browser):
+        if sys.platform == "darwin":
+            raise LauncherError("The Idleon Injector only works on Windows. Untick it in this modpack, then press Play again.")
         self.wait_for_injector()
         until = time.monotonic() + 8  # a game window that was just closed needs a moment
         while not _port_free(DEBUG_PORT) and time.monotonic() < until:
@@ -757,6 +770,8 @@ class Launcher:
             f.write(text)
         if os.name == "nt":
             os.startfile(folder)
+        elif sys.platform == "darwin":
+            subprocess.Popen(["open", folder])
         return path
 
     # ----- local web server -----

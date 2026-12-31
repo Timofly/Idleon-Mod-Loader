@@ -1,7 +1,10 @@
 """IdleOn Mod Loader - window."""
 import os, queue, subprocess, sys, threading, time, urllib.parse, urllib.request, webbrowser
-import tkinter as tk
-from tkinter import filedialog, messagebox, simpledialog, ttk
+try:
+    import tkinter as tk
+    from tkinter import filedialog, messagebox, simpledialog, ttk
+except ImportError:  # some Pythons on a Mac come without it: only the old window needs it
+    tk = None
 import core
 
 # as an .exe the data folders (mods, saves, ...) are next to the .exe
@@ -358,6 +361,8 @@ def main():
                 import traceback
                 with open(os.path.join(ROOT, "launcher-error.txt"), "w", encoding="utf-8") as f:
                     traceback.print_exc(file=f)
+        if tk is None:
+            sys.exit("The window could not be opened. More about it is in launcher-error.txt, next to this program.")
         window = tk.Tk()
         App(window)
         window.mainloop()
