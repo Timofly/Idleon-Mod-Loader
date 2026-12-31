@@ -1,6 +1,6 @@
 // @name        IdleOn Roguelike
 // @description IdleOn as a roguelike: pick a class, start with nothing, clear real maps with your real character, choose your way between easy and extreme maps, take an item after each, spend your cash in the shop, beat three bosses. The character screen shows the three classes: choose one and press PLAY.
-// @version     0.5.10
+// @version     0.5.11
 // @author      Timo & Claude
 /* Runs inside IdleOn on IdleOn's own dungeon rules (own health, damage, item cards). Everything on screen is read from your running game.
    Your own characters are never loaded: the game only gets three fresh ones, and nothing they do is saved. Untick the mod to play your own. Font: Jersey 15, SIL Open Font License. */
@@ -31,8 +31,8 @@
   /* ================= classes and their attacks: IdleOn's own talents ================= */
   var CLASSES = [
     { name: "Warrior", kind: "Sword", id: 7, hp: 18, might: 1.05, weapon: "DungWeaponSwordA4", icon: "EquipmentSword1", d: "Up close, with a big swing", first: "POWER_STRIKE", firsts: ["POWER_STRIKE"], a: { POWER_STRIKE: 0, WHIRL: 0, BEAR_SWIPE: 1, AXE_HURL: 1, SHOCKWAVE_SLASH: 2, DAGGERANG: 2, COMBUSTION: 3, SERRATED_SWIPE: 3, KNIGHTLY_DISCIPLE: 4 } },
-    { name: "Archer", kind: "Bow", id: 19, hp: 15, might: 1.2, weapon: "DungWeaponBowA4", icon: "EquipmentBows1", d: "Fast shots from far away", first: "PIERCING_ARROW", firsts: ["PIERCING_ARROW"], a: { PIERCING_ARROW: 0, KUNG_FU_KICK: 0, HOMING_ARROWS: 1, MAGIC_SHORTBOW: 1, "360_NOSCOPE": 2, BEAR_TRAP: 2, SUPPRESSING_FIRE: 2, CANNONBALL: 3, FIREBOMB: 3, WHALE_WALLOP: 4, BALLISTA: 4 } },
-    { name: "Mage", kind: "Wand", id: 31, hp: 15, might: 1.35, weapon: "DungWeaponWandA4", icon: "EquipmentWands1", d: "Slow magic and the loudest attacks", first: "MINI_FIREBALL", firsts: ["MINI_FIREBALL"], a: { MINI_FIREBALL: 0, ENERGY_BOLT: 0, TELEPORT: 1, ICE_SHARDS: 1, FLOOR_IS_LAVA: 2, TORNADO: 2, SIZZLING_SKULL: 2, LIGHTNING_BARRAGE: 3, AUSPICIOUS_AURA: 3, METEOR_SHOWER: 4, RADIANT_CHAINBOLT: 4 } }
+    { name: "Archer", kind: "Bow", id: 19, hp: 15, might: 1.2, weapon: "DungWeaponBowA4", icon: "EquipmentBows1", d: "Fast shots from far away", first: "PIERCING_ARROW", firsts: ["PIERCING_ARROW"], a: { PIERCING_ARROW: 0, KUNG_FU_KICK: 0, HOMING_ARROWS: 1, MAGIC_SHORTBOW: 1, "360_NOSCOPE": 2, BEAR_TRAP: 2, SUPPRESSING_FIRE: 2, CANNONBALL: 3, FIREBOMB: 3, WHALE_WALLOP: 4, BALLISTA: 4, NACHO_PARTY: 4 } },
+    { name: "Mage", kind: "Wand", id: 31, hp: 15, might: 1.35, weapon: "DungWeaponWandA4", icon: "EquipmentWands1", d: "Slow magic and the loudest attacks", first: "MINI_FIREBALL", firsts: ["MINI_FIREBALL"], a: { MINI_FIREBALL: 0, ENERGY_BOLT: 0, TELEPORT: 1, ICE_SHARDS: 1, FLOOR_IS_LAVA: 2, TORNADO: 2, SIZZLING_SKULL: 2, LIGHTNING_BARRAGE: 3, AUSPICIOUS_AURA: 3, METEOR_SHOWER: 4, RADIANT_CHAINBOLT: 4, CHEMICAL_WARFARE: 4 } }
   ];
   function talent(n) { return G.CustomLists.h.TalentIconNames.indexOf(n); }
   function nice(n) { return n.split("_").map(function (w) { return w.charAt(0) + w.slice(1).toLowerCase(); }).join("_"); }
@@ -121,6 +121,7 @@
   }
   var TELL = { POWER_STRIKE: "A heavy slash forward.", WHIRL: "Swing your weapon around you and hit everything close.", BEAR_SWIPE: "A big ol' bear claw swipes everything in front of you.", AXE_HURL: "Throw an axe in an arc.", SHOCKWAVE_SLASH: "A slash that sends a shockwave forward.", DAGGERANG: "Throw a dagger which comes right back to you.", COMBUSTION: "Explode, and hit everything near you.", SERRATED_SWIPE: "Slash over and over.", KNIGHTLY_DISCIPLE: "A knight fights beside you and makes shockwaves.",
     PIERCING_ARROW: "An arrow that goes through mobs.", KUNG_FU_KICK: "Kick nearby mobs away from you.", HOMING_ARROWS: "Arrows fly up and find their mobs on their own.", MAGIC_SHORTBOW: "Magic bows shoot at your target and mobs near it.", "360_NOSCOPE": "Massive damage, split between all mobs you can see.", BEAR_TRAP: "Lay down traps that snap at whoever steps in.", SUPPRESSING_FIRE: "Fire off a spread of small cannonballs.", CANNONBALL: "A large cannonball that also explodes.", FIREBOMB: "Recklessly throw bombs around you.", WHALE_WALLOP: "Whales land on nearby mobs with a mega splash.", BALLISTA: "A giant ballista fires for you.",
+    NACHO_PARTY: "A nacho box that launches cheesy chips at mobs.", CHEMICAL_WARFARE: "Drop canisters that poison mobs near you.",
     MINI_FIREBALL: "A fireball that explodes when it hits.", ENERGY_BOLT: "Your next hit strikes with a bolt of energy.", TELEPORT: "Move forward instantly. Great to dodge.", ICE_SHARDS: "Your next hit freezes all nearby mobs.", FLOOR_IS_LAVA: "Volcanos erupt around you.", TORNADO: "A tornado that hurts everything it touches.", SIZZLING_SKULL: "A skull that bounces around.", LIGHTNING_BARRAGE: "Your next hit calls down lightning.", AUSPICIOUS_AURA: "An aura that heals you and hurts mobs.", METEOR_SHOWER: "It rains meteors.", RADIANT_CHAINBOLT: "A bolt that bounces from mob to mob." };
   function makeCards() {
     var n = 100; CLASSES.forEach(function (c) { Object.keys(c.a).forEach(function (k) { var t = talent(k); if (t < 0) return; IDS[k] = n; card(n, nice(k), c.a[k], "_", asset("UISkillIcon" + t)); n++; }); }); setCosts();
@@ -197,12 +198,18 @@ function quiet() { (G.MapMonstersList || []).forEach(function (a) { try { var m 
   function other(W, k) { var o; do o = pick(W.maps)[1]; while (o === k); return o; }
   function nextWave() { R.wave++; R.waves[R.wave].forEach(function (k, i) { later(350 + i * 170, function () { spawn(k); }); }); R.coming = Date.now() + 500 + R.waves[R.wave].length * 170; }
   /* in map 16 the game keeps AUTO away from platform 3 below level 50, so no mobs there */
+  /* doors, shops, signs and people of a map stand behind the fight: the game puts them above mobs that come later */
+  function sink(mob) {
+    var ly = mob.getLayerName(), z = mob.getZIndex(), low = 0, l = []; function all(t, f) { (S.getActorsOfType(S.getActorType(t)) || []).forEach(function (a) { if (a && !a.dead && !a.recycled && a.getLayerName() === ly) f(a); }); }
+    [67, 81].forEach(function (t) { all(t, function (a) { low = Math.max(low, a.getZIndex() + 1); }); }); [47, 53, 83, 358, 672].forEach(function (t) { all(t, function (a) { l.push([a.getZIndex(), a]); }); });
+    if (!l.some(function (q) { return q[0] > z; })) return; l.sort(function (a, b) { return b[0] - a[0]; }).forEach(function (q) { q[1].setZIndex(low); });
+  }
   function spawn(key, near) {
     var ok = reachable(), L = nodes().filter(function (n) { return ok[n[0]] && !(R.at[0] === 16 && n[0] === 3); }), p = pc(), big = /^(frogGR|snakeZ|iceBossZ)$/.test(key), here = player().behaviors.getBehavior("ActorEvents_20")._PlayerNode | 0; if (!L.length) return;
     var close = L.filter(function (q) { return q[1] > 150 && num(G.NodeX[q[0]]) < p.x + 560 && num(G.NodeLength[q[0]]) > p.x - 560 && Math.abs(footY(q[0]) - p.y) < 270; }), mine = L.filter(function (q) { return q[0] === here; })[0] || L[0], n = near || big || !close.length || Math.random() < .6 && mine[1] > 300 ? mine : pick(close), a = num(G.NodeX[n[0]]) + 30, b = num(G.NodeLength[n[0]]) - 60, x = between(a, Math.max(a + 1, b));
     a = Math.max(a, Math.min(p.x - 430, b - 40)); b = Math.min(b, Math.max(p.x + 430, a + 40)); x = between(a, Math.max(a + 1, b)); if (n[0] === here) { for (var g = 0; g < 12 && Math.abs(x - p.x) < 150 || g < 1; g++) x = between(a, Math.max(a + 1, b)); if (big) x = clamp(p.x + (p.x > (num(G.NodeX[n[0]]) + num(G.NodeLength[n[0]])) / 2 ? -330 : 330), a + 40, Math.max(a + 41, b - 40)); }
     G.DummyText3 = "none"; A124._customBlock_CreateMonster(key, n[0], Math.round(x)); var act = S.getLastCreatedActor(), m = mind(act), id = m._MonsterID; G.MonsterRespawnTime[id + num(S.getValueForScene(G.SceneEvents_n, "_NumberOfEnemies")) | 0] = -10; G.MonsterAlive[id] = 1; G.MonsterWillDie[id] = 0; var no = R.count = (R.count || 0) + 1; R.mobs[no] = { a: act, m: m, key: key, node: n[0], next: Date.now() + between(1500, 3500), big: big, y0: act.getY() }; var least = A345._customBlock_DungeonStat("DMG") * Math.sqrt(RUNS[R.diff].hp) * (big ? 80 : R.kind === "tough" && key === R.at[1] ? 17 : [1.1, 1.4, 1.8, 2.3][R.way.d]); if (num(G.MonsterHP[id]) < least) { G.MonsterHP[id] = Math.round(least); m._MonsterHPtot = Math.round(least); }  /* mobs keep up a little, however strong you got */
-    if (big) { R.boss = R.mobs[no]; R.boss.max = num(G.MonsterHP[id]); } puff(x, footY(n[0]) - 24);
+    if (big) { R.boss = R.mobs[no]; R.boss.max = num(G.MonsterHP[id]); } puff(x, footY(n[0]) - 24); try { sink(act); } catch (e) { /* the map stays as it is */ }
   }
   /* the game renumbers its mobs whenever one dies: always ask for the number of right now */
   function idOf(q) { return num(q.m._MonsterID) | 0; }
@@ -468,23 +475,27 @@ function quiet() { (G.MapMonstersList || []).forEach(function (a) { try { var m 
     LIGHTNING_BARRAGE: { cd: 16, p: ["dmg", "more", "stun", "cd"], u: ["Thunderstorm", "Lightning also strikes every mob around you", { all: .4 }] },
     AUSPICIOUS_AURA: { cd: 42, p: ["dmg", "cd", "burn", "stun"], u: ["Holy Ground", "Lays down a second aura", { twice: 1, dmg: 1 }] },
     METEOR_SHOWER: { cd: 28, p: ["more", "dmg", "burn", "cd"], u: ["Extinction", "Ten more meteors", { more: 5 }] },
+    NACHO_PARTY: { cd: 30, w: 12000, p: ["more", "dmg", "cd", "burn"], u: ["Nacho Fiesta", "A second nacho box joins the party", { twice: 1 }] },
+    CHEMICAL_WARFARE: { cd: 24, w: 10000, p: ["dmg", "more", "cd", "stun"], u: ["Pandemic", "Much stronger poison that lasts longer", { dmg: 2, more: 1 }] },
     RADIANT_CHAINBOLT: { cd: 14, p: ["more", "dmg", "twice", "stun"], u: ["Chain Reaction", "A second bolt that bounces even further", { twice: 1, more: 2 }] }
   };
   var CAP = { dmg: 3, cd: 2, more: 3, twice: 1, back: 1, big: 2, burn: 2, stun: 2, boom: 2, heal: 1, long: 2, far: 2 };
   /* the second number of the talent: [one, many, how many an upgrade adds] */
-  var MORE = { WHIRL: ["mob hit", "mobs hit", 2], AXE_HURL: ["mob hit", "mobs hit", 2], SHOCKWAVE_SLASH: ["mob hit", "mobs hit", 2], DAGGERANG: ["mob hit", "mobs hit", 2], COMBUSTION: ["mob hit", "mobs hit", 2], SERRATED_SWIPE: ["mob hit", "mobs hit", 1], PIERCING_ARROW: ["mob hit", "mobs hit", 2], HOMING_ARROWS: ["arrow", "arrows", 1], MAGIC_SHORTBOW: ["bow", "bows", 1], BEAR_TRAP: ["trap", "traps", 1], SUPPRESSING_FIRE: ["cannonball", "cannonballs", 2], FIREBOMB: ["mob hit", "mobs hit", 2], WHALE_WALLOP: ["whale", "whales", 2], BALLISTA: ["mob hit", "mobs hit", 2], FLOOR_IS_LAVA: ["volcano pair", "volcano pairs", 1], TORNADO: ["second", "seconds", 1], SIZZLING_SKULL: ["mob hit", "mobs hit", 2], LIGHTNING_BARRAGE: ["mob hit", "mobs hit", 2], METEOR_SHOWER: ["meteor", "meteors", 2], RADIANT_CHAINBOLT: ["bounce", "bounces", 1] };
+  var MORE = { WHIRL: ["mob hit", "mobs hit", 2], AXE_HURL: ["mob hit", "mobs hit", 2], SHOCKWAVE_SLASH: ["mob hit", "mobs hit", 2], DAGGERANG: ["mob hit", "mobs hit", 2], COMBUSTION: ["mob hit", "mobs hit", 2], SERRATED_SWIPE: ["mob hit", "mobs hit", 1], PIERCING_ARROW: ["mob hit", "mobs hit", 2], HOMING_ARROWS: ["arrow", "arrows", 1], MAGIC_SHORTBOW: ["bow", "bows", 1], BEAR_TRAP: ["trap", "traps", 1], SUPPRESSING_FIRE: ["cannonball", "cannonballs", 2], FIREBOMB: ["mob hit", "mobs hit", 2], WHALE_WALLOP: ["whale", "whales", 2], BALLISTA: ["mob hit", "mobs hit", 2], FLOOR_IS_LAVA: ["volcano pair", "volcano pairs", 1], TORNADO: ["second", "seconds", 1], SIZZLING_SKULL: ["mob hit", "mobs hit", 2], LIGHTNING_BARRAGE: ["mob hit", "mobs hit", 2], METEOR_SHOWER: ["meteor", "meteors", 2], NACHO_PARTY: ["chip a minute", "chips a minute", 12], CHEMICAL_WARFARE: ["second", "seconds", 2], RADIANT_CHAINBOLT: ["bounce", "bounces", 1] };
   var AGAIN = { WHIRL: "spin", AXE_HURL: "axe", DAGGERANG: "dagger", PIERCING_ARROW: "arrow", BALLISTA: "ballista", MINI_FIREBALL: "fireball", TORNADO: "tornado", SIZZLING_SKULL: "skull", RADIANT_CHAINBOLT: "bolt" };
-  var COPY = { TORNADO: 420, BALLISTA: 380, WHIRL: 330, SERRATED_SWIPE: 900, COMBUSTION: 650, FIREBOMB: 700, WHALE_WALLOP: 700, KNIGHTLY_DISCIPLE: 900, AUSPICIOUS_AURA: 200 };  /* how long until the next one of the same comes */
+  var COPY = { TORNADO: 420, BALLISTA: 380, WHIRL: 330, SERRATED_SWIPE: 900, COMBUSTION: 650, FIREBOMB: 700, WHALE_WALLOP: 700, NACHO_PARTY: 600, KNIGHTLY_DISCIPLE: 900, AUSPICIOUS_AURA: 200 };  /* how long until the next one of the same comes */
+  var GAIN = { AUSPICIOUS_AURA: 3, CHEMICAL_WARFARE: 8 }, asking = 0;  /* talents that are too weak for a run */
   function stars(k) { return (R.lv || {})[k] || 0; }
   function has(k, p) { return num(((R.perks || {})[k] || {})[p]); }
   function perk(k, p) { return has(k, p) + (stars(k) >= ULT ? num(ATK[k].u[2][p]) : 0); }
   function part(k) { var t = String(G.CustomLists.h.TalentDescriptions[talent(k)][0]); return t.indexOf("{%") !== -1 ? 1 : t.indexOf("}%") !== -1 ? 2 : 0; }  /* which of the talent's two numbers is the damage */
   function grown(n, t, v) {
     if (num(t) === 166) { var b = R && R.cls ? perk("DAGGERANG", "big") : 0; return b && n === 1 ? (casting === "DAGGERANG" ? 100 : 200) + 35 * b : v; }  /* Mega Mongorang, IdleOn's own bigger dagger: first the game asks for its size, later for its reach (there 200 is normal) */
-    var k = (R.names || {})[t], p; if (!k || !v) return v; p = part(k); if (n === p) return v * (k === "AUSPICIOUS_AURA" ? 3 : 1) * (1 + .25 * perk(k, "dmg")); if (!p) return n === 1 ? v * (1 + .3 * perk(k, "long")) + 55 * perk(k, "far") : v; return MORE[k] ? v + MORE[k][2] * perk(k, "more") : v;
+    var k = (R.names || {})[t], p; if (!k || !v) return v; p = part(k);
+    if (k === "NACHO_PARTY" && n === 1) { if (casting !== k && !asking) return number(k, 2); v = 60; }  /* the box asks for its speed when it comes, and its chips ask the same number for their damage */ if (n === p) return v * (GAIN[k] || 1) * (1 + .25 * perk(k, "dmg")); if (!p) return n === 1 ? v * (1 + .3 * perk(k, "long")) + 55 * perk(k, "far") : v; return MORE[k] ? v + MORE[k][2] * perk(k, "more") : v;
   }
   function cdOf(k, plus) { return Math.max(3, Math.round(ATK[k].cd * (1 - .15 * (perk(k, "cd") + num(plus))))); }
-  function number(k, n) { var t = talent(k), had = G.SkillLevels[t]; if (num(had) < 1) G.SkillLevels[t] = 1; var v = num(owner("_customBlock_GetTalentNumber")._customBlock_GetTalentNumber(n, t)); G.SkillLevels[t] = had; return v; }
+  function number(k, n) { var t = talent(k), had = G.SkillLevels[t]; if (num(had) < 1) G.SkillLevels[t] = 1; asking++; var v; try { v = num(owner("_customBlock_GetTalentNumber")._customBlock_GetTalentNumber(n, t)); } finally { asking--; } G.SkillLevels[t] = had; return v; }
   function setCosts() { Object.keys(ATK).forEach(function (k) { var d = G.AttackMoveGET.h[k]; if (!d) return; d.h.manaCost = 0; d.h.cooldown = R ? cdOf(k) : ATK[k].cd; }); }
   /* ---------- what a cast does on top ---------- */
   var extra = 0, casting = null;
@@ -500,7 +511,7 @@ function quiet() { (G.MapMonstersList || []).forEach(function (a) { try { var m 
   function one(k, old, self, args) {  /* cast it once, and make what comes out of it bigger */
     var made = [], make = S.createRecycledActor, big = k === "DAGGERANG" ? 0 : perk(k, "big"), v; casting = k; extra++;
     if (big) S.createRecycledActor = function () { var a = make.apply(this, arguments), l = S.getLastCreatedActor(); if (l) made.push(l); return a; };
-    try { v = old.apply(self, args); } finally { S.createRecycledActor = make; extra--; casting = null; }
+    try { v = old.apply(self, args); if (k === "NACHO_PARTY") party(); } finally { S.createRecycledActor = make; extra--; casting = null; }
     if (big) { later(40, function () { made.forEach(function (a) { if (!a.dead && !a.recycled) a.growTo(a.realScaleX * (1 + .35 * big), a.realScaleY * (1 + .35 * big), .01); }); }); reach(k, big); } return v;
   }
   function pct(k) { var p = part(k); return p ? number(k, p) / 100 : 1; }
@@ -510,8 +521,10 @@ function quiet() { (G.MapMonstersList || []).forEach(function (a) { try { var m 
     var r = ATK[k].r; if (!r) return; var hp = {}, p = pc(), d = player().behaviors.getBehavior("ActorEvents_20")._PlayerDirection ? 1 : -1, far = r[0] * (1 + .35 * big); each(function (q, i) { hp[i] = health(q); });
     later(420, function () { each(function (q, i) { var x = (at(q).x - p.x) * (r[1] ? 1 : d); if (hp[i] !== undefined && health(q) >= hp[i] && Math.abs(at(q).y - p.y) < 90 && (r[1] ? Math.abs(x) : x) < far && x > (r[1] ? -far : -10)) strike(q, pct(k)); }); });
   }
+  /* the nacho box is one of the game's own pets and would stay for two minutes */
+  function party() { var l = G.MapMonstersList || [], a = l[l.length - 1]; later(12000, function () { try { if (!a.dead && !a.recycled && mind(a)._MonsterType === "Pet5") G.MonsterHP[num(mind(a)._MonsterID) | 0] = 0; } catch (e) { /* already gone */ } }); }
   function follow(k) {  /* burn, stun, explosions, healing: for the mobs this cast has hit */
-    var burn = perk(k, "burn"), stun = perk(k, "stun"), boom = perk(k, "boom"), heal = perk(k, "heal"), all = perk(k, "all"), plat = perk(k, "plat"), p = pc(), m = pct(k), hp = {}, done = {}, end = Date.now() + (/TRAP|TORNADO|LAVA|METEOR|SKULL|HOMING|DISCIPLE|AURA|FIREBOMB|SWIPE|CHAIN|BOLT|SHARDS|BARRAGE/.test(k) ? 4200 : 1500);
+    var burn = perk(k, "burn"), stun = perk(k, "stun"), boom = perk(k, "boom"), heal = perk(k, "heal"), all = perk(k, "all"), plat = perk(k, "plat"), p = pc(), m = pct(k), hp = {}, done = {}, end = Date.now() + (/TRAP|TORNADO|LAVA|METEOR|SKULL|HOMING|DISCIPLE|AURA|FIREBOMB|SWIPE|CHAIN|BOLT|SHARDS|BARRAGE/.test(k) ? 4200 : 1500); if (ATK[k].w) end = Date.now() + ATK[k].w;
     if (k === "TELEPORT") { later(180, function () { var c = pc(), b = boom; if (b || stun) burst(c.x, c.y - 30, 90 + 25 * b); each(function (q) { if (Math.hypot(at(q).x - c.x, at(q).y - c.y) < 110 + 25 * b) { if (b) strike(q, .8 + .5 * b); if (stun) freeze(q, stun); } }); if (perk(k, "safe")) R.safe = Math.max(R.safe, Date.now() + 1000); }); return; }
     if (all) later(420, function () { each(function (q) { if (Math.abs(at(q).x - p.x) < 480 && Math.abs(at(q).y - p.y) < 270) { burst(at(q).x, at(q).y - 26, 40); strike(q, m * all); } }); });
     if (plat) later(220, function () { var n = player().behaviors.getBehavior("ActorEvents_20")._PlayerNode | 0; each(function (q) { if ((q.node | 0) === n || Math.abs(at(q).y - p.y) < 30) { burst(at(q).x, at(q).y - 14, 46); strike(q, m * plat); } }); });
@@ -590,9 +603,9 @@ function quiet() { (G.MapMonstersList || []).forEach(function (a) { try { var m 
     Warrior: [{}, { id: 8, name: "Barbarian", price: 80, w: "B1", hp: 2, firsts: ["AXE_HURL"], d: "Starts with Axe Hurl and a Steel Axe" }, { id: 9, name: "Squire", price: 80, w: "A5", hp: 7, firsts: ["SHOCKWAVE_SLASH"], d: "Starts with Shockwave Slash and 7 more HP" },
       { id: 10, name: "Blood Berserker", price: 200, w: "B4", hp: 4, firsts: ["COMBUSTION", "SERRATED_SWIPE"], d: "Starts with Combustion, Serrated Swipe and a better axe" }, { id: 12, name: "Divine Knight", price: 200, w: "B2", hp: 12, firsts: ["KNIGHTLY_DISCIPLE", "DAGGERANG"], d: "Starts with a Knightly Disciple, Daggerang and 12 more HP" }],
     Archer: [{}, { id: 20, name: "Bowman", price: 80, w: "B1", hp: 1, firsts: ["HOMING_ARROWS"], d: "Starts with Homing Arrows and a Birch Longbow" }, { id: 21, name: "Hunter", price: 80, w: "A5", hp: 5, firsts: ["BEAR_TRAP"], d: "Starts with Bear Trap and 5 more HP" },
-      { id: 22, name: "Siege Breaker", price: 200, w: "B4", hp: 3, firsts: ["CANNONBALL", "SUPPRESSING_FIRE"], d: "Starts with Cannonball, Suppressing Fire and a better bow" }, { id: 25, name: "Beast Master", price: 200, w: "B2", hp: 7, firsts: ["WHALE_WALLOP", "MAGIC_SHORTBOW"], d: "Starts with Whale Wallop, Magic Shortbow and 7 more HP" }],
+      { id: 22, name: "Siege Breaker", price: 200, w: "B4", hp: 3, firsts: ["CANNONBALL", "SUPPRESSING_FIRE"], d: "Starts with Cannonball, Suppressing Fire and a better bow" }, { id: 25, name: "Beast Master", price: 200, w: "B2", hp: 7, firsts: ["WHALE_WALLOP", "NACHO_PARTY"], d: "Starts with Whale Wallop, Nacho Party and 7 more HP" }],
     Mage: [{}, { id: 32, name: "Wizard", price: 80, w: "B1", hp: 1, firsts: ["FLOOR_IS_LAVA"], d: "Starts with Floor Is Lava and a Quarterstaff" }, { id: 33, name: "Shaman", price: 80, w: "A5", hp: 5, firsts: ["SIZZLING_SKULL"], d: "Starts with Sizzling Skull and 5 more HP" },
-      { id: 34, name: "Elemental Sorcerer", price: 200, w: "B4", hp: 3, firsts: ["LIGHTNING_BARRAGE", "METEOR_SHOWER"], d: "Starts with Lightning Barrage, Meteor Shower and a better staff" }, { id: 36, name: "Bubonic Conjuror", price: 200, w: "B2", hp: 7, firsts: ["AUSPICIOUS_AURA", "RADIANT_CHAINBOLT"], d: "Starts with Auspicious Aura, Radiant Chainbolt and 7 more HP" }]
+      { id: 34, name: "Elemental Sorcerer", price: 200, w: "B4", hp: 3, firsts: ["LIGHTNING_BARRAGE", "METEOR_SHOWER"], d: "Starts with Lightning Barrage, Meteor Shower and a better staff" }, { id: 36, name: "Bubonic Conjuror", price: 200, w: "B2", hp: 7, firsts: ["AUSPICIOUS_AURA", "CHEMICAL_WARFARE"], d: "Starts with an Auspicious Aura, Chemical Warfare and 7 more HP" }]
   };
   var RUNS = [{ name: "Easy", hp: .75, dmg: .75, gap: 1.1, tok: .6, c: "#7ddc5c", d: "Weaker mobs, 40% less Flurbos" }, { name: "Normal", hp: 1, dmg: 1, gap: 1, tok: 1, c: "#5cbcf4", d: "The way it is meant to be" }, { name: "Hard", hp: 1.35, dmg: 1.3, gap: .92, tok: 1.5, c: "#ffab3d", d: "Mobs have 35% more HP and 30% more damage. +50% Flurbos" }, { name: "Nightmare", hp: 1.8, dmg: 1.65, gap: .82, tok: 2.2, c: "#ff5d68", d: "Mobs have 80% more HP, 65% more damage and attack more often. +120% Flurbos" }];
   var st_ = null, sure = 0;

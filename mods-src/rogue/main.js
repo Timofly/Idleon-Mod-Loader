@@ -1,6 +1,6 @@
 // @name        IdleOn Roguelike
 // @description IdleOn as a roguelike: pick a class, start with nothing, clear real maps with your real character, choose your way between easy and extreme maps, take an item after each, spend your cash in the shop, beat three bosses. The character screen shows the three classes: choose one and press PLAY.
-// @version     0.5.10
+// @version     0.5.11
 // @author      Timo & Claude
 /* Runs inside IdleOn on IdleOn's own dungeon rules (own health, damage, item cards). Everything on screen is read from your running game.
    Your own characters are never loaded: the game only gets three fresh ones, and nothing they do is saved. Untick the mod to play your own. Font: Jersey 15, SIL Open Font License. */
@@ -31,8 +31,8 @@
   /* ================= classes and their attacks: IdleOn's own talents ================= */
   var CLASSES = [
     { name: "Warrior", kind: "Sword", id: 7, hp: 18, might: 1.05, weapon: "DungWeaponSwordA4", icon: "EquipmentSword1", d: "Up close, with a big swing", first: "POWER_STRIKE", firsts: ["POWER_STRIKE"], a: { POWER_STRIKE: 0, WHIRL: 0, BEAR_SWIPE: 1, AXE_HURL: 1, SHOCKWAVE_SLASH: 2, DAGGERANG: 2, COMBUSTION: 3, SERRATED_SWIPE: 3, KNIGHTLY_DISCIPLE: 4 } },
-    { name: "Archer", kind: "Bow", id: 19, hp: 15, might: 1.2, weapon: "DungWeaponBowA4", icon: "EquipmentBows1", d: "Fast shots from far away", first: "PIERCING_ARROW", firsts: ["PIERCING_ARROW"], a: { PIERCING_ARROW: 0, KUNG_FU_KICK: 0, HOMING_ARROWS: 1, MAGIC_SHORTBOW: 1, "360_NOSCOPE": 2, BEAR_TRAP: 2, SUPPRESSING_FIRE: 2, CANNONBALL: 3, FIREBOMB: 3, WHALE_WALLOP: 4, BALLISTA: 4 } },
-    { name: "Mage", kind: "Wand", id: 31, hp: 15, might: 1.35, weapon: "DungWeaponWandA4", icon: "EquipmentWands1", d: "Slow magic and the loudest attacks", first: "MINI_FIREBALL", firsts: ["MINI_FIREBALL"], a: { MINI_FIREBALL: 0, ENERGY_BOLT: 0, TELEPORT: 1, ICE_SHARDS: 1, FLOOR_IS_LAVA: 2, TORNADO: 2, SIZZLING_SKULL: 2, LIGHTNING_BARRAGE: 3, AUSPICIOUS_AURA: 3, METEOR_SHOWER: 4, RADIANT_CHAINBOLT: 4 } }
+    { name: "Archer", kind: "Bow", id: 19, hp: 15, might: 1.2, weapon: "DungWeaponBowA4", icon: "EquipmentBows1", d: "Fast shots from far away", first: "PIERCING_ARROW", firsts: ["PIERCING_ARROW"], a: { PIERCING_ARROW: 0, KUNG_FU_KICK: 0, HOMING_ARROWS: 1, MAGIC_SHORTBOW: 1, "360_NOSCOPE": 2, BEAR_TRAP: 2, SUPPRESSING_FIRE: 2, CANNONBALL: 3, FIREBOMB: 3, WHALE_WALLOP: 4, BALLISTA: 4, NACHO_PARTY: 4 } },
+    { name: "Mage", kind: "Wand", id: 31, hp: 15, might: 1.35, weapon: "DungWeaponWandA4", icon: "EquipmentWands1", d: "Slow magic and the loudest attacks", first: "MINI_FIREBALL", firsts: ["MINI_FIREBALL"], a: { MINI_FIREBALL: 0, ENERGY_BOLT: 0, TELEPORT: 1, ICE_SHARDS: 1, FLOOR_IS_LAVA: 2, TORNADO: 2, SIZZLING_SKULL: 2, LIGHTNING_BARRAGE: 3, AUSPICIOUS_AURA: 3, METEOR_SHOWER: 4, RADIANT_CHAINBOLT: 4, CHEMICAL_WARFARE: 4 } }
   ];
   function talent(n) { return G.CustomLists.h.TalentIconNames.indexOf(n); }
   function nice(n) { return n.split("_").map(function (w) { return w.charAt(0) + w.slice(1).toLowerCase(); }).join("_"); }
@@ -121,6 +121,7 @@
   }
   var TELL = { POWER_STRIKE: "A heavy slash forward.", WHIRL: "Swing your weapon around you and hit everything close.", BEAR_SWIPE: "A big ol' bear claw swipes everything in front of you.", AXE_HURL: "Throw an axe in an arc.", SHOCKWAVE_SLASH: "A slash that sends a shockwave forward.", DAGGERANG: "Throw a dagger which comes right back to you.", COMBUSTION: "Explode, and hit everything near you.", SERRATED_SWIPE: "Slash over and over.", KNIGHTLY_DISCIPLE: "A knight fights beside you and makes shockwaves.",
     PIERCING_ARROW: "An arrow that goes through mobs.", KUNG_FU_KICK: "Kick nearby mobs away from you.", HOMING_ARROWS: "Arrows fly up and find their mobs on their own.", MAGIC_SHORTBOW: "Magic bows shoot at your target and mobs near it.", "360_NOSCOPE": "Massive damage, split between all mobs you can see.", BEAR_TRAP: "Lay down traps that snap at whoever steps in.", SUPPRESSING_FIRE: "Fire off a spread of small cannonballs.", CANNONBALL: "A large cannonball that also explodes.", FIREBOMB: "Recklessly throw bombs around you.", WHALE_WALLOP: "Whales land on nearby mobs with a mega splash.", BALLISTA: "A giant ballista fires for you.",
+    NACHO_PARTY: "A nacho box that launches cheesy chips at mobs.", CHEMICAL_WARFARE: "Drop canisters that poison mobs near you.",
     MINI_FIREBALL: "A fireball that explodes when it hits.", ENERGY_BOLT: "Your next hit strikes with a bolt of energy.", TELEPORT: "Move forward instantly. Great to dodge.", ICE_SHARDS: "Your next hit freezes all nearby mobs.", FLOOR_IS_LAVA: "Volcanos erupt around you.", TORNADO: "A tornado that hurts everything it touches.", SIZZLING_SKULL: "A skull that bounces around.", LIGHTNING_BARRAGE: "Your next hit calls down lightning.", AUSPICIOUS_AURA: "An aura that heals you and hurts mobs.", METEOR_SHOWER: "It rains meteors.", RADIANT_CHAINBOLT: "A bolt that bounces from mob to mob." };
   function makeCards() {
     var n = 100; CLASSES.forEach(function (c) { Object.keys(c.a).forEach(function (k) { var t = talent(k); if (t < 0) return; IDS[k] = n; card(n, nice(k), c.a[k], "_", asset("UISkillIcon" + t)); n++; }); }); setCosts();
@@ -197,12 +198,18 @@ function quiet() { (G.MapMonstersList || []).forEach(function (a) { try { var m 
   function other(W, k) { var o; do o = pick(W.maps)[1]; while (o === k); return o; }
   function nextWave() { R.wave++; R.waves[R.wave].forEach(function (k, i) { later(350 + i * 170, function () { spawn(k); }); }); R.coming = Date.now() + 500 + R.waves[R.wave].length * 170; }
   /* in map 16 the game keeps AUTO away from platform 3 below level 50, so no mobs there */
+  /* doors, shops, signs and people of a map stand behind the fight: the game puts them above mobs that come later */
+  function sink(mob) {
+    var ly = mob.getLayerName(), z = mob.getZIndex(), low = 0, l = []; function all(t, f) { (S.getActorsOfType(S.getActorType(t)) || []).forEach(function (a) { if (a && !a.dead && !a.recycled && a.getLayerName() === ly) f(a); }); }
+    [67, 81].forEach(function (t) { all(t, function (a) { low = Math.max(low, a.getZIndex() + 1); }); }); [47, 53, 83, 358, 672].forEach(function (t) { all(t, function (a) { l.push([a.getZIndex(), a]); }); });
+    if (!l.some(function (q) { return q[0] > z; })) return; l.sort(function (a, b) { return b[0] - a[0]; }).forEach(function (q) { q[1].setZIndex(low); });
+  }
   function spawn(key, near) {
     var ok = reachable(), L = nodes().filter(function (n) { return ok[n[0]] && !(R.at[0] === 16 && n[0] === 3); }), p = pc(), big = /^(frogGR|snakeZ|iceBossZ)$/.test(key), here = player().behaviors.getBehavior("ActorEvents_20")._PlayerNode | 0; if (!L.length) return;
     var close = L.filter(function (q) { return q[1] > 150 && num(G.NodeX[q[0]]) < p.x + 560 && num(G.NodeLength[q[0]]) > p.x - 560 && Math.abs(footY(q[0]) - p.y) < 270; }), mine = L.filter(function (q) { return q[0] === here; })[0] || L[0], n = near || big || !close.length || Math.random() < .6 && mine[1] > 300 ? mine : pick(close), a = num(G.NodeX[n[0]]) + 30, b = num(G.NodeLength[n[0]]) - 60, x = between(a, Math.max(a + 1, b));
     a = Math.max(a, Math.min(p.x - 430, b - 40)); b = Math.min(b, Math.max(p.x + 430, a + 40)); x = between(a, Math.max(a + 1, b)); if (n[0] === here) { for (var g = 0; g < 12 && Math.abs(x - p.x) < 150 || g < 1; g++) x = between(a, Math.max(a + 1, b)); if (big) x = clamp(p.x + (p.x > (num(G.NodeX[n[0]]) + num(G.NodeLength[n[0]])) / 2 ? -330 : 330), a + 40, Math.max(a + 41, b - 40)); }
     G.DummyText3 = "none"; A124._customBlock_CreateMonster(key, n[0], Math.round(x)); var act = S.getLastCreatedActor(), m = mind(act), id = m._MonsterID; G.MonsterRespawnTime[id + num(S.getValueForScene(G.SceneEvents_n, "_NumberOfEnemies")) | 0] = -10; G.MonsterAlive[id] = 1; G.MonsterWillDie[id] = 0; var no = R.count = (R.count || 0) + 1; R.mobs[no] = { a: act, m: m, key: key, node: n[0], next: Date.now() + between(1500, 3500), big: big, y0: act.getY() }; var least = A345._customBlock_DungeonStat("DMG") * Math.sqrt(RUNS[R.diff].hp) * (big ? 80 : R.kind === "tough" && key === R.at[1] ? 17 : [1.1, 1.4, 1.8, 2.3][R.way.d]); if (num(G.MonsterHP[id]) < least) { G.MonsterHP[id] = Math.round(least); m._MonsterHPtot = Math.round(least); }  /* mobs keep up a little, however strong you got */
-    if (big) { R.boss = R.mobs[no]; R.boss.max = num(G.MonsterHP[id]); } puff(x, footY(n[0]) - 24);
+    if (big) { R.boss = R.mobs[no]; R.boss.max = num(G.MonsterHP[id]); } puff(x, footY(n[0]) - 24); try { sink(act); } catch (e) { /* the map stays as it is */ }
   }
   /* the game renumbers its mobs whenever one dies: always ask for the number of right now */
   function idOf(q) { return num(q.m._MonsterID) | 0; }
