@@ -60,6 +60,7 @@ dialog:has(.places){width:min(720px,94vw)}
 #nobody{position:absolute;left:26px;bottom:14px;font-weight:600;text-shadow:1px 1px 0 #0c0e1e,0 0 4px #0c0e1e}
 
 /* what went wrong */
+.notes{white-space:pre-wrap;overflow-wrap:anywhere;max-height:230px;overflow:auto}
 #news{background:#24425c;border-bottom:3px solid #141a2b;padding:13px 26px 15px}#news h3{font-size:16px}#news p{margin:4px 0 11px}
 #trouble{background:#4b1e2d;border-bottom:3px solid #141a2b;padding:13px 26px 15px}
 #trouble h3{font-size:16px}
@@ -332,10 +333,24 @@ function copy(text) {
 /* IdleOn was updated. Every modpack keeps its own copy of the game until you want the new one. */
 function numbers(u) { return u.from && u.to > u.from ? " (" + u.from + " to " + u.to + ")" : ""; }
 function news(p) {
-  var n = $("news"), u = p.update; n.textContent = ""; n.hidden = !u || u.kept || state.phase !== "idle"; if (n.hidden) return;
+  var n = $("news"), u = p.update, r = state.release; n.textContent = "";
+  if (r && !r.skipped && state.phase === "idle") {  /* one thing at a time: a new IdleOn may need this one first */
+    n.hidden = false;
+    return n.append(el("h3", { textContent: "Version " + r.version + " of the mod loader is out" }), p_("You have " + state.version + ". It can also bring new versions of the mods."),
+      row([button("Update", "sun", release), button("Not now", "", function () { act({ do: "skip-loader" }).then(again).then(function () { say("You can still update under Settings."); }).catch(failed); })]));
+  }
+  n.hidden = !u || u.kept || state.phase !== "idle"; if (n.hidden) return;
   n.append(el("h3", { textContent: "There is a newer IdleOn" + numbers(u) }));
   if (!u.ok) return n.append(p_("This mod loader can't use it yet, so “" + p.name + "” stays on its version and keeps working."), row([button("OK", "", function () { keep(p); })]));
   n.append(p_("“" + p.name + "” still uses the older one. Your characters stay either way."), row([button("Update this modpack", "sun", function () { update(p); }), button("Keep this version", "", function () { keep(p); })]));
+}
+function release() {
+  var r = state.release;
+  dialog("Update to " + r.version + "?", [r.notes ? el("p", { class: "notes", textContent: r.notes.replace(/\*\*|^#+ /gm, "").trim() }) : null, p_("Your modpacks, characters and own mods stay. The mod loader starts again afterwards."),
+    row([button("Cancel", "", shut), button("Update", "sun", function () {
+      dialog("Updating", [p_("Downloading the new version from GitHub.")]);
+      act({ do: "update-loader" }).then(function () { dialog("Updated", [p_("The mod loader starts again now.")]); }).catch(function (e) { shut(); failed(e); });
+    })])]);
 }
 function keep(p) { act({ do: "keep-version", name: p.name }).then(again).then(function () { say("It stays as it is. You can still update under Edit modpack."); }).catch(failed); }
 function update(p) {
@@ -399,9 +414,10 @@ $("new").onclick = function () {
 };
 $("settings").onclick = function () {
   var c = el("input", { type: "checkbox", checked: state.auto }); c.onchange = function () { act({ do: "auto", on: c.checked }).then(again).catch(failed); };
+  var auto = el("input", { type: "checkbox", checked: state.releases }); auto.onchange = function () { act({ do: "releases", on: auto.checked }).then(again).catch(failed); };
   function look(id, text) { var b = button(text, "", function () { act({ do: "look", look: id }).then(function () { shown = ""; return again(); }).then($("settings").onclick).catch(failed); }); b.setAttribute("aria-pressed", String(state.look === id)); return b; }
   dialog("Settings", [p_("Look"), el("div", { class: "looks" }, [look("injector", "Idleon Injector"), look("pixel", "Pixel")]), el("label", { class: "check" }, [c, "Skip this window and start the last modpack right away"]), p_(""), p_(state.auto ? "This window still opens when something goes wrong. To see it again, open Modpacks and saves in the game." : "In the game, F11 switches fullscreen on and off."),
-    p_("IdleOn: " + (state.source || "not found yet")), row([button("Look for IdleOn again", "", function () { act({ do: "find-game" }).then(again).then(function () { shut(); say("Found: " + state.source); }).catch(failed); }), button("Open mods folder", "", function () { act({ do: "mods-folder" }).catch(failed); }), button("Done", "sun", shut)])]);
+    p_("IdleOn: " + (state.source || "not found yet")), el("label", { class: "check" }, [auto, "Look for new versions of the mod loader on GitHub"]), row([p_("Version " + state.version), state.release ? button("Update to " + state.release.version, "sun", release) : button("Look for an update", "", function () { act({ do: "look-for-release" }).then(function (a) { return again().then(function () { if (a.release) release(); else say("You have the newest version."); }); }).catch(failed); })]), row([button("Look for IdleOn again", "", function () { act({ do: "find-game" }).then(again).then(function () { shut(); say("Found: " + state.source); }).catch(failed); }), button("Open mods folder", "", function () { act({ do: "mods-folder" }).catch(failed); }), button("Done", "sun", shut)])]);
 };
 $("edit").onclick = function () {
   var p = pack(), list = [["Change the background", "Pick a place from the game, or use your own picture.", function () { backgrounds(p); }],
@@ -420,7 +436,7 @@ function backgrounds(p) {
 }
 $("share").onclick = function () {
   var p = pack(), locked = state.mods.filter(function (m) { return m.private && p.mods.indexOf(m.file) !== -1; });
-  function make(whole) { dialog("Making the file", [p_(whole ? "This can take a minute." : "One moment.")]); act({ do: "export", name: p.name, launcher: whole }).then(function (a) { dialog("Ready to send", [p_(a.file + " (" + Math.max(.1, a.size / 1e6).toFixed(1) + " MB)"), p_(whole ? "Your friend unpacks it and starts IdleOnModLauncher.exe. IdleOn has to be installed with Steam." : "Your friend drops it onto their mod loader."), row([button("Done", "sun", shut)])]); }).catch(function (e) { shut(); failed(e); }); }
+  function make(whole) { dialog("Making the file", [p_(whole ? "This can take a minute." : "One moment.")]); act({ do: "export", name: p.name, launcher: whole }).then(function (a) { dialog("Ready to send", [p_(a.file + " (" + Math.max(.1, a.size / 1e6).toFixed(1) + " MB)"), p_(whole ? "Your friend unpacks it and starts the .exe in it. IdleOn has to be installed with Steam." : "Your friend drops it onto their mod loader."), row([button("Done", "sun", shut)])]); }).catch(function (e) { shut(); failed(e); }); }
   dialog("Share “" + p.name + "”", [p_("Your characters and the game itself are never in the file."), locked.length ? p_("Left out: " + locked.map(function (m) { return m.name + ". " + m.private; }).join(" "), true) : null,
     el("button", { class: "choice", type: "button", onclick: function () { make(false); } }, [el("b", { textContent: "Only the modpack" }), el("span", { textContent: "For someone who already has this mod loader." })]),
     el("button", { class: "choice", type: "button", onclick: function () { make(true); } }, [el("b", { textContent: "Modpack and mod loader" }), el("span", { textContent: "For someone who has neither." })]), row([button("Cancel", "", shut)])]);
@@ -474,7 +490,7 @@ addEventListener("dragleave", function () { if (--inside <= 0) { inside = 0; $("
 addEventListener("dragover", function (e) { if (hasFile(e)) e.preventDefault(); });
 addEventListener("drop", function (e) { e.preventDefault(); inside = 0; $("over").hidden = true; if (e.dataTransfer.files.length > 1) say("One file at a time. Taking the first one."); take(e.dataTransfer.files[0]); });
 var late; addEventListener("resize", function () { clearTimeout(late); late = setTimeout(function () { if (state) stage(); }, 80); });
-load().catch(failed); setInterval(function () { load().catch(function () { /* the launcher is closing */ }); }, 700);
+load().then(function () { if (state.updated) say("Updated to version " + state.updated + "."); }).catch(failed); setInterval(function () { load().catch(function () { /* the launcher is closing */ }); }, 700);
 </script>
 </body>
 </html>

@@ -28,6 +28,10 @@ class Home:
         self.began = None
         self.auto = False        # started without the start window: closing the game closes everything
         self.done = False
+        self.restart = False     # an update was installed: close this window and start again
+        self.updated = launcher.data.pop("updated", None)
+        if self.updated:
+            launcher.save()
         self.busy, self.ending = threading.Lock(), threading.Lock()
         self.scenery = {}        # number: (where, length) in the game's archive
         self.archive = None      # (file, where the archive starts in it)
@@ -99,7 +103,9 @@ class Home:
             last = launcher.data.get("last")
             return {"backgrounds": list(self.scenery), "phase": self.phase, "playing": self.playing, "error": self.error, "modpacks": packs,
                     "last": last if last in launcher.data["modpacks"] else None, "mods": launcher.mods(),
-                    "auto": bool(launcher.data.get("auto")), "look": self.look(), "source": launcher.data["source"]}
+                    "auto": bool(launcher.data.get("auto")), "look": self.look(), "source": launcher.data["source"],
+                    "version": core.VERSION, "release": launcher.release(), "releases": launcher.data.get("releases", True),
+                    "updated": self.updated if self.updated == core.VERSION else None, "restart": self.restart}
 
     def read_characters(self, name):
         path = self.launcher.save_path(name)
@@ -167,6 +173,24 @@ class Home:
                 launcher.go_back(name, bool(data.get("save")))
             finally:
                 self.busy.release()
+        elif what == "update-loader":
+            if self.phase != "idle":
+                raise core.LauncherError("Close the game first.")
+            if not self.busy.acquire(timeout=10):
+                raise core.LauncherError("One moment, the mod loader is still busy.")
+            try:
+                version = launcher.install_release()
+                self.restart = True
+                return {"version": version}
+            finally:
+                self.busy.release()
+        elif what == "skip-loader":
+            launcher.skip_release()
+        elif what == "look-for-release":
+            return {"release": launcher.look_for_release()}
+        elif what == "releases":
+            launcher.data["releases"] = bool(data["on"])
+            launcher.save()
         elif what == "keep-version":
             launcher.keep_version(name)
         elif what == "delete-mod":
@@ -337,9 +361,15 @@ class Home:
         """In the background, as long as the window is open."""
         self.find_scenery()
         looked = 0
+        threading.Thread(target=self.watch_releases, daemon=True).start()
         while not self.done:
             try:
                 self.watch()
+                if self.restart:
+                    time.sleep(1)  # the page still gets its answer
+                    self.done = True
+                    self.window.close()
+                    return
                 if self.phase == "idle" and time.monotonic() - looked > 30:  # Steam may update IdleOn while this window is open
                     looked = time.monotonic()
                     if self.busy.acquire(blocking=False):
@@ -350,6 +380,16 @@ class Home:
             except Exception as error:  # the watch must go on, whatever a file or a process does
                 self.error = {"title": "Something went wrong", "text": str(error)}
             time.sleep(0.3)
+
+    def watch_releases(self):
+        """Ask GitHub at the start and every few hours. Without internet nothing happens."""
+        while not self.done:
+            if self.launcher.data.get("releases", True):
+                try:
+                    self.launcher.look_for_release()
+                except (core.LauncherError, OSError):
+                    pass
+            time.sleep(6 * 3600)
 
     # ----- the page's server -----
     def serve(self):

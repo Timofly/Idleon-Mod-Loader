@@ -336,7 +336,8 @@ def home_window():
         json.dump({"url": home.url, "key": home.key}, f)
     data = home.launcher.data
     news = home.launcher.look_for_updates().get(data.get("last")) if data.get("auto") else None
-    if data.get("auto") and data.get("last") in data["modpacks"] and (not news or news["kept"]):  # "Start the game right away"
+    release = home.launcher.release()  # found at an earlier start
+    if data.get("auto") and data.get("last") in data["modpacks"] and (not news or news["kept"]) and (not release or release["skipped"]):  # "Start the game right away"
         home.auto = True
         home.play(data["last"])
     try:
@@ -346,6 +347,8 @@ def home_window():
         home.quit()
         if os.path.isfile(RUNNING):
             os.remove(RUNNING)
+    if home.restart:  # PyInstaller: a fresh start, not a part of this one
+        subprocess.Popen(game_program(), cwd=ROOT, env=dict(os.environ, PYINSTALLER_RESET_ENVIRONMENT="1"))
 
 
 def already_open():

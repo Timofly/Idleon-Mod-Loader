@@ -9,6 +9,8 @@ saves/
 portraits/
 settings.json
 running.json
+before-update/
+update.partial/
 fullscreen.on
 webview-data/
 injector-data/

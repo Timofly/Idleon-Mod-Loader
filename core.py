@@ -1,5 +1,5 @@
 """Logic of the launcher (no window code here)."""
-import base64, functools, hashlib, io, json, os, re, shutil, socket, stat, struct, subprocess, sys, threading, time, uuid, zipfile
+import base64, functools, hashlib, io, json, os, re, shutil, socket, stat, struct, subprocess, sys, threading, time, uuid, zipfile, zlib
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
 TAG = b'<script src="modloader/loader.js" data-idleon-modloader></script>'
@@ -37,6 +37,9 @@ MOD_FILES = {".js", ".json", ".txt", ".css", ".pack", ".bin", ".png", ".jpg", ".
              ".mp3", ".ogg", ".wav", ".woff", ".woff2", ".ttf"}
 LAUNCHER_PARTS = ("IdleOnModLoader.exe", "IdleOnModLauncher.exe", "app.py", "core.py", "home.py", "launcher.py", "Start Mod Loader.bat", "Start Mod Loader.command", "README.md",
                   "loader", "offline", "injector")
+VERSION = "1.4.0"              # of the mod loader: the same number as the release's tag on GitHub (v1.4.0)
+REPO = "Timofly/Idleon-Mod-Loader"
+UPDATE_PARTS = ("app.py", "core.py", "home.py", "launcher.py", "README.md", "Start Mod Loader.command", "loader/", "offline/", "mods/")
 INSTALL_VERSION = 2            # raise it when prepare() changes what it does to the game copy
 BRIDGE = "lib/firebase.js"     # the online connection: the fake server takes its place
 _SAVE_LOCK = threading.Lock()
@@ -190,6 +193,35 @@ def _remove_tree(path):
         shutil.rmtree(path, onerror=retry)
 
 
+def _number(version):
+    """'v1.10.2' as something that can be compared, None if it isn't a version."""
+    match = re.fullmatch(r"v?(\d+(?:\.\d+){0,3})", str(version or "").strip())
+    parts = [int(n) for n in match[1].split(".")] if match else None
+    return parts and tuple(parts + [0] * (4 - len(parts)))
+
+
+def _fetch(url, limit):
+    """Something from GitHub."""
+    from urllib import error, request
+    try:
+        with request.urlopen(request.Request(url, headers={"User-Agent": "IdleOn-Mod-Loader"}), timeout=20) as r:
+            data = r.read(limit + 1)
+    except error.HTTPError as e:
+        raise LauncherError("GitHub did not answer (%d). Try again later." % e.code)
+    except OSError:
+        curl = shutil.which("curl")  # some Pythons on a Mac have no certificates of their own
+        if not curl:
+            raise LauncherError("GitHub can't be reached. Are you online?")
+        run = subprocess.run([curl, "-fsSL", "--proto", "=https", "--max-time", "60", url], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                             stdin=subprocess.DEVNULL, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        if run.returncode:
+            raise LauncherError("GitHub can't be reached. Are you online?")
+        data = run.stdout
+    if len(data) > limit:
+        raise LauncherError("The answer from GitHub is too big.")
+    return data
+
+
 def _mark(path):
     """Tells two versions of a file apart without reading it."""
     info = os.stat(path)
@@ -270,6 +302,7 @@ class Launcher:
             stem = os.path.join(self.mods_dir, os.path.splitext(file)[0])
             for pack in self.data["modpacks"].values():
                 pack["mods"] = [f for f in pack["mods"] if f != file]
+            self.data["deleted"] = sorted(set(self.data.get("deleted", [])) | {file})  # an update doesn't bring it back
             self.save()
             os.remove(os.path.join(self.mods_dir, file))
             _remove_tree(stem)
@@ -455,6 +488,118 @@ class Launcher:
             self.save()
             return True
         return False
+
+    # ----- a new version of the mod loader and its mods, from the releases on GitHub -----
+    def look_for_release(self):
+        """Remember the newest release. Only its number and its text are read, nothing is installed."""
+        try:
+            info = json.loads(_fetch("https://api.github.com/repos/%s/releases/latest" % REPO, 2_000_000).decode("utf-8"))
+            tag, notes = str(info["tag_name"]), str(info.get("body") or "")
+        except (ValueError, KeyError, TypeError):
+            raise LauncherError("GitHub's answer can't be read. Try again later.")
+        if not _number(tag):
+            raise LauncherError("The newest release has no version number.")
+        with self.lock:
+            self.data["release"] = {"tag": tag, "notes": notes[:4000]}
+            self.save()
+        return self.release()
+
+    def release(self):
+        """The release that is newer than this mod loader, or None."""
+        found = self.data.get("release") or {}
+        if not _number(found.get("tag")) or _number(found["tag"]) <= _number(VERSION):
+            return None
+        return {"version": found["tag"].lstrip("v"), "notes": found["notes"], "skipped": self.data.get("skip_release") == found["tag"]}
+
+    def skip_release(self):
+        self.data["skip_release"] = (self.data.get("release") or {}).get("tag")
+        self.save()
+
+    def install_release(self):
+        """Replace the mod loader's own files and its mods. Modpacks, characters, other mods and the injector aren't in it."""
+        news = self.release()
+        if not news:
+            raise LauncherError("You already have the newest version.")
+        tag = self.data["release"]["tag"]
+        files = self._read_release(_fetch("https://codeload.github.com/%s/zip/refs/tags/%s" % (REPO, tag), 60_000_000), news["version"])
+        with self.lock:
+            files = self._wanted_mods(files)
+            fresh, before = os.path.join(self.root, "update.partial"), os.path.join(self.root, "before-update")
+            _remove_tree(fresh)
+            changed = []
+            try:
+                for name, content in files.items():
+                    old = os.path.join(self.root, *name.split("/"))
+                    if os.path.isfile(old):
+                        with open(old, "rb") as f:
+                            if f.read() == content:
+                                continue
+                    path = os.path.join(fresh, *name.split("/"))
+                    os.makedirs(os.path.dirname(path), exist_ok=True)
+                    with open(path, "wb") as f:
+                        f.write(content)
+                    changed.append(name)
+                _remove_tree(before)
+                os.makedirs(before)
+                done = []
+                try:
+                    for name in changed:
+                        old, new, kept = (os.path.join(top, *name.split("/")) for top in (self.root, fresh, before))
+                        os.makedirs(os.path.dirname(old), exist_ok=True)
+                        there = os.path.isfile(old)
+                        if there:
+                            os.makedirs(os.path.dirname(kept), exist_ok=True)
+                            shutil.copy2(old, kept)
+                            os.chmod(new, stat.S_IMODE(os.stat(old).st_mode) | stat.S_IWRITE)
+                            os.chmod(old, stat.S_IWRITE | stat.S_IREAD)
+                        os.replace(new, old)
+                        done.append((old, kept if there else None))
+                except OSError as error:
+                    for old, kept in reversed(done):  # all of it or nothing
+                        if kept:
+                            shutil.copy2(kept, old)
+                        else:
+                            os.remove(old)
+                    raise LauncherError("The update could not be written, so nothing was changed. (%s)" % error)
+            finally:
+                _remove_tree(fresh)
+            self.data["updated"] = news["version"]
+            self.save()
+        return news["version"]
+
+    @staticmethod
+    def _read_release(content, version):
+        """The files of a release that belong into the mod loader's folder: {name: content}."""
+        files = {}
+        try:
+            with zipfile.ZipFile(io.BytesIO(content)) as z:
+                for info in z.infolist():
+                    name = info.filename.partition("/")[2]  # everything is in one folder, named after the release
+                    if info.is_dir() or name.endswith(".command") and sys.platform != "darwin" or not any(name == p or p.endswith("/") and name.startswith(p) for p in UPDATE_PARTS):
+                        continue
+                    if any(part in ("", ".", "..") or re.search(r'[\\:*?"<>|]', part) for part in name.split("/")):
+                        raise LauncherError("The update is damaged. Nothing was changed.")
+                    files[name] = z.read(info)
+            for name in ("core.py", "home.py", "launcher.py"):
+                compile(files[name], name, "exec")
+            if not files["loader/home.html"] or ('\nVERSION = "%s"' % version).encode() not in files["core.py"].replace(b"\r", b""):
+                raise KeyError
+        except (zipfile.BadZipFile, KeyError, SyntaxError, ValueError, zlib.error, EOFError):
+            raise LauncherError("The update is incomplete. Nothing was changed.")
+        return files
+
+    def _wanted_mods(self, files):
+        """Leave out mods the player deleted, and those that are here in the same or a newer version."""
+        mine, deleted = {m["file"]: m for m in self.mods()}, self.data.get("deleted", [])
+        leave = []
+        for name in files:
+            if name.startswith("mods/") and name.count("/") == 1 and name.endswith(".js"):
+                file = name[5:]
+                new = _number(_mod_info(file, files[name][:2000].decode("utf-8", "replace")).get("version"))
+                old = _number(mine[file].get("version")) if file in mine else None
+                if file in deleted and file not in mine or new and old and new <= old:
+                    leave.append(name[:-3])
+        return {n: c for n, c in files.items() if not any(n.startswith((stem + ".", stem + "/")) for stem in leave)}
 
     # ----- a new version of IdleOn: every modpack keeps its own until the player wants the new one -----
     def _known(self, path):

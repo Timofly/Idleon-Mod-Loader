@@ -75,6 +75,12 @@ If macOS blocks the file, open **System Settings > Privacy & Security**, scroll 
 
 The Idleon Injector only works on Windows. Everything else is the same.
 
+### Updates
+
+When a new version is released here, the mod loader tells you. **Update** downloads it from GitHub, replaces the mod loader's own files and its mods, and starts it again. Your modpacks, characters and own mods stay. The replaced files are kept in the folder `before-update`. You can switch the check off under **Settings**.
+
+Version 1.3.1 and older can't update themselves. Download the new one once and move your `saves`, `instances`, `mods` and `settings.json` into its folder.
+
 ### After an IdleOn update
 
 Every modpack has its own copy of the game, so an update can't break it. When there is a newer IdleOn on your computer, the mod loader tells you and you choose:
