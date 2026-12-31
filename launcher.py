@@ -1,5 +1,5 @@
 """IdleOn Mod Loader - window."""
-import os, queue, subprocess, sys, threading, time, urllib.parse, urllib.request, webbrowser
+import json, os, queue, subprocess, sys, threading, time, urllib.parse, urllib.request, webbrowser
 try:
     import tkinter as tk
     from tkinter import filedialog, messagebox, simpledialog, ttk
@@ -10,6 +10,7 @@ import core
 # as an .exe the data folders (mods, saves, ...) are next to the .exe
 FROZEN = getattr(sys, "frozen", False)
 ROOT = os.path.dirname(os.path.abspath(sys.executable if FROZEN else __file__))
+RUNNING = os.path.join(ROOT, "running.json")  # how a second start finds the first one
 
 
 def game_window(url, debug_port=None):
@@ -30,8 +31,10 @@ def game_window(url, debug_port=None):
 
     window = webview.create_window("IdleOn (offline, modded)", url, width=1280, height=800, js_api=Api(),
                                    fullscreen=os.path.exists(marker), background_color="#000000")
-    webview.start(close_with_launcher, (window, url), private_mode=False,
+    watch = threading.Thread(target=close_with_launcher, args=(window, url), daemon=True)
+    webview.start(watch.start, private_mode=False,
                   storage_path=os.path.join(ROOT, "webview-data"), debug="--debug" in sys.argv)
+    os._exit(0)  # the window is closed: nothing may keep this program open, or the next start finds it still running
 
 
 def close_with_launcher(window, url):
@@ -318,6 +321,8 @@ def game_program():
 def home_window():
     """The normal start: the start window with the modpacks. The page is loader/home.html, its logic home.py."""
     import webview
+    if already_open():
+        return
     home = load_home().Home(core.Launcher(ROOT), lambda url: subprocess.Popen(game_program() + ["--game", url]),
                             sys.executable if FROZEN else "")
     window = webview.create_window("IdleOn Mod Loader", home.serve(), width=1120, height=760, min_size=(860, 600),
@@ -327,6 +332,8 @@ def home_window():
         show, hide, close = window.show, window.hide, window.destroy
 
     home.window = Window
+    with open(RUNNING, "w", encoding="utf-8") as f:
+        json.dump({"url": home.url, "key": home.key}, f)
     data = home.launcher.data
     if data.get("auto") and data.get("last") in data["modpacks"]:  # "Start the game right away"
         home.auto = True
@@ -336,6 +343,20 @@ def home_window():
         webview.start(home.run, private_mode=True, debug="--debug" in sys.argv)
     finally:
         home.quit()
+        if os.path.isfile(RUNNING):
+            os.remove(RUNNING)
+
+
+def already_open():
+    """Started a second time: the first one comes back to the front, and this one ends."""
+    try:
+        with open(RUNNING, encoding="utf-8") as f:
+            other = json.load(f)
+        request = urllib.request.Request(other["url"] + "action", json.dumps({"do": "come-back"}).encode(), {"X-Key": other["key"]})
+        with urllib.request.urlopen(request, timeout=4) as r:
+            return json.loads(r.read()).get("back") is True
+    except (OSError, ValueError, KeyError, TypeError):
+        return False  # nobody there
 
 
 def load_home():
@@ -356,7 +377,8 @@ def main():
     else:
         if "--classic" not in sys.argv and has_webview():
             try:
-                return home_window()
+                home_window()
+                os._exit(0)
             except Exception:  # no way to show the new window: the old one still works
                 import traceback
                 with open(os.path.join(ROOT, "launcher-error.txt"), "w", encoding="utf-8") as f:

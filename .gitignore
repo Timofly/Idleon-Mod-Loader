@@ -8,6 +8,7 @@ static/
 saves/
 portraits/
 settings.json
+running.json
 fullscreen.on
 webview-data/
 injector-data/

@@ -779,11 +779,17 @@ class Launcher:
         dist = self.prepare(name)
         self.stop()
         port = self.data["modpacks"][name]["port"]
-        try:
-            self.server = _Server(("127.0.0.1", port), functools.partial(_Handler, directory=dist,
-                                                                      save_file=self.save_path(name)))
-        except OSError:
-            raise LauncherError("Port %d is already in use. Close other servers or mod loaders." % port)
+        until = time.monotonic() + 6  # one that is just closing needs a moment
+        while True:
+            try:
+                self.server = _Server(("127.0.0.1", port), functools.partial(_Handler, directory=dist,
+                                                                          save_file=self.save_path(name)))
+                break
+            except OSError:
+                if time.monotonic() > until:
+                    raise LauncherError("An IdleOn mod loader from before is still running in the background (port %d). "
+                                        "End it in the Task Manager or restart the computer, then try again." % port)
+                time.sleep(0.5)
         self.server.token = uuid.uuid4().hex
         self.server.launcher = self
         self.current, self.next, self.page_seen = name, None, False

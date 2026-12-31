@@ -136,6 +136,11 @@ class Home:
             self.play(name)
         elif what == "stop":
             self.end()
+        elif what == "come-back":
+            self.called, self.shown = True, True
+            if self.window:
+                self.window.show()
+            return {"back": True}
         elif what == "forget-error":
             self.error = None
             launcher.problems.pop(name, None)
@@ -237,7 +242,7 @@ class Home:
         launcher.instance_path(name)  # checks that the modpack exists
         if not self.busy.acquire(blocking=False):
             return
-        self.phase, self.playing, self.error = "starting", name, None
+        self.phase, self.playing, self.error, self.called = "starting", name, None, False
 
         def work():
             try:
@@ -283,7 +288,7 @@ class Home:
                     self.window.close()
             else:
                 self.show(True)
-        elif launcher.page_seen:
+        elif launcher.page_seen and not self.called:
             self.show(False)
 
     def end(self):
@@ -311,6 +316,7 @@ class Home:
         self.launcher.stop()
 
     shown = True
+    called = False  # the player asked for the start window while the game is open: it stays
 
     def show(self, on):
         if self.window and on != self.shown:
@@ -332,7 +338,8 @@ class Home:
         self.key = uuid.uuid4().hex
         self.server = core._Server(("127.0.0.1", 0), type("Page", (_Page,), {"home": self}))
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
-        return "http://127.0.0.1:%d/" % self.server.server_address[1]
+        self.url = "http://127.0.0.1:%d/" % self.server.server_address[1]
+        return self.url
 
     def quit(self):
         self.done = True
