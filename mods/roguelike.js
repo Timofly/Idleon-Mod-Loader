@@ -1,6 +1,6 @@
 // @name        IdleOn Roguelike
 // @description IdleOn as a roguelike: pick a class, start with nothing, clear real maps with your real character, choose your way between easy and extreme maps, take an item after each, spend your cash in the shop, beat three bosses. The character screen shows the three classes: choose one and press PLAY.
-// @version     0.7.1
+// @version     0.8.0
 // @author      Timofly & Claude lol
 /* Runs inside IdleOn on IdleOn's own dungeon rules (own health, damage, item cards). Everything on screen is read from your running game.
    Your own characters are never loaded: the game only gets three fresh ones, and nothing they do is saved. Untick the mod to play your own. Font: Jersey 15, SIL Open Font License. */
@@ -253,6 +253,7 @@ function quiet() { (G.MapMonstersList || []).forEach(function (a) { try { var m 
       if (gearCard(id, r, kind === "weapon") && !out.some(function (o) { var q = gearOf(o); return q && (q.key === R.gear[id].key || kind === "gear" && q.slot === R.gear[id].slot); })) { out.push(id); R.gid++; }
     }
     var want = rel("choice") ? 4 : 3; for (var n = 0; out.length < want && n < 90; n++) add(n > 60 ? "item" : out.length < 2 && n < 40 ? way.prize || "item" : pick(["attack", "weapon", "gear", "item", "item"].filter(function (k) { return k !== way.prize; })), Math.min(4, (way.r === undefined ? rarity(way.d, boss) : way.r) + (n > 25 ? 1 : 0)));
+    var both = ready2(); if (both.length && !boss && (way.prize === "attack" || out.some(function (o) { return o >= 100 && o < 133; }))) { if (out.length > 3) out.pop(); out.push(comboCard(pick(both))); }  /* one more card: two of your attacks in one */
     return out;
   }
   /* ---------- weapons and armor: the ones from IdleOn's dungeon, on a card ---------- */
@@ -276,7 +277,7 @@ function quiet() { (G.MapMonstersList || []).forEach(function (a) { try { var m 
     var p = own("Lifesteal"); if (p) heal(maxHP() * p / 100, true);
   }
   function wear(g) { G.EquipmentOrder[0][g.slot] = g.key; G.EquipmentQuantity[0][g.slot] = 1; var s = noStats(); Object.keys(g.mods).forEach(function (k) { s.h[k] = g.mods[k]; }); if (g.r !== undefined) { R.worn = R.worn || {}; R.worn[g.slot] = g.r; } G.EquipmentMap[0][g.slot] = s; }
-  function gained(id) { if (id >= 220) wear(R.gear[id]); else if (id >= 100 && !takeRelic(id)) { Object.keys(IDS).forEach(function (k) { if (IDS[k] === id) learn(k); }); }}
+  function gained(id) { if (id >= 220) wear(R.gear[id]); else if (id >= 100 && !takeRelic(id) && !takeCombo(id)) { Object.keys(IDS).forEach(function (k) { if (IDS[k] === id) learn(k); }); }}
   function rest() { G.PlayerHP = Math.min(A345._customBlock_DungeonStat("HP"), num(G.PlayerHP) + A345._customBlock_DungeonStat("HP") * (R.kind === "boss" || rel("breather") ? 1 : .35)); }
   /* ---------- the shop: IdleOn's own dungeon shop, once in every world: in its town, right before the boss ----------
      the game keeps the cash in NONdummies[12] and how often each of the seven things was bought in [14] to [20] */
@@ -507,14 +508,14 @@ function quiet() { (G.MapMonstersList || []).forEach(function (a) { try { var m 
     var k = (R.names || {})[t], p; if (!k || !v) return v; p = part(k);
     if (k === "NACHO_PARTY" && n === 1) { if (casting !== k && !asking) return number(k, 2); v = 60; }  /* the box asks for its speed when it comes, and its chips ask the same number for their damage */ if (n === p) return v * (GAIN[k] || 1) * (1 + .25 * perk(k, "dmg")); if (!p) return n === 1 ? v * (1 + .3 * perk(k, "long")) + 55 * perk(k, "far") : v; return MORE[k] ? v + MORE[k][2] * perk(k, "more") : v;
   }
-  function cdOf(k, plus) { return Math.max(3, Math.round(ATK[k].cd * (1 - .15 * (perk(k, "cd") + num(plus))))); }
+  function cdOf(k, plus) { var z = combo(k); if (z) return Math.max(3, Math.round(Math.max.apply(null, [z.q.a, z.q.b].map(function (n) { return (z.q.cd || ATK[n].cd) * (1 - .15 * perk(n, "cd")); })) * (1 - .1 * (z.lv + num(plus))))); return Math.max(3, Math.round(ATK[k].cd * (1 - .15 * (perk(k, "cd") + num(plus))))); }
   function number(k, n) { var t = talent(k), had = G.SkillLevels[t]; if (num(had) < 1) G.SkillLevels[t] = 1; asking++; var v; try { v = num(owner("_customBlock_GetTalentNumber")._customBlock_GetTalentNumber(n, t)); } finally { asking--; } G.SkillLevels[t] = had; return v; }
   function setCosts() { Object.keys(ATK).forEach(function (k) { var d = G.AttackMoveGET.h[k]; if (!d) return; d.h.manaCost = 0; d.h.cooldown = R ? cdOf(k) : ATK[k].cd; }); }
   /* ---------- what a cast does on top ---------- */
   var extra = 0, casting = null;
   function castHook(old) {
     return function (id) {
-      var k = R && R.cls && (R.names || {})[num(id)]; if (!k || !ATK[k] || extra) return old.apply(this, arguments);
+      var k = R && R.cls && (R.names || {})[num(id)]; if (!k || !ATK[k] || extra) return old.apply(this, arguments); if (combo(k)) return castCombo(k, old, this, arguments);
       var self = this, args = arguments, r = one(k, old, self, args), n = perk(k, "twice") + echoes(), gap = COPY[k] || 190, i; follow(k);
       if (perk(k, "back")) again(90, true); for (i = 1; i <= n; i++) { again(gap * i, false); if (perk(k, "back")) again(gap * i + 90, true); }
       function again(ms, turned) { later(ms, function () { if (!player() || G.PlayerHP <= 0) return; var P = player().behaviors.getBehavior("ActorEvents_20"), d = P._PlayerDirection; if (turned) P._PlayerDirection = 1 - d; try { one(k, old, self, args); } finally { P._PlayerDirection = d; } }); }
@@ -555,7 +556,7 @@ function quiet() { (G.MapMonstersList || []).forEach(function (a) { try { var m 
   function freeze(q, n) { var t = (q.big ? .35 : 1) * (600 + 500 * n), now = Date.now(); if (q.big && now < (q.free || 0)) return; q.free = now + 6000; q.stun = now + t; q.next = Math.max(q.next, now + t + 300); q.still = Math.max(q.still || 0, now + t); q.mark = 0; q.run = null; q.a.setXVelocity(0); }
 
   /* ---------- upgrades: which one a card offers, and what it says ---------- */
-  function pool(r) { var c = R.cls; return Object.keys(c.a).filter(function (k) { if (!IDS[k]) return false; var L = stars(k); return L ? L < ULT : R.attacks.length < 6 && c.a[k] <= r; }); }
+  function pool(r) { var c = R.cls; return Object.keys(c.a).filter(function (k) { if (!IDS[k] || spent(k) || !canGrow(k)) return false; var L = stars(k); return L ? L < ULT : R.attacks.length < 6 && c.a[k] <= r; }); }
   function pickAttack(l) { var c = R.cls, neu = l.filter(function (k) { return !stars(k); }).sort(function (a, b) { return c.a[b] - c.a[a]; }).slice(0, 3), old = l.filter(function (k) { return stars(k); }); return pick(neu.length && (!old.length || Math.random() < (R.attacks.length < 3 ? .65 : .4)) ? neu : old); }
   function nextPerk(k) { var l = ATK[k].p.filter(function (p) { return has(k, p) < ((ATK[k].cap || {})[p] || CAP[p]); }), fresh_ = l.filter(function (p) { return !has(k, p); }); return pick(fresh_.length && Math.random() < .7 ? fresh_ : l); }
   function lines(k, L, p) {  /* the text on a card: [words, colour] */
@@ -583,11 +584,11 @@ function quiet() { (G.MapMonstersList || []).forEach(function (a) { try { var m 
   };
   var IDS = {};  /* card number of every attack */
   function attackCard(k) {
-    var L = stars(k) + 1, p = L > 1 && L < ULT ? nextPerk(k) : null; R.offers = R.offers || {}; R.offers[k] = p;
+    if (combo(k)) return comboUp(k); var L = stars(k) + 1, p = L > 1 && L < ULT ? nextPerk(k) : null; R.offers = R.offers || {}; R.offers[k] = p;
     card(IDS[k], L === ULT ? ATK[k].u[0].replace(/ /g, "_") : nice(k), L === ULT ? 4 : Math.min(3, R.cls.a[k] + (L > 3 ? 1 : 0)), "_", asset("UISkillIcon" + talent(k))); cards[IDS[k]].text = lines(k, L, p); cards[IDS[k]].rows = L > 1 ? compare(k, L, p) : null; return IDS[k];
   }
   function learn(k, p) {
-    var t = talent(k); R.lv = R.lv || {}; R.names = R.names || {}; R.perks = R.perks || {}; R.names[t] = k; if (R.lv[k]) { p = p || (R.offers || {})[k]; R.lv[k]++; if (R.lv[k] < ULT) { p = p || nextPerk(k); R.perks[k][p] = has(k, p) + 1; }
+    var t = talent(k); R.lv = R.lv || {}; R.names = R.names || {}; R.perks = R.perks || {}; R.names[t] = k; if (combo(k)) { combo(k).lv++; note = { text: combo(k).q.n + ": +25% damage, faster again", t: Date.now(), ms: 3200 }; setCosts(); return; } if (R.lv[k]) { p = p || (R.offers || {})[k]; R.lv[k]++; if (R.lv[k] < ULT) { p = p || nextPerk(k); R.perks[k][p] = has(k, p) + 1; }
       note = { text: R.lv[k] >= ULT ? ATK[k].u[0] + "! " + ATK[k].u[1] : nice(k).replace(/_/g, " ") + ": " + PERK[p](k, has(k, p)), t: Date.now(), ms: 3200 }; setCosts(); return; }
     R.lv[k] = 1; R.perks[k] = {}; R.attacks.push(k); G.SkillLevels[t] = 1; setCosts(); for (var q = 0; q < G.AttackLoadout.length; q++) { var l = G.AttackLoadout[q]; if (l.map(String).indexOf(String(t)) !== -1) return; for (var i = 0; i < l.length; i++) if (l[i] === "Null") { l[i] = t; return; } }
   }
@@ -600,7 +601,7 @@ function quiet() { (G.MapMonstersList || []).forEach(function (a) { try { var m 
     o.push(["Cooldown", cd + " sec", cd < ATK[k].cd ? "was " + ATK[k].cd : ""]); return o;
   }
   function wrapText(g, s, max) { var out = [], cur = ""; String(s).split(" ").forEach(function (w) { if (cur && g.measureText(cur + w).width > max) { out.push(cur.trim()); cur = ""; } cur += w + " "; }); out.push(cur.trim()); return out; }
-  function sheet(g, k, x, y, w) {  /* one attack: icon, stars, numbers, upgrades. Gives back its height */
+  function sheet(g, k, x, y, w) { if (combo(k)) return comboSheet(g, k, x, y, w);  /* one attack: icon, stars, numbers, upgrades. Gives back its height */
     var h = 128; plate(g, x, y, w, h); var ic = art("UISkillIcon" + talent(k)); if (ic) g.drawImage(fitTo(ic, 44), x + 10, y + 10); var L = stars(k); fitWord(g, L >= ULT ? ATK[k].u[0] : nice(k).replace(/_/g, " "), x + 62, y + 28, 21, L >= ULT ? "#ffb347" : "#ffffff", w - 74, "left");
     for (var s = 0; s < 4; s++) star(g, x + 69 + s * 13, y + 42, 6, s < L - 1 ? "#ffe27a" : "#3a3a58"); star(g, x + 69 + 4 * 13 + 4, y + 42, 7, L >= ULT ? "#ff9a3d" : "#3a3a58");
     fitWord(g, TELL[k], x + 146, y + 47, 15, "#aab1d0", w - 158, "left");
@@ -707,7 +708,7 @@ function quiet() { (G.MapMonstersList || []).forEach(function (a) { try { var m 
   function wrapBars() {
     var add = A124._customBlock_addImgInst, grow = A124._customBlock_GrowImgInstREAL, attach = S.attachImageToActor, front = S.bringImageToFront;
     A124._customBlock_addImgInst = function (n) {
-      var im = add.apply(this, arguments), p; if (!R || !im) return im;
+      var im = add.apply(this, arguments), p; if (!R || !im) return im; var sk = /^UISkillIcon(\d+)\.png$/.exec(n), z = sk && combo((R.names || {})[sk[1]]); if (z) { var both = bothIcon(z.q), id = "s" + z.q.n; if (!barPics[id]) barPics[id] = bd(both); show(im, barPics[id]); return im; }
       if (n === "BarB2.png") { show(im, barPic("sta")); im.__rl = "sta"; R.staBar = im; R.staPic = "sta"; } else if (n === "BarY2.png") { show(im, barPic("map")); im.__rl = "map"; } else if (/^UImain(_\w)?\.png$/.test(n) && (p = panel(n.slice(0, -4)))) show(im, p); return im;
     };
     A124._customBlock_GrowImgInstREAL = function (im) { if (R && im && im.__rl === "map") arguments[1] = 100 * Math.round(218 * mapDone()); return grow.apply(this, arguments); };
@@ -736,7 +737,7 @@ function quiet() { (G.MapMonstersList || []).forEach(function (a) { try { var m 
     var H = R.here, D = DIFF[H.d], boss = H.kind === "boss", shopNow = H.kind === "shop", evNow = H.kind === "event", stop = H.stop, tag = shopNow ? "Shop" : evNow ? "Event" : boss ? H.d === 3 ? "Extreme boss" : "Boss" : D.name; fitWord(g, WORLDS[H.w].name + "  " + stop + "/" + (ROOMS + 1), 712, 27, 18, "#ffffff", 150, "left"); fitWord(g, tag, 944, 27, 18, shopNow || evNow ? "#ffe27a" : D.c, 80, "right");
     fitWord(g, R.state === "clear" ? shopNow || evNow ? "Take your time" : "Cleared!" : boss ? "Good luck!" : R.waves ? "Wave " + Math.max(1, R.wave + 1) + " of " + R.waves.length + "   Mobs left: " + num(R.left) : "Get ready", 712, 45, 16, "#c9cfe4", 232, "left");
     if (!menuOpen()) {  /* the third bar at the bottom: how far through this world */
-      if (num(G.MenuType) === 6) { var L = G.AttackLoadout[num(G.OptionsList[1]) | 0] || []; for (i = 0; i < 6; i++) { var k = (R.names || {})[L[i]], n = k ? stars(k) : 0; if (n >= ULT) star(g, 582 + i * 61, 525, 9, "#ff9a3d"); else for (var s = 0; s < n - 1; s++) star(g, 582 + i * 61 + (s - (n - 2) / 2) * 11, 527, 5, "#ffe27a"); if (k && m.x > 554 + i * 61 && m.x < 610 + i * 61 && m.y > 476) over = k; } }
+      if (num(G.MenuType) === 6) { var L = G.AttackLoadout[num(G.OptionsList[1]) | 0] || []; for (i = 0; i < 6; i++) { var k = (R.names || {})[L[i]], n = k ? stars(k) : 0; if (k && combo(k) || n >= ULT) star(g, 582 + i * 61, 525, 9, "#ff9a3d"); else for (var s = 0; s < n - 1; s++) star(g, 582 + i * 61 + (s - (n - 2) / 2) * 11, 527, 5, "#ffe27a"); if (k && m.x > 554 + i * 61 && m.x < 610 + i * 61 && m.y > 476) over = k; } }
     }
     if (over) sheet(g, over, 500, 342, 440);
     if (!btnPics.book) btnPics.book = button(104, 30, "Attacks", null); g.drawImage(btnPics.book, 6, m.x > 6 && m.x < 110 && m.y > 44 && m.y < 76 ? 44 : 46);
@@ -858,7 +859,7 @@ function quiet() { (G.MapMonstersList || []).forEach(function (a) { try { var m 
     { who: "Picnic_Stowaway", t: "Psst! There is more than enough food in here for two.", o: function () { return [["Eat until you are full", "Heal to full HP", num(G.PlayerHP) < maxHP(), function () { G.PlayerHP = maxHP(); return "Mhm, those sandwiches..."; }], ["Take the vitamins", "+4 max HP for this run", true, function () { boon().hp += 4; G.PlayerHP = Math.min(maxHP(), num(G.PlayerHP) + 4); return "Strong bones! Now off you go."; }]]; } },
     { who: "Bandit_Bob", t: "Double or nothing, partner? The coin is fair. Mostly.", o: function () { function bet(part) { var n = Math.floor(cash() * part); return function () { if (Math.random() < .5) { money(n); return "Heads! You win $" + n + ". Beginner's luck."; } money(-n); return "Tails! That's $" + n + " for me."; }; } return [["Bet half", "50%: win $" + Math.floor(cash() / 2) + ", or lose it", cash() >= 10, bet(.5)], ["Bet everything", "50%: win $" + Math.floor(cash()) + ", or lose it", cash() >= 10, bet(1)]]; } },
     { who: "Promotheus", t: "I teach the great classes. For you, I'll make a good price.", o: function () {
-      var c = price(70), n = bleed(.25), l = R.attacks.filter(function (k) { return stars(k) < ULT; }).sort(function () { return Math.random() - .5; }).slice(0, 3); function teach() { R.prizes.push({ ids: l.map(attackCard), text: "Choose an upgrade" }); R.talk = false; takePrize(); return "Practice every day, and you will be almost as good as me."; }
+      var c = price(70), n = bleed(.25), l = R.attacks.filter(canGrow).sort(function () { return Math.random() - .5; }).slice(0, 3); function teach() { R.prizes.push({ ids: l.map(attackCard), text: "Choose an upgrade" }); R.talk = false; takePrize(); return "Practice every day, and you will be almost as good as me."; }
       return [["Pay for the lesson", "$" + c + ". Upgrade one of your attacks", l.length > 0 && cash() >= c, function () { money(-c); return teach(); }], ["Train the hard way", "Lose " + n + " HP. Upgrade one of your attacks", l.length > 0 && hasHP(n), function () { G.PlayerHP -= n; return teach(); }]]; } },
     { who: "Giftmas_Blobulyte", t: "A present, in the middle of nowhere. It rattles a little.", o: function () { return [["Open it", "60%: a Rare item. 40%: an ambush", true, function () { if (Math.random() < .6) { give(2); return "Something nice! Who left this here?"; } ambush(); return "It was a trap!"; }]]; } },
     { who: "Mr_Pigibank", t: "Flurbos, my friend! I buy them, I sell them, I dream of them.", o: function () { var c = price(80), a = 6 + 3 * R.world, n = bleed(.3), b = 9 + 4 * R.world; function get(k) { R.earned = num(R.earned) + k; store().flurbo += k; keep(); return "+" + k + " Flurbos. Spend them wisely!"; }
@@ -930,7 +931,7 @@ function quiet() { (G.MapMonstersList || []).forEach(function (a) { try { var m 
       quick: ["Quick Dash", "Your first attack within 2 seconds after a dash deals 50% more damage."],
       lucky: ["Lucky Charm", "Rare and better cards come up 50% more often."] } }
   ];
-  var RID = 150, WORN = 180, small = 0, loot = [];  /* card numbers. small: a hit that comes from an enhancer itself does not count as one of yours */
+  var RID = 160, WORN = 190, small = 0, loot = [];  /* card numbers. small: a hit that comes from an enhancer itself does not count as one of yours */
   function rel(k) { var l = R && R.rel; return !!l && (l[0] === k || l[1] === k || l[2] === k); }
   function gem(c) { return art("DungEnhancer" + c); }
   function about(c, k) { return RELIC[c].all[k][1].replace("$INTEREST", "$" + Math.round(60 * [1, 2.6, 4.5][R.world])); }
@@ -961,12 +962,12 @@ function quiet() { (G.MapMonstersList || []).forEach(function (a) { try { var m 
 if (rel("quick") && R.dashed) { if (R.quickOf !== R.dashed && now - R.dashed < 2000) { R.quickOf = R.dashed; R.quick = now; } if (R.quickOf === R.dashed && now - R.quick < 350) m *= 1.5; }  /* everything the first attack hits */
       var v = old.call(this, n, a, m === 1 ? list : (list || []).concat([m])), crit = num(G.dummyCritDmgMulti) > 1; if (!alive(q)) return v; var left = health(q); if (left >= hp) return v;  /* missed */
       if (crit && rel("rush") && now - num(R.rushed) >= 1000) { R.rushed = now; var cd = G.AttackCooldowns.h; Object.keys(cd).forEach(function (t) { if (num(cd[t]) > 1) cd[t] = Math.max(1, num(cd[t]) - 1); }); }
-      if (heavy) shove(q); if (rel("fire") && Math.random() < .1) ignite(q);
+      if (heavy) knock(q); if (rel("fire") && Math.random() < .1) ignite(q);
       if (rel("finish") && !(q.big) && left < num(q.full) * (R.kind === "tough" && q.key === R.at[1] ? .08 : .15)) { puff(at(q).x, at(q).y - 24); tap(q, left / Math.max(1, A345._customBlock_DungeonStat("DMG")) * 3 + 2); }
       return v;
     };
   }
-  function shove(q) {
+  function knock(q) {
     if (q.big || q.push || q.leap || q.run) return; var x = q.a.getXCenter(), d = x < pc().x ? -1 : 1, goal = clamp(x + d * 70, Math.min(x, lo(q)), Math.max(x, hi(q))), now = Date.now(); q.push = { x0: x, dx: goal - x, drop: 0, h: 14, t: now, ms: 260 }; q.still = Math.max(q.still || 0, now + 420);
   }
   function ignite(q) {
@@ -1012,6 +1013,97 @@ if (rel("quick") && R.dashed) { if (R.quickOf !== R.dashed && now - R.dashed < 2
     R.relTip = tip; return 3 * 38 + 6;
   }
   function relicTip(g, t) { var k = t.k, now_ = k === "grow" ? " Now +" + num(R.grown) + "." : k === "rich" ? " Now +" + Math.round((Math.min(.4, .02 * Math.floor(cash() / 100))) * 100) + "%." : k === "locked" && R.lock ? " Now +" + 5 * R.lock.n + "%." : k === "totem" ? R.totem === R.world ? " Used up in this world." : " Ready." : ""; g.font = "16px " + FONT; var l = wrapText(g, k ? about(t.c, k) + now_ : "Buy one in the shop, or find one. Mobs drop them with a 1% chance.", 250); plate(g, t.x, 46, 276, 36 + l.length * 18); word(g, k ? RELIC[t.c].all[k][0] : RELIC[t.c].name + " Enhancer", t.x + 12, 68, 18, RELIC[t.c].c, "left"); l.forEach(function (s, i) { word(g, s, t.x + 12, 87 + i * 18, 16, "#ffffff", "left"); }); }
+
+  /* ================= attack combos: two attacks of the same class become one =================
+     a keeps its place on the bar, b leaves it. What they look like comes from IdleOn's own attacks.
+     do(c): one cast. c: where you stand, which way you look, the damage of both (A, B) and their upgrades (up) */
+  var COMBO = [
+    { a: "POWER_STRIKE", b: "WHIRL", n: "Whirlwind Strike", t: "Your strike sends out a burning whirlwind that drags mobs along and keeps hitting them.", go: function (c) { play("8:10", 0, 8, c.x + c.d * 40, c.y - 34, 2, { flip: c.d < 0 }); S.startShakingScreen(.006, .15); twister(c, "fire", (c.A + c.B) / 6, function (q) { ember(q); }); } },
+    { a: "BEAR_SWIPE", b: "AXE_HURL", n: "Bear Axes", t: "A giant claw that also throws three axes.", go: function (c) { c.cast("BEAR_SWIPE"); for (var i = 0; i < 3 + c.up("more") + c.up("twice"); i++) (function (i) { later(120 + i * 90, function () { bolt({ x: c.x + c.d * 24, y: c.y - 40, vx: c.d * (330 + i * 45), vy: -190 - i * 40, g: 620, pic: [asset("AxeToss")], k: 1, spin: 13, r: 24, life: 1900, pierce: 4, dmg: c.B * .6, floor: c.y + 260 }); }); })(i); } },
+    { a: "SHOCKWAVE_SLASH", b: "DAGGERANG", n: "Dagger Wave", t: "The shockwave carries daggers with it, and they all fly back to you.", go: function (c) { c.cast("SHOCKWAVE_SLASH"); for (var i = 0; i < 3 + c.up("twice") + c.up("more"); i++) (function (i) { later(i * 110, function () { bolt({ x: c.x + c.d * 20, y: c.y - 20 - (i % 3) * 20, vx: c.d * 430, vy: 0, pic: [asset("Swordrang")], k: 1, spin: 16, r: 20 * c.big, life: 2800, back: 640, dmg: c.B * .25 }); }); })(i); } },
+    { a: "COMBUSTION", b: "SERRATED_SWIPE", n: "Burning Slashes", t: "You slash over and over, and every slash explodes. Every kill heals you for 2%.", go: function (c) { for (var i = 0; i < 5 + c.up("more"); i++) later(i * 210, function () { var p = pc(), x = p.x + c.d * 46; play("576:2", 0, 9, x, p.y - 30, 2, { flip: c.d < 0, ms: 32 }); play("576:3", 0, 6, x + (i % 2 ? 34 : -14) * c.d, p.y, 3, { foot: true, ms: 55 }); burst(x + (i % 2 ? 40 : 0) * c.d, p.y - 30 - (i % 3) * 10, 52); S.startShakingScreen(.005, .12); zoneHit(x, p.y - 26, 96, c.A / 5 + c.B * .7, function (q) { if (!alive(q)) heal(maxHP() * .02, true); }); }); } },
+    { a: "PIERCING_ARROW", b: "KUNG_FU_KICK", n: "Kick and Shoot", t: "Your kick knocks mobs back, and three big arrows fly after them, through everyone.", go: function (c) { c.cast("KUNG_FU_KICK"); near(c.x, c.y, 190 * c.big, function (q) { return (at(q).x - c.x) * c.d > -20; }).forEach(function (q) { knock(q); }); for (var i = 0; i < 3 + c.up("twice"); i++) (function (i) { later(230 + i * 80, function () { var p = pc(); bolt({ x: p.x + c.d * 20, y: p.y - 18 - (i % 3) * 16, vx: c.d * 720, vy: 0, pic: piece("8:15", 0, 0), k: 1.6, r: 15, life: 1100, dmg: c.A * .5 }); }); })(i); } },
+    { a: "HOMING_ARROWS", b: "MAGIC_SHORTBOW", n: "Marked Prey", t: "Whoever a homing arrow hits gets shot by two magic bows.", go: function (c) { var marked = [], n = Math.round(number("HOMING_ARROWS", 3 - part("HOMING_ARROWS"))) || 5; for (var i = 0; i < n; i++) bolt({ x: c.x, y: c.y - 44, vx: (i - (n - 1) / 2) * 75, vy: -330 - Math.random() * 80, home: 260, wait2: 260 + i * 50, pic: [piece("8:6", 0, 99)[13]], k: 1.5, turn: true, r: 12, life: 3200, pierce: 1, dmg: c.A, hit: function (q) { if (marked.indexOf(q) !== -1) return; marked.push(q); [-1, 1].forEach(function (s, j) { var k; play("8:8", 0, 8, at(q).x + s * 62, at(q).y - 48, 2, { flip: s > 0, ms: 55 }); for (k = 0; k < 1 + (c.up("more") > 1 ? 1 : 0); k++) later(300 + j * 90 + k * 160, function () { if (alive(q)) { puff(at(q).x, at(q).y - 26); strike(q, c.B); } }); }); } }); } },
+    { a: "360_NOSCOPE", b: "BEAR_TRAP", n: "Sniper Trap", t: "You lay one trap. The mob that steps into it is stuck and takes the full shot alone.", go: function (c) { var q = near(c.x, c.y, 340, function (q) { return (at(q).x - c.x) * c.d > -30 && Math.abs(at(q).y - c.y) < 30; })[0], x = q ? at(q).x : c.x + c.d * 80; bolt({ x: x, y: c.y, vx: 0, vy: 0, pic: piece("8:27", 1, 2), ms: 260, foot: true, k: 2, r: 26, life: 14000, pierce: 1, sit: true, dmg: 0, hit: function (q) { play("8:27", 2, 5, at(q).x, at(q).y, 2, { foot: true, ms: 70 }); freeze(q, 2 + c.up("stun")); later(330, function () { if (!alive(q)) return; play("8:26", 5, 12, at(q).x, at(q).y - 30, 2.5, { ms: 45 }); S.startShakingScreen(.008, .2); strike(q, (c.A + c.B) * 2.5); }); } }); } },
+    { a: "CANNONBALL", b: "FIREBOMB", n: "Cluster Bomb", t: "A big cannonball that bursts into firebombs.", go: function (c) { ball(c, 400, -210, 2.4, c.A, function (x, y) { burst(x, y, 85); zoneHit(x, y, 85 + 15 * c.up("boom"), c.A * .5); for (var i = 0; i < 5 + c.up("more"); i++) bolt({ x: x, y: y - 8, vx: between(-210, 210), vy: between(-380, -250), g: 950, pic: [asset("FireBomb")], k: 1, spin: 8, r: 12, life: 2200, wait2: 180, pierce: 1, floor: y + 14, dmg: 0, end: function (x, y) { play("576:3", 0, 6, x, y + 12, 1.6, { foot: true, ms: 50 }); zoneHit(x, y, 58, c.B * .5); } }); }); } },
+    { a: "CANNONBALL", b: "SUPPRESSING_FIRE", n: "Cannon Spread", t: "A whole spread of cannonballs, and every one explodes.", go: function (c) { var n = 5 + c.up("more"); play("576:11", 0, 11, c.x + c.d * 24, c.y - 26, 2, { flip: c.d < 0, ms: 60 }); for (var i = 0; i < n; i++) (function (i) { later(i * 70, function () { ball(c, 260 + 95 * (i % 4), -70 - i * 66, 1.5, c.A * .17 + c.B * .2, function (x, y) { burst(x, y, 48); zoneHit(x, y, 56 + 12 * c.up("boom"), c.A * .15); }); }); })(i); } },
+    { a: "BALLISTA", b: "WHALE_WALLOP", n: "Whale Hunt", cd: 24, t: "A giant arrow through everyone. Two whales land on every mob it hits.", go: function (c) { play("8:14", 0, 11, c.x - c.d * 34, c.y - 44, 2, { flip: c.d < 0, ms: 60 }); for (var i = 0; i < 1 + c.up("twice"); i++) later(380 + i * 220, function () { bolt({ x: c.x, y: c.y - 30, vx: c.d * 760, vy: 0, pic: piece("8:15", 0, 0), k: 2.4, r: 24, life: 1100, dmg: c.A, hit: function (q) { [0, 1].forEach(function (j) { later(260 + j * 420, function () { if (alive(q)) whale(at(q).x, at(q).y, c.B * 1.1); }); }); } }); }); } },
+    { a: "WHALE_WALLOP", b: "NACHO_PARTY", n: "Whale Fiesta", cd: 24, t: "Whales land on mobs, and wherever one lands, a nacho box opens up and shoots.", go: function (c) { var n = 3 + Math.min(3, c.up("more")), l = near(c.x, c.y, 460), i; for (i = 0; i < n; i++) (function (i) { var q = l[i % Math.max(1, l.length)]; later(i * 260, function () { var x = q && alive(q) ? at(q).x + (i >= l.length ? between(-50, 50) : 0) : c.x + c.d * (60 + i * 70), y = q ? at(q).y : c.y; whale(x, y, c.A, function () { box(x, y, c.B * .6); }); }); })(i); } },
+    { a: "MINI_FIREBALL", b: "ENERGY_BOLT", n: "Thunder Fireball", t: "A fireball. Where it explodes, lightning hits the mobs around it.", go: function (c) { bolt({ x: c.x + c.d * 20, y: c.y - 32, vx: c.d * 430, vy: 0, pic: piece("8:11", 4, 9), ms: 70, k: 2 * c.big, r: 18, life: 1500, pierce: 1, dmg: c.A, end: function (x, y) { play("8:11", 10, 16, x, y, 3, { ms: 50 }); S.startShakingScreen(.006, .15); near(x, y + 26, 200 + 20 * c.up("boom")).slice(0, 5).forEach(function (q, i) { later(130 + i * 90, function () { if (alive(q)) { zap(q, "8:12"); strike(q, c.B * .7); } }); }); } }); } },
+    { a: "TELEPORT", b: "ENERGY_BOLT", n: "Lightning Step", t: "You teleport, and lightning hits everyone in your way.", go: function (c) { c.cast("TELEPORT"); later(170, function () { var p = pc(), a = Math.min(c.x, p.x - (c.d < 0 ? 170 : 20)) - 20, b = Math.max(c.x, p.x + (c.d > 0 ? 170 : 20)) + 20; arc(c.x, c.y - 30, p.x + c.d * 170, p.y - 30); arc(c.x, c.y - 22, p.x + c.d * 170, p.y - 38); near((a + b) / 2, c.y, 9999, function (q) { var w = q.big ? 75 : 0; return at(q).x > a - w && at(q).x < b + w && Math.abs(at(q).y - c.y) < 80; }).forEach(function (q, i) { later(i * 70, function () { if (alive(q)) { zap(q, "8:12"); strike(q, c.B * 1.3); } }); }); }); } },
+    { a: "ICE_SHARDS", b: "TORNADO", n: "Ice Tornado", t: "A tornado of ice that freezes mobs and drags them along.", go: function (c) { twister(c, "ice", (c.A + c.B) / 2.4, function (q) { freeze(q, 1.4 + c.up("stun")); play("8:30", 6, 13, at(q).x, at(q).y - 20, 1.5, { ms: 50 }); }); } },
+    { a: "FLOOR_IS_LAVA", b: "ICE_SHARDS", n: "Ice Volcanoes", t: "Volcanoes of ice. Whoever they hit freezes.", go: function (c) { var n = 2 + Math.min(3, c.up("more")), i; for (i = 1; i <= n; i++) [-1, 1].forEach(function (s) { (function (x, i) { later(i * 130, function () { if (floorAt(x, c.y)) bolt({ x: x, y: c.y, vx: 0, vy: 0, pic: tint(piece("8:29", 0, 11), "ice"), ms: 120, once: true, foot: true, k: 2.2, r: 40, up: 30, life: 1450, sit: true, late: 420, every: 480, dmg: c.A * .5 + c.B * .25, hit: function (q) { freeze(q, 1.2 + c.up("stun")); play("8:30", 6, 13, at(q).x, at(q).y - 20, 1.5, { ms: 50 }); } }); }); })(c.x + s * (i * 88 - 20), i); }); } },
+    { a: "AUSPICIOUS_AURA", b: "SIZZLING_SKULL", n: "Skull Circle", t: "Skulls bounce around inside your healing aura.", go: function (c) { c.cast("AUSPICIOUS_AURA"); for (var i = 0; i < 3 + c.up("twice") + Math.floor(c.up("more") / 2); i++) bolt({ x: c.x, y: c.y - 40, vx: (i % 2 ? -1 : 1) * (190 + i * 45), vy: -240 - i * 50, g: 700, in: [c.x - 170, c.x + 170, c.y], pic: piece("8:22", 0, 7), ms: 80, k: 1.5, r: 22, life: 9000, every: 650, dmg: c.B * .6 }); } },
+    { a: "LIGHTNING_BARRAGE", b: "RADIANT_CHAINBOLT", n: "Thunder Chain", t: "A bolt jumps from mob to mob and calls down lightning on each one.", go: function (c) { var seen = [], x = c.x, y = c.y - 34, n = 5 + c.up("more") + 2 * c.up("twice"); (function jump(i) { var q = near(x, y + 26, i ? 280 : 440, function (q) { return seen.indexOf(q) === -1; })[0]; if (!q && i && i < 3 && alive(seen[seen.length - 1])) { var z = seen[seen.length - 1]; zap(z, "8:35"); strike(z, (c.B + c.A) * .5); later(200, function () { jump(i + 1); }); return; } if (!q || i >= n) return; seen.push(q); var p = at(q); arc(x, y, p.x, p.y - 28); zap(q, "8:35"); strike(q, c.B * Math.pow(.9, i) + c.A * .8); x = p.x; y = p.y - 28; later(130, function () { jump(i + 1); }); })(0); } },
+    { a: "METEOR_SHOWER", b: "LIGHTNING_BARRAGE", n: "Thunder Meteors", t: "Lightning strikes wherever a meteor lands.", go: function (c) { var n = 6 + Math.min(4, c.up("more")), l = near(c.x, c.y, 480), i, got = []; function less(q) { got.push(q); return got.filter(function (z) { return z === q; }).length > 3 ? .35 : 1; } for (i = 0; i < n; i++) (function (i) { later(i * 190, function () { var q = l.length && Math.random() < .75 ? pick(l) : null, x = q && alive(q) ? at(q).x + between(-24, 24) : c.x + between(-260, 260), y = q ? at(q).y : c.y; play("576:12", 0, 12, x, y + 4, 2, { foot: true, ms: 62 }); later(270, function () { near(x, y + 4, 66).forEach(function (q) { strike(q, c.A * .7 * less(q)); }); later(190, function () { play("8:35", 0, 9, x, y + 4, 1.7, { foot: true, ms: 45 }); near(x, y + 4, 50).forEach(function (q) { strike(q, c.B * .3 * (got.filter(function (z) { return z === q; }).length > 3 ? .35 : 1)); }); }); }); }); })(i); } }
+  ];
+  var CID = 136, fly = [], arcs = [], split = {};
+  function combo(k) { return R && R.combos && R.combos[k] || null; }
+  function spent(k) { return !!(R && R.combos && Object.keys(R.combos).some(function (a) { return R.combos[a].q.b === k; })); }
+  function ready2() {  /* both learned, both upgraded twice, and neither is part of another one */
+    return COMBO.filter(function (q) { return [q.a, q.b].every(function (k) { return R.attacks.indexOf(k) !== -1 && stars(k) > 2 && stars(k) < ULT && !combo(k); }); });
+  }
+  function bothIcon(q) {  /* the two icons in one. What splits them is the frame of the icon itself: black, metal, black, with the same shine, and it grows out of the corners */
+    var id = q.a + q.b; if (split[id]) return split[id]; var A = asset("UISkillIcon" + talent(q.a)), B = asset("UISkillIcon" + talent(q.b)); if (!A || !B) return A || B; var n = A.width, c = cv(n, n), g = c.getContext("2d"); g.drawImage(A, 0, 0); var im = g.getImageData(0, 0, n, n), a = im.data, metal = [], b = B.getContext("2d").getImageData(0, 0, n, n).data, x, y, k, d, i; for (y = 0; y < n; y++) metal.push(a[(clamp(y, 3, n - 10) * n + 1) * 4]);
+    function shine(t) { var s = 0, w = 0; for (var q = Math.floor(t) - 4; q <= t + 4; q++) { var f = Math.max(0, 1 - Math.abs(q - t) / 4); s += metal[clamp(q, 0, n - 1)] * f; w += f; } return Math.round(s / w); }  /* the shine of the frame, flowing along the line */
+    for (y = 0; y < n; y++) for (x = 0; x < n; x++) {
+      d = x + y - (n - 1); i = (y * n + x) * 4; if (x < 1 || y < 1 || x > n - 2 || y > n - 2 || !a[i + 3]) continue; var edge = x < 3 || y < 3 || x > n - 4 || y > n - 4, corner = Math.min(x + n - 1 - y, n - 1 - x + y);
+      if (Math.abs(d) < 2 && !(a[i] | a[i + 1] | a[i + 2]) && [-4, 4, -4 * n, 4 * n, -4 * n - 4, 4 * n + 4].some(function (o) { return !b[i + o + 3]; })) continue;  /* the outline around the icon stays */ if (edge && Math.abs(d) > 1) continue; if (Math.abs(d) < 2) { if (edge && (a[i] | a[i + 1] | a[i + 2])) continue; k = shine((y + n - 1 - x) / 2); a[i] = a[i + 1] = a[i + 2] = k; } else if (Math.abs(d) < 3) { if (corner > 8) a[i] = a[i + 1] = a[i + 2] = 0; } else if (d > 0) { a[i] = b[i]; a[i + 1] = b[i + 1]; a[i + 2] = b[i + 2]; }
+    }
+    g.putImageData(im, 0, 0); return split[id] = c;
+  }
+  function comboCard(q) { var id = CID + COMBO.indexOf(q); card(id, q.n.replace(/ /g, "_"), 4, "_", bothIcon(q)); cards[id].text = [["COMBO: " + nice(q.a).replace(/_/g, " ") + " + " + nice(q.b).replace(/_/g, " "), "#ffb347"], [q.t, "#ffffff"], ["Both become this one attack.", "#c3c9e2"]]; cards[id].combo = q; return id; }
+  function takeCombo(id) {
+    var q = cards[id] && cards[id].combo; if (!q || id < CID || id >= CID + COMBO.length) return false; if (combo(q.a) || R.attacks.indexOf(q.b) === -1) return true; R.combos = R.combos || {}; R.combos[q.a] = { q: q, lv: 0 }; R.attacks = R.attacks.filter(function (k) { return k !== q.b; });
+    var t = String(talent(q.b)); G.AttackLoadout.forEach(function (l) { for (var i = 0; i < l.length; i++) if (String(l[i]) === t) l[i] = "Null"; }); delete G.AttackCooldowns.h[t]; setCosts(); newIcons(); note = { text: q.n + "! You have a free attack slot again.", t: Date.now(), ms: 3600 }; return true;
+  }
+  function newIcons() { if (num(G.MenuType) === 6) { G.MenuType = 0; later(250, function () { if (num(G.MenuType) === 0) G.MenuType = 6; }); } }  /* the bar is drawn again */
+  function comboUp(k) {  /* a combo gets better as a whole */
+    var z = combo(k); card(IDS[k], z.q.n.replace(/ /g, "_"), 3, "_", bothIcon(z.q)); cards[IDS[k]].text = [["Upgrade " + (z.lv + 1) + " of 3", "#c3c9e2"], ["+25% damage", "#7dffa0"], ["Cooldown " + cdOf(k) + " \u2192 " + cdOf(k, 1) + " sec", "#7dffa0"]]; cards[IDS[k]].rows = null; return IDS[k];
+  }
+  function canGrow(k) { var z = combo(k); return z ? z.lv < 3 : !spent(k) && stars(k) < ULT; }
+  function castCombo(k, old, self, args) {
+    var z = combo(k), q = z.q, n = Math.min(3, echoes() + 1), M = 1 + .25 * z.lv; follow(q.a); follow(q.b);
+    function one_(d) { var p = pc(); q.go({ x: p.x, y: p.y, d: d, A: pct(q.a) * M, B: pct(q.b) * M, big: 1 + .3 * (perk(q.a, "big") + perk(q.b, "big")), up: function (u) { return perk(q.a, u) + perk(q.b, u); }, cast: function (t) { native(t, old, self, args); } }); }
+    function dir() { return player().behaviors.getBehavior("ActorEvents_20")._PlayerDirection ? 1 : -1; } for (var i = 0; i < n; i++) (function (i) { if (!i) one_(dir()); else later(i * 420, function () { one_(dir()); }); })(i); if (perk(q.a, "back") || perk(q.b, "back")) { var d = -dir(); later(160, function () { one_(d); }); } return "";
+  }
+  function native(t, old, self, args) { extra++; casting = t; try { old.apply(self, [talent(t)].concat([].slice.call(args, 1))); } catch (e) { /* this one needs a mob to aim at */ } finally { casting = null; extra--; } }
+
+  /* ---------- what they are made of ---------- */
+  function near(x, y, far, ok) { var l = []; each(function (q) { if (!q.hidden && Math.hypot(at(q).x - x, at(q).y - y) < far + (q.big ? 60 : 0) && (!ok || ok(q))) l.push(q); }); return l.sort(function (a, b) { return Math.hypot(at(a).x - x, at(a).y - y) - Math.hypot(at(b).x - x, at(b).y - y); }); }
+  function zoneHit(x, y, far, much, then) { near(x, y + 24, far).forEach(function (q) { strike(q, much); if (then) then(q); }); }
+  function bolt(o) { if (fly.length < 70) fly.push(Object.assign({ t: Date.now(), g: 0, k: 2, r: 16, life: 2000, pierce: 999, ms: 90, seen: [], room: R.room }, o)); }
+  function twister(c, look, much, hit) { for (var i = 0; i < 1 + c.up("twice"); i++) (function (i) { later(i * 380, function () { bolt({ x: c.x + c.d * 34, y: c.y, vx: c.d * 215, vy: 0, pic: look ? tint(piece("8:31", 0, 8), look) : piece("8:31", 0, 8), ms: 60, foot: true, drag: true, k: 1.7 * c.big, r: 40 * c.big, up: 40, life: 1700 + 350 * c.up("more"), every: 330, dmg: much, hit: hit }); }); })(i); }
+  function ball(c, vx, vy, k, much, end) { bolt({ x: c.x + c.d * 26, y: c.y - 34, vx: c.d * vx, vy: vy, g: 640, pic: piece("8:34", 0, 3), ms: 60, k: k, r: 9 * k, life: 2400, pierce: 1, floor: c.y - 6, dmg: much, end: end }); }
+  function whale(x, y, much, then) { bolt({ x: x, y: y - 270, vx: 0, vy: 260, g: 900, pic: piece("576:1", 0, 0), k: 1.7, r: 1, life: 2000, ghost: true, floor: y - 20, dmg: 0, end: function () { play("576:1", 1, 6, x, y + 4, 1.7, { foot: true, ms: 75 }); S.startShakingScreen(.006, .15); zoneHit(x, y - 20, 66, much); if (then) then(); } }); }
+  function box(x, y, much) { bolt({ x: x, y: y + 2, vx: 0, vy: 0, pic: piece("2:Pet5", 0, 3), ms: 160, foot: true, k: 2, r: 1, life: 5200, ghost: true, sit: true, dmg: 0, tick: function (s, now) { if (now < (s.next || s.t + 300)) return; s.next = now + 520; var q = near(s.x, s.y, 330)[0]; if (!q) return; var p = at(q), dx = p.x - s.x, dy = p.y - 26 - (s.y - 30), l = Math.hypot(dx, dy) || 1; bolt({ x: s.x, y: s.y - 30, vx: dx / l * 420, vy: dy / l * 420, pic: [asset("CheeseChip")], k: 1, spin: 9, r: 11, life: 1100, pierce: 1, dmg: much }); } }); }
+  function zap(q, key) { play(key, 0, 10, at(q).x, at(q).y + 4, 1.9, { foot: true, ms: 42 }); }
+  function arc(x, y, u, v) { arcs.push({ a: [x, y], b: [u, v], t: Date.now(), s: Math.random() * 99 }); }
+  var tints = {};
+  function tint(l, k) { return l.map(function (c) { var id = k + (c.tid || (c.tid = ++tints_)); if (tints[id]) return tints[id]; var o = cv(c.width, c.height), g = o.getContext("2d"), im = c.getContext("2d").getImageData(0, 0, c.width, c.height), d = im.data; for (var i = 0; i < d.length; i += 4) { var v = .3 * d[i] + .55 * d[i + 1] + .15 * d[i + 2]; if (k === "fire") { d[i] = Math.min(255, v * 1.15 + 70); d[i + 1] = Math.min(255, v * v / 255 * .95 + 8); d[i + 2] = Math.min(255, v * v * v / 65025 * .7); } else { d[i] = Math.min(255, v * .62 + 10); d[i + 1] = Math.min(255, v * .98 + 22); d[i + 2] = Math.min(255, v * 1.15 + 62); } } g.putImageData(im, 0, 0); return tints[id] = o; }); }
+  var tints_ = 0;
+  function comboTick() {
+    var now = Date.now(), dt = clamp((now - num(comboTick.t || now)) / 1000, 0, .05); comboTick.t = now; if (R.state !== "fight") { fly = []; return; } var p = pc();
+    fly = fly.filter(function (s) {
+      var age = now - s.t, over = false; if (s.room !== R.room || age > s.life) { if (s.end && s.room === R.room && !s.over) s.end(s.x, s.y); return false; } if (s.tick) s.tick(s, now);
+      if (s.back && age > s.back) { if (!s.turned) { s.turned = true; s.seen = []; } var bx = p.x - s.x, by = p.y - 30 - s.y, bl = Math.hypot(bx, by) || 1; if (bl < 22) return false; s.vx = bx / bl * 470; s.vy = by / bl * 470; }
+      if (s.home && age > s.wait2) { var q = s.goal && alive(s.goal) ? s.goal : (s.goal = near(s.x, s.y, 620)[fly.indexOf(s) % 3] || near(s.x, s.y, 620)[0]); if (q) { var hx = at(q).x - s.x, hy = at(q).y - 26 - s.y, hl = Math.hypot(hx, hy) || 1, f = Math.min(1, dt * 9); s.vx += (hx / hl * 520 - s.vx) * f; s.vy += (hy / hl * 520 - s.vy) * f; } }
+      if (!s.sit) { if (!s.foot && !s.ghost && now - num(s.tt) > 35) { s.tt = now; s.tr = s.tr || []; s.tr.push([s.x, s.y, now]); if (s.tr.length > 4) s.tr.shift(); } if (s.foot && now - num(s.tt) > 150) { s.tt = now; puff(s.x - s.vx * .08, s.y - 8); } s.vy += s.g * dt; s.x += s.vx * dt; s.y += s.vy * dt; } if (s.in) { if (s.x < s.in[0] && s.vx < 0 || s.x > s.in[1] && s.vx > 0) s.vx = -s.vx; if (s.y > s.in[2] - 16 && s.vy > 0) { s.y = s.in[2] - 16; s.vy = -between(300, 430); } }
+      if (s.drag) each(function (q) { if (q.big || q.hidden || q.leap || q.run || q.push || q.toy || Math.abs(at(q).x - s.x) > s.r + 12 || Math.abs(at(q).y - s.y) > 46) return; var x = q.a.getXCenter(), to = clamp(x + s.vx * dt * .85, Math.min(x, lo(q)), Math.max(x, hi(q))); q.a.setX(q.a.getX() + to - x); q.a.setXVelocity(0); q.still = Math.max(q.still || 0, now + 250); q.next = Math.max(q.next, now + 500); });
+      if (!s.ghost && !(s.wait2 && !s.home && age < s.wait2) && !(s.late && age < s.late)) each(function (q) {
+        if (over || q.hidden) return; var w = s.r + (q.big ? 62 : 17), h = s.r + (q.big ? 90 : 24), cy = at(q).y - high(q) - (q.big ? 80 : 24); if (Math.abs(at(q).x - s.x) > w || Math.abs(cy - (s.y - (s.foot ? s.up || 14 : 0))) > h) return; var z = s.seen.filter(function (e) { return e.q === q; })[0]; if (z && (!s.every || now - z.t < s.every)) return; if (z) z.t = now; else s.seen.push({ q: q, t: now });
+        if (s.dmg) strike(q, s.dmg * (s.drag && q.big ? 1.5 : 1)); if (s.hit) s.hit(q); if (--s.pierce < 1) over = true; });
+      if (!over && s.floor !== undefined && s.y > s.floor && s.vy > 0) { s.y = s.floor; over = true; } if (over) { s.over = true; if (s.end) s.end(s.x, s.y); return false; } return true;
+    });
+  }
+  function paintCombos(g, now) {
+    fly.forEach(function (s) { var age = now - s.t, F = s.pic, n = Math.floor(age / s.ms), c = F[s.once ? Math.min(F.length - 1, n) : n % F.length], o = { foot: s.foot, a: clamp((s.life - age) / 200, 0, 1) }; if (!c) return; if (s.tr) s.tr.forEach(function (t, i) { var q = { a: .11 * (i + 1) * o.a }; if (s.spin) q.turn = (t[2] - s.t) / 1000 * s.spin * (s.vx < 0 ? -1 : 1); else if (s.turn) q.turn = Math.atan2(s.vy, s.vx); else q.flip = s.vx < 0; stamp(g, c, t[0], t[1], s.k, q); }); if (s.spin) o.turn = age / 1000 * s.spin * (s.vx < 0 ? -1 : 1); else if (s.turn) o.turn = Math.atan2(s.vy, s.vx); else o.flip = s.vx < 0; stamp(g, c, s.x, s.y, s.k, o); });
+    arcs = arcs.filter(function (z) { var e = (now - z.t) / 260; if (e > 1) return false; var dx = z.b[0] - z.a[0], dy = z.b[1] - z.a[1], n = Math.max(3, Math.round(Math.hypot(dx, dy) / 26)), l = [], i; for (i = 0; i <= n; i++) { var w = i && i < n ? Math.sin(z.s + i * 12.9898 + Math.floor(now / 50) * 7.1) * 13 : 0; l.push([Math.round((z.a[0] + dx * i / n) / 2) * 2, Math.round((z.a[1] + dy * i / n + w) / 2) * 2]); } g.save(); g.globalAlpha = 1 - e * e; g.lineJoin = "miter"; [["#1b1530", 9], ["#ffc93d", 6], ["#fffbe0", 2]].forEach(function (q) { g.strokeStyle = q[0]; g.lineWidth = q[1]; g.beginPath(); l.forEach(function (p, i) { if (i) g.lineTo(p[0], p[1]); else g.moveTo(p[0], p[1]); }); g.stroke(); }); g.restore(); return true; });
+  }
+  function comboSheet(g, k, x, y, w) {  /* on the page that says what everything does */
+    var z = combo(k), q = z.q, h = 128; plate(g, x, y, w, h); g.drawImage(fitTo(bothIcon(q), 44), x + 10, y + 10); fitWord(g, q.n, x + 62, y + 28, 21, "#ffb347", w - 74, "left"); for (var i = 0; i < 3; i++) star(g, x + 69 + i * 14, y + 42, 7, i < z.lv ? "#ff9a3d" : "#3a3a58"); fitWord(g, nice(q.a).replace(/_/g, " ") + " + " + nice(q.b).replace(/_/g, " "), x + 122, y + 47, 15, "#aab1d0", w - 134, "left");
+    g.font = "16px " + FONT; wrapText(g, q.t, w - 26).forEach(function (l, i) { word(g, l, x + 12, y + 72 + i * 17, 16, "#ffffff", "left"); }); var u = [], M = 1 + .25 * z.lv; u.push("Damage " + Math.round(pct(q.a) * M * 100) + "% + " + Math.round(pct(q.b) * M * 100) + "%"); u.push("Cooldown " + cdOf(k) + " sec"); word(g, u.join("    "), x + 12, y + 106, 16, "#c3c9e2", "left"); var l = []; [q.a, q.b].forEach(function (n) { Object.keys((R.perks || {})[n] || {}).forEach(function (p) { if (!/^(dmg|cd|more|far|long)$/.test(p)) l.push(PERK[p](n, has(n, p))); }); }); fitWord(g, l.length ? l.join(". ") + "." : "Take it again to upgrade it.", x + 12, y + h - 7, 15, l.length ? "#7dffa0" : "#8089ad", w - 24, "left"); return h;
+  }
 
 
   /* ================= IdleOn's own effect sprites: "set:animation" ================= */
@@ -1223,10 +1315,10 @@ function dropOf(key) { return "item:" + { carrotO: "Jungle3", poopBig: "Sewers1b
       if (now < s.wait) return; var F = flying(s.look), t = now - s.t, c = F[Math.floor(t / 80) % F.length], floor_ = s.ground !== undefined, y = floor_ ? s.y + 22 : s.y, fade = clamp((s.life - t) / 220, 0, 1), turn = s.spin ? t / 1000 * s.spin * (s.vx < 0 ? -1 : 1) : /^(8:30|8:20)$/.test(s.look) ? Math.atan2(s.vy, s.vx) - .7 : 0, o = { flip: !s.spin && s.vx < 0 && !turn, turn: turn, foot: floor_ && !s.spin };
       if (floor_ && s.spin) y = s.y + 22 - c.height * s.k / 2; s.tr = s.tr || []; if (!s.tl || now - s.tl > 45) { s.tl = now; s.tr.push([s.x, y]); if (s.tr.length > 3) s.tr.shift(); }
       s.tr.forEach(function (q, i) { o.a = .13 * (i + 1) * fade; stamp(g, c, q[0], q[1], s.k, o); }); o.a = fade; stamp(g, c, s.x, y, s.k * Math.min(1, .5 + t / 160), o); });
-    plays = plays.filter(function (q) { var n = Math.floor((now - q.t) / q.ms); if (n >= q.f.length) return false; stamp(g, q.f[n], q.x, q.y, q.k, { foot: q.foot }); return true; });
+    plays = plays.filter(function (q) { var n = Math.floor((now - q.t) / q.ms); if (n >= q.f.length) return false; stamp(g, q.f[n], q.x, q.y, q.k, { foot: q.foot, flip: q.flip }); return true; });
     each(function (q) { if (q.toy) paintFroge(g, q, now); if (q.run && now > (q.run.pf || 0)) { q.run.pf = now + 140; puff(at(q).x - q.run.d * 16, at(q).y - 10); } if (q.stun > now) { var S_ = piece("479:4", 0, 3); stamp(g, S_[Math.floor(now / 110) % 4], at(q).x, at(q).y - (q.big ? 205 : 58), 1); } });
     Object.keys(R.mobs).forEach(function (i) { var q = R.mobs[i]; if (alive(q) && q.mark > now && !q.hidden) { var h = q.big ? 215 : Math.max(46, num(G.MonsterDefinitionsGET.h[q.key].h.HeightOfMonster) * 2); stamp(g, fx("199:8").f[0], at(q).x, at(q).y - h - 16 - Math.abs(Math.sin(now / 70)) * 5, 2); } });
-    paintLoot(g, now); paintDash(g, now); if (R.event) paintEvent(g, now);
+    paintLoot(g, now); paintCombos(g, now); paintDash(g, now); if (R.event) paintEvent(g, now);
     gains = gains.filter(function (h) { var e = (now - h.t) / 900, p = pc(); if (e >= 1) return false; g.globalAlpha = Math.min(1, 2 - 2 * e); word(g, h.s || "+" + (h.n < 10 && Math.round(h.n * 10) % 10 ? h.n.toFixed(1) : Math.round(h.n)), p.x + 26, p.y - 62 - 30 * e, 22, h.c || "#6dff94"); g.globalAlpha = 1; return true; });
     puffs = puffs.filter(function (s) { var n = Math.floor((now - s.t) / 60), l = fx("199:4").f; if (n >= l.length) return false; stamp(g, l[n], s.x, s.y, 1.5); return true; }); g.restore();
     var q = R.boss; if (q && (alive(q) || now < R.coming)) { R.show = R.show === undefined ? health(q) : R.show + (health(q) - R.show) * .15; g.fillStyle = "#17131f"; g.fillRect(257, 68, 446, 22); g.fillStyle = "#8d90a0"; g.fillRect(259, 70, 442, 18); g.fillStyle = "#2a2533"; g.fillRect(261, 72, 438, 14); g.fillStyle = q.mad ? "#e0602a" : "#d8404e"; var bw = Math.round(438 * clamp(R.show / q.max, 0, 1)); g.fillRect(261, 72, bw, 14); g.fillStyle = q.mad ? "#ffb14a" : "#ff7a7a"; g.fillRect(261, 72, bw, 6); word(g, title(q.key), 480, 66, 22, "#ffffff"); }
@@ -1327,7 +1419,7 @@ function dropOf(key) { return "item:" + { carrotO: "Jungle3", poopBig: "Sewers1b
     if (R.state === "travel") { try { hideTop(); } catch (e) {} if (!hopping && player() && !(E.isTransitioning && E.isTransitioning()) && scene === S.getIDForScene(G.CustomLists.h.MapName[R.at[0]]) && G.PixelHelperActor[9] && num(S.getValueForScene(G.SceneEvents_n, "_NumberOfNodes")) >= 0 && Date.now() - R.moved > 1700) arrive(); }
     else if (R.state !== "over") { for (var x = 0; x < G.Exp0.length; x++) G.Exp0[x] = 0;  /* nobody levels up in a run */
       if (R.kind === "shop" && (num(G.MenuType) > 6 || num(G.MenuType) < 1 && num(G.MenuType2) !== 0 || num(G.MenuType) === 1 && num(G.MenuType2) !== 0)) { G.MenuType = 0; G.MenuType2 = 0; }  /* the chest, the forge and the rest of a town stay shut: only the shop is open */
-      if (R.state === "ready" || R.state === "fight" || R.kind === "event") quiet(); if (!R.sweep || Date.now() - R.sweep > 700) { R.sweep = Date.now(); noGifts(); } if (G.PlayerHP <= 0 && R.cls && Date.now() - R.moved > 3000) { finish(false); } else { if (R.cls && num(G.CharacterClass) !== R.cls.id) G.CharacterClass = R.cls.id; swingTurn(); hideTop(); askTick(); shopTick(); dashTick(); relicTick(); director(); } }
+      if (R.state === "ready" || R.state === "fight" || R.kind === "event") quiet(); if (!R.sweep || Date.now() - R.sweep > 700) { R.sweep = Date.now(); noGifts(); } if (G.PlayerHP <= 0 && R.cls && Date.now() - R.moved > 3000) { finish(false); } else { if (R.cls && num(G.CharacterClass) !== R.cls.id) G.CharacterClass = R.cls.id; swingTurn(); hideTop(); askTick(); shopTick(); dashTick(); relicTick(); comboTick(); director(); } }
     draw();
   }
 

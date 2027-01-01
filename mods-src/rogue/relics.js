@@ -28,7 +28,7 @@
       quick: ["Quick Dash", "Your first attack within 2 seconds after a dash deals 50% more damage."],
       lucky: ["Lucky Charm", "Rare and better cards come up 50% more often."] } }
   ];
-  var RID = 150, WORN = 180, small = 0, loot = [];  /* card numbers. small: a hit that comes from an enhancer itself does not count as one of yours */
+  var RID = 160, WORN = 190, small = 0, loot = [];  /* card numbers. small: a hit that comes from an enhancer itself does not count as one of yours */
   function rel(k) { var l = R && R.rel; return !!l && (l[0] === k || l[1] === k || l[2] === k); }
   function gem(c) { return art("DungEnhancer" + c); }
   function about(c, k) { return RELIC[c].all[k][1].replace("$INTEREST", "$" + Math.round(60 * [1, 2.6, 4.5][R.world])); }
@@ -59,12 +59,12 @@
 if (rel("quick") && R.dashed) { if (R.quickOf !== R.dashed && now - R.dashed < 2000) { R.quickOf = R.dashed; R.quick = now; } if (R.quickOf === R.dashed && now - R.quick < 350) m *= 1.5; }  /* everything the first attack hits */
       var v = old.call(this, n, a, m === 1 ? list : (list || []).concat([m])), crit = num(G.dummyCritDmgMulti) > 1; if (!alive(q)) return v; var left = health(q); if (left >= hp) return v;  /* missed */
       if (crit && rel("rush") && now - num(R.rushed) >= 1000) { R.rushed = now; var cd = G.AttackCooldowns.h; Object.keys(cd).forEach(function (t) { if (num(cd[t]) > 1) cd[t] = Math.max(1, num(cd[t]) - 1); }); }
-      if (heavy) shove(q); if (rel("fire") && Math.random() < .1) ignite(q);
+      if (heavy) knock(q); if (rel("fire") && Math.random() < .1) ignite(q);
       if (rel("finish") && !(q.big) && left < num(q.full) * (R.kind === "tough" && q.key === R.at[1] ? .08 : .15)) { puff(at(q).x, at(q).y - 24); tap(q, left / Math.max(1, A345._customBlock_DungeonStat("DMG")) * 3 + 2); }
       return v;
     };
   }
-  function shove(q) {
+  function knock(q) {
     if (q.big || q.push || q.leap || q.run) return; var x = q.a.getXCenter(), d = x < pc().x ? -1 : 1, goal = clamp(x + d * 70, Math.min(x, lo(q)), Math.max(x, hi(q))), now = Date.now(); q.push = { x0: x, dx: goal - x, drop: 0, h: 14, t: now, ms: 260 }; q.still = Math.max(q.still || 0, now + 420);
   }
   function ignite(q) {
