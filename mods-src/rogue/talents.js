@@ -45,12 +45,11 @@
     hp: [3, 0, [10, 18, 28], "CompassUpg28", "Healthier", "+2 max HP"], bank: [3, 1, [25], "CompassUpg108", "Savings", "You start every run with $60."], heart: [3, 2, [35], "Heart_x1", "Heart Drops", "Mobs sometimes drop a heart. It heals 10% of your HP."], early: [3, 3, [50], "CompassUpg10", "Early Bird", "The cards after your first map are Rare or better."], chance: [3, 4, [90], "CompassUpg52", "Second Chance", "Once in every run you get up again with 30% HP instead of dying."],
     head: [-1, 5, [150], "CompassUpg36", "Head Start", "Start a run with one of your better classes. The first boss then gives you the last one."]
   };
-  var HEADNEED = 12, tree = 0, TX0 = [124, 348, 572, 796], ZIG = [0, -44, 14, -36, 20];
+  var tree = 0, TX0 = [124, 348, 572, 796], ZIG = [0, -44, 14, -36, 20];
   function has_t(k) { var t = store().tal; return t ? num(t[k]) : 0; }
-  function talSum() { return Object.keys(TAL).reduce(function (n, k) { return n + (k === "head" ? 0 : has_t(k)); }, 0); }
   function talAt(k) { var q = TAL[k]; return k === "head" ? { x: 460, y: 74 } : { x: TX0[q[0]] + ZIG[q[1]] * (q[0] > 1 ? -1 : 1), y: 366 - q[1] * 66 }; }
   function under(k) { var q = TAL[k]; return Object.keys(TAL).filter(function (z) { return q[0] >= 0 && TAL[z][0] === q[0] && TAL[z][1] === q[1] - 1; })[0]; }
-  function talOpen(k) { if (k === "head") return talSum() >= HEADNEED; var u = under(k); return !u || has_t(u) > 0; }
+  function talOpen(k) { if (k === "head") return has_t("grand") > 0 && has_t("dash") > 0; var u = under(k); return !u || has_t(u) > 0; }
   function talCost(k) { return TAL[k][2][has_t(k)]; }
   function canTal(k) { return has_t(k) < TAL[k][2].length && talOpen(k) && store().flurbo >= talCost(k); }
   function anyTal() { return Object.keys(TAL).some(canTal); }
@@ -73,7 +72,7 @@
       if (over) { var sl = art(big ? "CompassSqSel" : "CompassCirSel"); if (sl) g.drawImage(sl, a.x - z / 2, a.y - z / 2, z, z); } });
     word(g, "Talents", 20, 42, 38, "#ffe9a8", "left"); word(g, "They stay for every run.", 22, 64, 17, "#aab8ea", "left"); flurbos(g, s.flurbo, 22, 96); var cx = art("DungRNGclose"); if (cx) g.drawImage(cx, 912, 14);
     plate(g, 12, 462, 936, 70); if (on) { var q = TAL[on], lv = has_t(on), full = lv >= q[2].length, c = q[0] < 0 ? "#ffe27a" : BRANCH[q[0]][1]; word(g, q[4], 30, 490, 25, c, "left"); fitWord(g, q[5] + (q[2].length > 1 ? " per level. You have " + lv + " of " + q[2].length + "." : ""), 30, 516, 18, "#ffffff", 640, "left");
-      if (full) word(g, "Done!", 926, 503, 24, "#7dffa0", "right"); else if (!talOpen(on)) fitWord(g, on === "head" ? "Needs " + HEADNEED + " talent levels. You have " + talSum() + "." : "First: " + TAL[under(on)][4], 926, 503, 19, "#ff9d8a", 240, "right"); else { var can = s.flurbo >= talCost(on); word(g, can ? "Click to buy" : "You need " + (talCost(on) - s.flurbo) + " more", 926, 519, 16, can ? "#7dffa0" : "#ff9d8a", "right"); flurbos(g, talCost(on), 860, 496); } }
+      if (full) word(g, "Done!", 926, 503, 24, "#7dffa0", "right"); else if (!talOpen(on)) fitWord(g, on === "head" ? "First: " + ["grand", "dash"].filter(function (k) { return !has_t(k); }).map(function (k) { return TAL[k][4]; }).join(" and ") : "First: " + TAL[under(on)][4], 926, 503, 19, "#ff9d8a", 240, "right"); else { var can = s.flurbo >= talCost(on); word(g, can ? "Click to buy" : "You need " + (talCost(on) - s.flurbo) + " more", 926, 519, 16, can ? "#7dffa0" : "#ff9d8a", "right"); flurbos(g, talCost(on), 860, 496); } }
     else { word(g, "Point at a talent to see what it does.", 480, 494, 20, "#ffffff"); word(g, "Every map you beat gives Flurbos, even in a run you lose.", 480, 516, 17, "#aab8ea"); } g.restore();
   }
   function talBuy(k) { var s = store(); if (!canTal(k)) return; s.flurbo -= talCost(k); s.tal = s.tal || {}; s.tal[k] = has_t(k) + 1; talBuy.k = k; talBuy.t = Date.now(); keep(); }

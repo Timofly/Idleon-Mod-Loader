@@ -1,6 +1,6 @@
 // @name        IdleOn Roguelike
 // @description IdleOn as a roguelike: pick a class, start with nothing, clear real maps with your real character, choose your way between easy and extreme maps, take an item after each, spend your cash in the shop, beat three bosses. The character screen shows the three classes: choose one and press PLAY.
-// @version     0.10.1
+// @version     0.10.2
 // @author      Timofly & Claude lol
 /* Runs inside IdleOn on IdleOn's own dungeon rules (own health, damage, item cards). Everything on screen is read from your running game.
    Your own characters are never loaded: the game only gets three fresh ones, and nothing they do is saved. Untick the mod to play your own. Font: Jersey 15, SIL Open Font License. */
@@ -1288,12 +1288,11 @@ if (rel("quick") && R.dashed) { if (R.quickOf !== R.dashed && now - R.dashed < 2
     hp: [3, 0, [10, 18, 28], "CompassUpg28", "Healthier", "+2 max HP"], bank: [3, 1, [25], "CompassUpg108", "Savings", "You start every run with $60."], heart: [3, 2, [35], "Heart_x1", "Heart Drops", "Mobs sometimes drop a heart. It heals 10% of your HP."], early: [3, 3, [50], "CompassUpg10", "Early Bird", "The cards after your first map are Rare or better."], chance: [3, 4, [90], "CompassUpg52", "Second Chance", "Once in every run you get up again with 30% HP instead of dying."],
     head: [-1, 5, [150], "CompassUpg36", "Head Start", "Start a run with one of your better classes. The first boss then gives you the last one."]
   };
-  var HEADNEED = 12, tree = 0, TX0 = [124, 348, 572, 796], ZIG = [0, -44, 14, -36, 20];
+  var tree = 0, TX0 = [124, 348, 572, 796], ZIG = [0, -44, 14, -36, 20];
   function has_t(k) { var t = store().tal; return t ? num(t[k]) : 0; }
-  function talSum() { return Object.keys(TAL).reduce(function (n, k) { return n + (k === "head" ? 0 : has_t(k)); }, 0); }
   function talAt(k) { var q = TAL[k]; return k === "head" ? { x: 460, y: 74 } : { x: TX0[q[0]] + ZIG[q[1]] * (q[0] > 1 ? -1 : 1), y: 366 - q[1] * 66 }; }
   function under(k) { var q = TAL[k]; return Object.keys(TAL).filter(function (z) { return q[0] >= 0 && TAL[z][0] === q[0] && TAL[z][1] === q[1] - 1; })[0]; }
-  function talOpen(k) { if (k === "head") return talSum() >= HEADNEED; var u = under(k); return !u || has_t(u) > 0; }
+  function talOpen(k) { if (k === "head") return has_t("grand") > 0 && has_t("dash") > 0; var u = under(k); return !u || has_t(u) > 0; }
   function talCost(k) { return TAL[k][2][has_t(k)]; }
   function canTal(k) { return has_t(k) < TAL[k][2].length && talOpen(k) && store().flurbo >= talCost(k); }
   function anyTal() { return Object.keys(TAL).some(canTal); }
@@ -1316,7 +1315,7 @@ if (rel("quick") && R.dashed) { if (R.quickOf !== R.dashed && now - R.dashed < 2
       if (over) { var sl = art(big ? "CompassSqSel" : "CompassCirSel"); if (sl) g.drawImage(sl, a.x - z / 2, a.y - z / 2, z, z); } });
     word(g, "Talents", 20, 42, 38, "#ffe9a8", "left"); word(g, "They stay for every run.", 22, 64, 17, "#aab8ea", "left"); flurbos(g, s.flurbo, 22, 96); var cx = art("DungRNGclose"); if (cx) g.drawImage(cx, 912, 14);
     plate(g, 12, 462, 936, 70); if (on) { var q = TAL[on], lv = has_t(on), full = lv >= q[2].length, c = q[0] < 0 ? "#ffe27a" : BRANCH[q[0]][1]; word(g, q[4], 30, 490, 25, c, "left"); fitWord(g, q[5] + (q[2].length > 1 ? " per level. You have " + lv + " of " + q[2].length + "." : ""), 30, 516, 18, "#ffffff", 640, "left");
-      if (full) word(g, "Done!", 926, 503, 24, "#7dffa0", "right"); else if (!talOpen(on)) fitWord(g, on === "head" ? "Needs " + HEADNEED + " talent levels. You have " + talSum() + "." : "First: " + TAL[under(on)][4], 926, 503, 19, "#ff9d8a", 240, "right"); else { var can = s.flurbo >= talCost(on); word(g, can ? "Click to buy" : "You need " + (talCost(on) - s.flurbo) + " more", 926, 519, 16, can ? "#7dffa0" : "#ff9d8a", "right"); flurbos(g, talCost(on), 860, 496); } }
+      if (full) word(g, "Done!", 926, 503, 24, "#7dffa0", "right"); else if (!talOpen(on)) fitWord(g, on === "head" ? "First: " + ["grand", "dash"].filter(function (k) { return !has_t(k); }).map(function (k) { return TAL[k][4]; }).join(" and ") : "First: " + TAL[under(on)][4], 926, 503, 19, "#ff9d8a", 240, "right"); else { var can = s.flurbo >= talCost(on); word(g, can ? "Click to buy" : "You need " + (talCost(on) - s.flurbo) + " more", 926, 519, 16, can ? "#7dffa0" : "#ff9d8a", "right"); flurbos(g, talCost(on), 860, 496); } }
     else { word(g, "Point at a talent to see what it does.", 480, 494, 20, "#ffffff"); word(g, "Every map you beat gives Flurbos, even in a run you lose.", 480, 516, 17, "#aab8ea"); } g.restore();
   }
   function talBuy(k) { var s = store(); if (!canTal(k)) return; s.flurbo -= talCost(k); s.tal = s.tal || {}; s.tal[k] = has_t(k) + 1; talBuy.k = k; talBuy.t = Date.now(); keep(); }
@@ -1524,8 +1523,14 @@ function dropOf(key) { return "item:" + { carrotO: "Jungle3", poopBig: "Sewers1b
     if (now - num(w.at[n]) < 5000 || now - num(w.any) < 900) return; var hit = 0, y = footY(n); each(function (q) { if (!q.big && Math.abs(footY(q.node) - y) < 24 && Math.abs(at(q).x - p.x) < REACH) { shove(q, p.x, now); hit++; } }); if (!hit) return;
     w.at[n] = w.any = now; touched = Math.max(touched, now - 1700); if (rope) return; play("199:9", 0, 9, p.x - 34, y + 3, 1.5, { foot: true, ms: 45 }); play("199:9", 0, 9, p.x + 34, y + 3, 1.5, { foot: true, ms: 45 }); S.startShakingScreen(.006, .15);
   }
+  /* many maps have leftover platforms far below the picture. Nobody can get there, so nothing may ever land on them */
+  function real(n) { if (!R.real || R.real.room !== R.room || Date.now() - R.real.t > 1500) { var ok = reachable(); if (!ok[n] && R.real && R.real.room === R.room) Object.keys(R.real.ok).forEach(function (k) { ok[k] = 1; }); R.real = { room: R.room, t: Date.now(), ok: ok }; } return !!R.real.ok[n]; }
+  function rescue(q) {  /* whatever put it there: back to the widest place near you */
+    var p = pc(), l = nodes().filter(function (n) { return real(n[0]) && n[1] > 120; }).sort(function (a, b) { return Math.abs(footY(a[0]) - p.y) - Math.abs(footY(b[0]) - p.y); }), n = l[0] && l[0][0]; if (n === undefined) return; var a = num(G.NodeX[n]) + 24, b = num(G.NodeLength[n]) - 44, x = clamp(p.x + (p.x - a > b - p.x ? -1 : 1) * 190, a, b);
+    q.cut = (q.cut | 0) + 1; q.run = q.leap = q.push = null; q.mark = 0; q.y0 += footY(n) - footY(q.node); q.node = n; q.m._MonsterNODE = n; q.a.setX(q.a.getX() + x - q.a.getXCenter()); q.a.setY(q.y0); q.lost = q.apart = Date.now(); q.still = Date.now() + 500; q.next = Date.now() + 1800; puff(x, footY(n) - 24);
+  }
   function below(n, x, d) {  /* the next platform under this one, on that side */
-    var best = null, y = footY(n), edge = d < 0 ? num(G.NodeX[n]) - 45 : num(G.NodeLength[n]) + 45, i, k, gx, l; l = num(G.NodeX.length) || 30; for (i = 0; i < l; i++) { if (i === n || !wide(i) || footY(i) < y + 24) continue; for (k = 0; k < 3; k++) { gx = edge + d * k * 60; if (Math.abs(gx - x) < 110 || gx < num(G.NodeX[i]) + 24 || gx > num(G.NodeLength[i]) - 30) continue; if (!best || footY(i) < footY(best.n)) best = { n: i, x: gx }; break; } } return best;
+    var best = null, y = footY(n), edge = d < 0 ? num(G.NodeX[n]) - 45 : num(G.NodeLength[n]) + 45, i, k, gx, l; l = num(G.NodeX.length) || 30; for (i = 0; i < l; i++) { if (i === n || !wide(i) || !real(i) || footY(i) < y + 24) continue; for (k = 0; k < 3; k++) { gx = edge + d * k * 60; if (Math.abs(gx - x) < 110 || gx < num(G.NodeX[i]) + 24 || gx > num(G.NodeLength[i]) - 30) continue; if (!best || footY(i) < footY(best.n)) best = { n: i, x: gx }; break; } } return best;
   }
   function shove(q, x, now) {  /* away from you; over your head to the other side if there is no space behind it */
     var m = q.a.getXCenter(), d = m < x ? -1 : 1, a = lo(q), b = hi(q), space = d < 0 ? x - a : b - x, other = d < 0 ? b - x : x - a, over = space < 130 && other > space; if (over) d = -d; var goal = clamp(x + d * Math.max(ROOM, Math.abs(m - x) + 130), a, b), drop = 0, down = Math.abs(goal - x) < 130 ? below(q.node, x, d) || below(q.node, x, -d) : null;
@@ -1535,7 +1540,7 @@ function dropOf(key) { return "item:" + { carrotO: "Jungle3", poopBig: "Sewers1b
   function director() {
     var now = Date.now(), p = pc(), left = 0, dt = clamp((now - (R.last || now)) / 1000, 0, .05); R.last = now; arrive_(now, p);
     Object.keys(R.mobs).forEach(function (id) {
-      var q = R.mobs[id]; if (!alive(q)) { if (!q.dead) { q.dead = true; R.kills++; if (!q.toy) { leech(q); fell(q); } if (q.a.fadeTo && q.hidden) q.a.fadeTo(1, .1); if (q.toy) puff(at(q).x, at(q).y - 14); } return; } if (q.toy) { if (R.boss && !alive(R.boss)) { puff(at(q).x, at(q).y - 14); q.dead = true; hush(q.a, q.m); return; } q.a.disableActorDrawing(); } else left++;
+      var q = R.mobs[id]; if (!alive(q)) { if (!q.dead) { q.dead = true; R.kills++; if (!q.toy) { leech(q); fell(q); } if (q.a.fadeTo && q.hidden) q.a.fadeTo(1, .1); if (q.toy) puff(at(q).x, at(q).y - 14); } return; } if (q.toy) { if (R.boss && !alive(R.boss)) { puff(at(q).x, at(q).y - 14); q.dead = true; hush(q.a, q.m); return; } q.a.disableActorDrawing(); } else left++; if (!q.toy && !q.push && !real(q.node)) rescue(q);
       if (q.run) { if (now > q.run.end || q.a.getXCenter() < q.run.lo && q.run.d < 0 || q.a.getXCenter() > q.run.hi && q.run.d > 0) { var rf = q.run.f; q.run = null; q.a.setXVelocity(0); q.still = now + 350; if (rf) rf(); } else { if (q.run.trail && now > (q.run.tt || 0)) { q.run.tt = now + 110; q.run.trail(at(q).x); } q.a.setX(q.a.getX() + q.run.d * q.run.v * dt); q.a.setXVelocity(q.run.d * .01); face(q, q.run.d); if (Math.abs(q.a.getXCenter() - p.x) < 34 && Math.abs(footY(q.node) - p.y) < 40) hurt(power(q)); } }
       if (q.leap) { var k = (now - q.leap.t) / q.leap.ms; if (k >= 1) { q.a.setX(q.leap.x0 + q.leap.dx); q.a.setY(q.y0); var f = q.leap.then; q.leap = null; q.still = now + 350; if (f) f(); } else { q.a.setX(q.leap.x0 + q.leap.dx * k); q.a.setY(q.y0 - q.leap.h * 4 * k * (1 - k)); face(q, q.leap.dx < 0 ? -1 : 1); if (k > .55 && high(q) < (q.big ? 60 : 36) && Math.abs(q.a.getXCenter() - p.x) < (q.big ? 80 : 32) && Math.abs(footY(q.node) - p.y) < 40) hurt(power(q)); } }
       if (q.push) { var z = (now - q.push.t) / q.push.ms, ez = 1 - (1 - Math.min(1, z)) * (1 - Math.min(1, z)); q.a.setX(q.a.getX() + q.push.x0 + q.push.dx * ez - q.a.getXCenter()); q.a.setXVelocity(0); if (z >= 1) { q.a.setY(q.y0); q.push = null; } else { q.a.setY(q.y0 - q.push.drop * (1 - z * z) - q.push.h * 4 * z * (1 - z)); return; } }
