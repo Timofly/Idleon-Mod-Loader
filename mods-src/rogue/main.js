@@ -1,6 +1,6 @@
 // @name        IdleOn Roguelike
 // @description IdleOn as a roguelike: pick a class, start with nothing, clear real maps with your real character, choose your way between easy and extreme maps, take an item after each, spend your cash in the shop, beat three bosses. The character screen shows the three classes: choose one and press PLAY.
-// @version     0.9.0
+// @version     0.9.1
 // @author      Timofly & Claude lol
 /* Runs inside IdleOn on IdleOn's own dungeon rules (own health, damage, item cards). Everything on screen is read from your running game.
    Your own characters are never loaded: the game only gets three fresh ones, and nothing they do is saved. Untick the mod to play your own. Font: Jersey 15, SIL Open Font License. */
@@ -54,7 +54,9 @@
     var h = C["com.stencyl.Data"].get().resources.get(2).animations.h, a = null; Object.keys(h).some(function (i) { if (h[i].animName === key) { a = h[i]; return true; } }); if (!a) return null; if (!a.graphicsLoaded) a.loadGraphics(); return trim(toCanvas(a.frames[0]));
   }
   function trim(c) { var d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data, x0 = 999, x1 = 0, y0 = 999, y1 = 0; for (var y = 0; y < c.height; y++) for (var x = 0; x < c.width; x++) if (d[(y * c.width + x) * 4 + 3] > 40) { x0 = Math.min(x0, x); x1 = Math.max(x1, x + 1); y0 = Math.min(y0, y); y1 = Math.max(y1, y + 1); } if (x1 <= x0) return c; var o = cv(x1 - x0, y1 - y0); o.getContext("2d").drawImage(c, -x0, -y0); return o; }
-  function fitTo(c, size) { var o = cv(size, size), g = o.getContext("2d"); if (!c) return o; var k = Math.min(size / c.width, size / c.height); if (k > 1) k = Math.floor(k); g.imageSmoothingEnabled = k < 1; g.drawImage(c, Math.round((size - c.width * k) / 2), Math.round((size - c.height * k) / 2), c.width * k, c.height * k); return o; }
+  function fitNew(c, size) { var o = cv(size, size), g = o.getContext("2d"); if (!c) return o; var k = Math.min(size / c.width, size / c.height); if (k > 1) k = Math.floor(k); g.imageSmoothingEnabled = k < 1; g.drawImage(c, Math.round((size - c.width * k) / 2), Math.round((size - c.height * k) / 2), c.width * k, c.height * k); return o; }
+  /* the same icon in the same size is only made once. Making it again in every frame kept the browser busy throwing them away, and that stopped the game for up to half a second */
+  var fitted = new WeakMap(); function fitTo(c, size) { if (!c) return fitNew(c, size); var m = fitted.get(c); if (!m) fitted.set(c, m = {}); return m[size] || (m[size] = fitNew(c, size)); }
   function show(im, bd) { (im.img || im).set_bitmapData(bd); }
 
   /* ================= our own cards in IdleOn's dungeon window =================
@@ -67,7 +69,7 @@
     var old = A124._customBlock_addImgInst;
     A124._customBlock_addImgInst = function (n) {
       var m = /^DungItems(B?)(\d+)\.png$/.exec(n), q = m && cards[m[2]]; if (!q) return old.apply(this, arguments);
-      var im = old.call(this, "Blank.png"), k = m[1] ? "b" : "a"; q[k] = q[k] || BD.fromCanvas(fitTo(q.pic, m[1] ? 84 : 34), true); show(im, q[k]); return im;
+      var im = old.call(this, "Blank.png"), k = m[1] ? "b" : "a"; q[k] = q[k] || BD.fromCanvas(fitNew(q.pic, m[1] ? 84 : 34), true); show(im, q[k]); return im;
     };
   }
   function askCards(ids, done, must) { R.ask = { ids: ids, done: done, must: must, had: ids.map(function (i) { return num(G.DungItems.h[i]); }), t: Date.now(), open: false }; }
@@ -218,7 +220,7 @@ function quiet() { (G.MapMonstersList || []).forEach(function (a) { try { var m 
   function reachable() { var seen = {}, q = [player().behaviors.getBehavior("ActorEvents_20")._PlayerNode | 0]; while (q.length) { var n = q.shift(); if (seen[n]) continue; seen[n] = 1; (G.NodeNeighbors[n] || []).forEach(function (k) { q.push(k | 0); }); } return seen; }
   function fight() {
     var W = WORLDS[R.world], k = R.at[1], w = []; if (R.kind === "boss") w = [[k]]; else if (R.kind === "tough") { w = [[k, other(W, k), other(W, k)], [k]]; if (R.way.twist === "swarm") w.forEach(function (l) { l.push(other(W, k), other(W, k)); }); } else { var n = wavesOf(R.way, R.world, R.step); for (var i = 0; i < n[0]; i++) { var l = []; for (var j = 0; j < n[1]; j++) l.push(i && j % 3 === 2 ? other(W, k) : k); w.push(l); } }
-    R.waves = w; R.wave = -1; R.state = "fight"; nextWave();
+    R.waves = w; R.wave = -1; R.state = "fight"; R.fought = Date.now(); nextWave();
   }
   function other(W, k) { var o; do o = pick(W.maps)[1]; while (o === k); return o; }
   function nextWave() { R.wave++; R.pend = R.waves[R.wave].slice(); R.waves[R.wave].forEach(function (k, i) { later(350 + i * 170, function () { R.pend.shift(); spawn(k); }); }); R.coming = Date.now() + 500 + R.waves[R.wave].length * 170; }

@@ -11,11 +11,11 @@
   }
   function face_(k) { var id = "mob" + k; return kept[id] || (kept[id] = mobPic(k)); }
   function waveBar(g) {  /* this wave and the next one, in the frame of IdleOn's dungeon */
-    if (!R.waves || R.kind === "boss" || R.tut || R.state !== "fight" || R.wave < 0) return; var sk = art("KillsSkullB"), x = 250, y = 50, w = 440, l = waveMobs(R.wave), n = l.reduce(function (a, q) { return a + q[1]; }, 0); g.save(); g.imageSmoothingEnabled = false; plate(g, x, y, w, 54); g.fillStyle = "#1c1b30"; g.fillRect(x + 92, y + 7, 74, 40); g.fillStyle = "#4b5a96"; g.fillRect(x + 84, y + 9, 2, 36); g.fillRect(x + 172, y + 9, 2, 36);
+    if (!R.waves || R.kind === "boss" || R.tut || R.state !== "fight" || R.wave !== 0) return; var age = Date.now() - num(R.fought), out = clamp((age - 5000) / 350, 0, 1); if (out >= 1) return; var sk = art("KillsSkullB"), x = 250, y = 50 - Math.round(out * out * 40), w = 440, l = waveMobs(R.wave), n = l.reduce(function (a, q) { return a + q[1]; }, 0); g.save(); g.globalAlpha = Math.min(1 - out, age / 200); var see = g.globalAlpha; g.imageSmoothingEnabled = false; plate(g, x, y, w, 54); g.fillStyle = "#1c1b30"; g.fillRect(x + 92, y + 7, 74, 40); g.fillStyle = "#4b5a96"; g.fillRect(x + 84, y + 9, 2, 36); g.fillRect(x + 172, y + 9, 2, 36);
     word(g, "Wave", x + 46, y + 22, 16, "#aab8ea"); word(g, (R.wave + 1) + " of " + R.waves.length, x + 46, y + 43, 20, "#ffffff"); if (sk) g.drawImage(sk, x + 97, y + 14); word(g, String(n), x + 143, y + 36, 28, "#ffffff");
     [["This wave:", l, "#ffffff"], ["Next wave:", waveMobs(R.wave + 1), "#aab1d0"]].forEach(function (q, i) {
       var yy = y + 22 + i * 21, xx = x + 258; word(g, q[0], x + 184, yy, 15, q[2], "left"); if (!q[1].length) { word(g, i ? "none, this is the last" : "done!", xx, yy, 15, i ? "#8089ad" : "#7dffa0", "left"); return; }
-      q[1].slice(0, 3).forEach(function (m) { var p = face_(m[0]); g.globalAlpha = i ? .75 : 1; if (p) { var k = Math.min(1, 20 / p.height, 26 / p.width); g.drawImage(p, xx, Math.round(yy - 4 - p.height * k / 2), p.width * k, p.height * k); } g.globalAlpha = 1; word(g, "x" + m[1], xx + 28, yy + 1, 15, q[2], "left"); xx += 56; }); });
+      q[1].slice(0, 3).forEach(function (m) { var p = face_(m[0]); g.globalAlpha = (i ? .75 : 1) * see; if (p) { var k = Math.min(1, 20 / p.height, 26 / p.width); g.drawImage(p, xx, Math.round(yy - 4 - p.height * k / 2), p.width * k, p.height * k); } g.globalAlpha = see; word(g, "x" + m[1], xx + 28, yy + 1, 15, q[2], "left"); xx += 56; }); });
     g.restore();
   }
 

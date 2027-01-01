@@ -1,6 +1,6 @@
 // @name        IdleOn Roguelike
 // @description IdleOn as a roguelike: pick a class, start with nothing, clear real maps with your real character, choose your way between easy and extreme maps, take an item after each, spend your cash in the shop, beat three bosses. The character screen shows the three classes: choose one and press PLAY.
-// @version     0.9.0
+// @version     0.9.1
 // @author      Timofly & Claude lol
 /* Runs inside IdleOn on IdleOn's own dungeon rules (own health, damage, item cards). Everything on screen is read from your running game.
    Your own characters are never loaded: the game only gets three fresh ones, and nothing they do is saved. Untick the mod to play your own. Font: Jersey 15, SIL Open Font License. */
@@ -54,7 +54,9 @@
     var h = C["com.stencyl.Data"].get().resources.get(2).animations.h, a = null; Object.keys(h).some(function (i) { if (h[i].animName === key) { a = h[i]; return true; } }); if (!a) return null; if (!a.graphicsLoaded) a.loadGraphics(); return trim(toCanvas(a.frames[0]));
   }
   function trim(c) { var d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data, x0 = 999, x1 = 0, y0 = 999, y1 = 0; for (var y = 0; y < c.height; y++) for (var x = 0; x < c.width; x++) if (d[(y * c.width + x) * 4 + 3] > 40) { x0 = Math.min(x0, x); x1 = Math.max(x1, x + 1); y0 = Math.min(y0, y); y1 = Math.max(y1, y + 1); } if (x1 <= x0) return c; var o = cv(x1 - x0, y1 - y0); o.getContext("2d").drawImage(c, -x0, -y0); return o; }
-  function fitTo(c, size) { var o = cv(size, size), g = o.getContext("2d"); if (!c) return o; var k = Math.min(size / c.width, size / c.height); if (k > 1) k = Math.floor(k); g.imageSmoothingEnabled = k < 1; g.drawImage(c, Math.round((size - c.width * k) / 2), Math.round((size - c.height * k) / 2), c.width * k, c.height * k); return o; }
+  function fitNew(c, size) { var o = cv(size, size), g = o.getContext("2d"); if (!c) return o; var k = Math.min(size / c.width, size / c.height); if (k > 1) k = Math.floor(k); g.imageSmoothingEnabled = k < 1; g.drawImage(c, Math.round((size - c.width * k) / 2), Math.round((size - c.height * k) / 2), c.width * k, c.height * k); return o; }
+  /* the same icon in the same size is only made once. Making it again in every frame kept the browser busy throwing them away, and that stopped the game for up to half a second */
+  var fitted = new WeakMap(); function fitTo(c, size) { if (!c) return fitNew(c, size); var m = fitted.get(c); if (!m) fitted.set(c, m = {}); return m[size] || (m[size] = fitNew(c, size)); }
   function show(im, bd) { (im.img || im).set_bitmapData(bd); }
 
   /* ================= our own cards in IdleOn's dungeon window =================
@@ -67,7 +69,7 @@
     var old = A124._customBlock_addImgInst;
     A124._customBlock_addImgInst = function (n) {
       var m = /^DungItems(B?)(\d+)\.png$/.exec(n), q = m && cards[m[2]]; if (!q) return old.apply(this, arguments);
-      var im = old.call(this, "Blank.png"), k = m[1] ? "b" : "a"; q[k] = q[k] || BD.fromCanvas(fitTo(q.pic, m[1] ? 84 : 34), true); show(im, q[k]); return im;
+      var im = old.call(this, "Blank.png"), k = m[1] ? "b" : "a"; q[k] = q[k] || BD.fromCanvas(fitNew(q.pic, m[1] ? 84 : 34), true); show(im, q[k]); return im;
     };
   }
   function askCards(ids, done, must) { R.ask = { ids: ids, done: done, must: must, had: ids.map(function (i) { return num(G.DungItems.h[i]); }), t: Date.now(), open: false }; }
@@ -218,7 +220,7 @@ function quiet() { (G.MapMonstersList || []).forEach(function (a) { try { var m 
   function reachable() { var seen = {}, q = [player().behaviors.getBehavior("ActorEvents_20")._PlayerNode | 0]; while (q.length) { var n = q.shift(); if (seen[n]) continue; seen[n] = 1; (G.NodeNeighbors[n] || []).forEach(function (k) { q.push(k | 0); }); } return seen; }
   function fight() {
     var W = WORLDS[R.world], k = R.at[1], w = []; if (R.kind === "boss") w = [[k]]; else if (R.kind === "tough") { w = [[k, other(W, k), other(W, k)], [k]]; if (R.way.twist === "swarm") w.forEach(function (l) { l.push(other(W, k), other(W, k)); }); } else { var n = wavesOf(R.way, R.world, R.step); for (var i = 0; i < n[0]; i++) { var l = []; for (var j = 0; j < n[1]; j++) l.push(i && j % 3 === 2 ? other(W, k) : k); w.push(l); } }
-    R.waves = w; R.wave = -1; R.state = "fight"; nextWave();
+    R.waves = w; R.wave = -1; R.state = "fight"; R.fought = Date.now(); nextWave();
   }
   function other(W, k) { var o; do o = pick(W.maps)[1]; while (o === k); return o; }
   function nextWave() { R.wave++; R.pend = R.waves[R.wave].slice(); R.waves[R.wave].forEach(function (k, i) { later(350 + i * 170, function () { R.pend.shift(); spawn(k); }); }); R.coming = Date.now() + 500 + R.waves[R.wave].length * 170; }
@@ -748,7 +750,7 @@ function quiet() { (G.MapMonstersList || []).forEach(function (a) { try { var m 
     /* where you are */
     plate(g, 700, 6, 254, 46); if (R.state !== "travel" || !R.here || E.scene.ID === S.getIDForScene(G.CustomLists.h.MapName[R.at[0]])) R.here = { at: R.at[0], w: R.world, d: R.way ? R.way.d : 0, kind: R.kind, stop: (R.kind === "boss" ? ROOMS : R.step) + 1 };  /* from the map itself, and only once it is there */
     var H = R.here, D = DIFF[H.d], boss = H.kind === "boss", shopNow = H.kind === "shop", evNow = H.kind === "event", stop = H.stop, tag = shopNow ? "Shop" : evNow ? "Event" : boss ? H.d === 3 ? "Extreme boss" : "Boss" : D.name; fitWord(g, WORLDS[H.w].name + "  " + stop + "/" + (ROOMS + 1), 712, 27, 18, "#ffffff", 150, "left"); fitWord(g, tag, 944, 27, 18, shopNow || evNow ? "#ffe27a" : D.c, 80, "right");
-    fitWord(g, R.state === "clear" ? shopNow || evNow ? "Take your time" : "Cleared!" : boss ? "Good luck!" : R.way && R.way.twist ? TWIST[R.way.twist] : String(G.CustomLists.h.MapDispName[H.at]).replace(/_/g, " "), 712, 45, 16, "#c9cfe4", 232, "left");
+    fitWord(g, R.state === "clear" ? shopNow || evNow ? "Take your time" : "Cleared!" : boss ? "Good luck!" : R.waves && R.state === "fight" ? "Wave " + Math.max(1, R.wave + 1) + " of " + R.waves.length + "   Mobs left: " + (num(R.left) + (R.pend || []).length) : R.way && R.way.twist ? TWIST[R.way.twist] : String(G.CustomLists.h.MapDispName[H.at]).replace(/_/g, " "), 712, 45, 16, "#c9cfe4", 232, "left");
     if (!menuOpen()) {  /* the third bar at the bottom: how far through this world */
       if (num(G.MenuType) === 6) { var L = G.AttackLoadout[num(G.OptionsList[1]) | 0] || []; for (i = 0; i < 6; i++) { var k = (R.names || {})[L[i]], n = k ? stars(k) : 0; if (k && combo(k) || n >= ULT) star(g, 582 + i * 61, 525, 9, "#ff9a3d"); else for (var s = 0; s < n - 1; s++) star(g, 582 + i * 61 + (s - (n - 2) / 2) * 11, 527, 5, "#ffe27a"); if (k && m.x > 554 + i * 61 && m.x < 610 + i * 61 && m.y > 476) over = k; } }
     }
@@ -1131,11 +1133,11 @@ if (rel("quick") && R.dashed) { if (R.quickOf !== R.dashed && now - R.dashed < 2
   }
   function face_(k) { var id = "mob" + k; return kept[id] || (kept[id] = mobPic(k)); }
   function waveBar(g) {  /* this wave and the next one, in the frame of IdleOn's dungeon */
-    if (!R.waves || R.kind === "boss" || R.tut || R.state !== "fight" || R.wave < 0) return; var sk = art("KillsSkullB"), x = 250, y = 50, w = 440, l = waveMobs(R.wave), n = l.reduce(function (a, q) { return a + q[1]; }, 0); g.save(); g.imageSmoothingEnabled = false; plate(g, x, y, w, 54); g.fillStyle = "#1c1b30"; g.fillRect(x + 92, y + 7, 74, 40); g.fillStyle = "#4b5a96"; g.fillRect(x + 84, y + 9, 2, 36); g.fillRect(x + 172, y + 9, 2, 36);
+    if (!R.waves || R.kind === "boss" || R.tut || R.state !== "fight" || R.wave !== 0) return; var age = Date.now() - num(R.fought), out = clamp((age - 5000) / 350, 0, 1); if (out >= 1) return; var sk = art("KillsSkullB"), x = 250, y = 50 - Math.round(out * out * 40), w = 440, l = waveMobs(R.wave), n = l.reduce(function (a, q) { return a + q[1]; }, 0); g.save(); g.globalAlpha = Math.min(1 - out, age / 200); var see = g.globalAlpha; g.imageSmoothingEnabled = false; plate(g, x, y, w, 54); g.fillStyle = "#1c1b30"; g.fillRect(x + 92, y + 7, 74, 40); g.fillStyle = "#4b5a96"; g.fillRect(x + 84, y + 9, 2, 36); g.fillRect(x + 172, y + 9, 2, 36);
     word(g, "Wave", x + 46, y + 22, 16, "#aab8ea"); word(g, (R.wave + 1) + " of " + R.waves.length, x + 46, y + 43, 20, "#ffffff"); if (sk) g.drawImage(sk, x + 97, y + 14); word(g, String(n), x + 143, y + 36, 28, "#ffffff");
     [["This wave:", l, "#ffffff"], ["Next wave:", waveMobs(R.wave + 1), "#aab1d0"]].forEach(function (q, i) {
       var yy = y + 22 + i * 21, xx = x + 258; word(g, q[0], x + 184, yy, 15, q[2], "left"); if (!q[1].length) { word(g, i ? "none, this is the last" : "done!", xx, yy, 15, i ? "#8089ad" : "#7dffa0", "left"); return; }
-      q[1].slice(0, 3).forEach(function (m) { var p = face_(m[0]); g.globalAlpha = i ? .75 : 1; if (p) { var k = Math.min(1, 20 / p.height, 26 / p.width); g.drawImage(p, xx, Math.round(yy - 4 - p.height * k / 2), p.width * k, p.height * k); } g.globalAlpha = 1; word(g, "x" + m[1], xx + 28, yy + 1, 15, q[2], "left"); xx += 56; }); });
+      q[1].slice(0, 3).forEach(function (m) { var p = face_(m[0]); g.globalAlpha = (i ? .75 : 1) * see; if (p) { var k = Math.min(1, 20 / p.height, 26 / p.width); g.drawImage(p, xx, Math.round(yy - 4 - p.height * k / 2), p.width * k, p.height * k); } g.globalAlpha = see; word(g, "x" + m[1], xx + 28, yy + 1, 15, q[2], "left"); xx += 56; }); });
     g.restore();
   }
 
