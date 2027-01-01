@@ -21,7 +21,8 @@
   var plays = []; function play(key, a, b, x, y, k, o) { if (plays.length < 40) plays.push(Object.assign({ f: piece(key, a, b), x: x, y: y, k: k, t: Date.now(), ms: 55 }, o)); }
   function hitAt(s, x, y) { var p = FR[s.look]; if (p && p.length > 2) play(s.look, p[2], p[3], x, y, s.k); else puff(x, y); }
   function burst(x, y, rad) { play("263:Nuke", 0, 11, x, y, clamp(Math.round(rad / 14) / 2, 1.5, 5), { ms: 45 }); }
-  function ember(q) { play("199:10", 11, 18, at(q).x, at(q).y + 2, 1, { foot: true, ms: 60 }); }
+  function tall(q) { return (q.big ? 215 : Math.max(26, (face_(q.key) || { height: 18 }).height * (Math.abs(num(q.a.realScaleY)) || 2))); }
+  function ember(q) { var f = piece("199:10", 11, 18)[3]; play("199:10", 11, 18, at(q).x, at(q).y + 2, clamp(tall(q) * 1.25 / f.height, .25, 8), { foot: true, ms: 60, on: q }); }  /* the fire is as big as who burns, and stays on them */
   /* what a mob drops in IdleOn is what it throws here */
 function dropOf(key) { return "item:" + { carrotO: "Jungle3", poopBig: "Sewers1b", acorn: "TreeInterior2", crabcake: "DesertA3b" }[key]; }
 
@@ -209,10 +210,10 @@ function dropOf(key) { return "item:" + { carrotO: "Jungle3", poopBig: "Sewers1b
       if (now < s.wait) return; var F = flying(s.look), t = now - s.t, c = F[Math.floor(t / 80) % F.length], floor_ = s.ground !== undefined, y = floor_ ? s.y + 22 : s.y, fade = clamp((s.life - t) / 220, 0, 1), turn = s.spin ? t / 1000 * s.spin * (s.vx < 0 ? -1 : 1) : /^(8:30|8:20)$/.test(s.look) ? Math.atan2(s.vy, s.vx) - .7 : 0, o = { flip: !s.spin && s.vx < 0 && !turn, turn: turn, foot: floor_ && !s.spin };
       if (floor_ && s.spin) y = s.y + 22 - c.height * s.k / 2; s.tr = s.tr || []; if (!s.tl || now - s.tl > 45) { s.tl = now; s.tr.push([s.x, y]); if (s.tr.length > 3) s.tr.shift(); }
       s.tr.forEach(function (q, i) { o.a = .13 * (i + 1) * fade; stamp(g, c, q[0], q[1], s.k, o); }); o.a = fade; stamp(g, c, s.x, y, s.k * Math.min(1, .5 + t / 160), o); });
-    plays = plays.filter(function (q) { var n = Math.floor((now - q.t) / q.ms); if (n < 0) return true; if (n >= q.f.length) return false; stamp(g, q.f[n], q.x, q.y, q.k, { foot: q.foot, flip: q.flip }); return true; });
+    plays = plays.filter(function (q) { var n = Math.floor((now - q.t) / q.ms); if (n < 0) return true; if (n >= q.f.length) return false; if (q.on && alive(q.on)) { q.x = at(q.on).x; q.y = at(q.on).y + 2; } stamp(g, q.f[n], q.x, q.y, q.k, { foot: q.foot, flip: q.flip }); return true; });
     each(function (q) { if (q.toy) paintFroge(g, q, now); if (q.run && now > (q.run.pf || 0)) { q.run.pf = now + 140; puff(at(q).x - q.run.d * 16, at(q).y - 10); } if (q.stun > now) { var S_ = piece("479:4", 0, 3); stamp(g, S_[Math.floor(now / 110) % 4], at(q).x, at(q).y - (q.big ? 205 : 58), 1); } });
     Object.keys(R.mobs).forEach(function (i) { var q = R.mobs[i]; if (alive(q) && q.mark > now && !q.hidden) { var h = q.big ? 215 : Math.max(46, num(G.MonsterDefinitionsGET.h[q.key].h.HeightOfMonster) * 2); stamp(g, fx("199:8").f[0], at(q).x, at(q).y - h - 16 - Math.abs(Math.sin(now / 70)) * 5, 2); } });
-    paintLoot(g, now); paintCombos(g, now); paintDash(g, now); if (R.event) paintEvent(g, now);
+    paintLoot(g, now); paintCombos(g, now); if (R.event) paintEvent(g, now); else if (R.kind === "shop" && R.stall && R.state === "clear") glow(g, R.stall.x, R.stall.y, "#ffcf5c", now, .7); paintDash(g, now);
     gains = gains.filter(function (h) { var e = (now - h.t) / 900, p = pc(); if (e >= 1) return false; g.globalAlpha = Math.min(1, 2 - 2 * e); word(g, h.s || "+" + (h.n < 10 && Math.round(h.n * 10) % 10 ? h.n.toFixed(1) : Math.round(h.n)), p.x + 26, p.y - 62 - 30 * e, 22, h.c || "#6dff94"); g.globalAlpha = 1; return true; });
     puffs = puffs.filter(function (s) { var n = Math.floor((now - s.t) / 60), l = fx("199:4").f; if (n >= l.length) return false; stamp(g, l[n], s.x, s.y, 1.5); return true; }); g.restore();
     var q = R.boss; if (q && (alive(q) || now < R.coming)) { R.show = R.show === undefined ? health(q) : R.show + (health(q) - R.show) * .15; g.fillStyle = "#17131f"; g.fillRect(257, 68, 446, 22); g.fillStyle = "#8d90a0"; g.fillRect(259, 70, 442, 18); g.fillStyle = "#2a2533"; g.fillRect(261, 72, 438, 14); g.fillStyle = q.mad ? "#e0602a" : "#d8404e"; var bw = Math.round(438 * clamp(R.show / q.max, 0, 1)); g.fillRect(261, 72, bw, 14); g.fillStyle = q.mad ? "#ffb14a" : "#ff7a7a"; g.fillRect(261, 72, bw, 6); word(g, title(q.key), 480, 66, 22, "#ffffff"); }
@@ -220,10 +221,10 @@ function dropOf(key) { return "item:" + { carrotO: "Jungle3", poopBig: "Sewers1b
     if (R.state === "over") {
       var e = now - R.over; g.fillStyle = "rgba(12,8,22," + Math.min(.8, e / 900) + ")"; g.fillRect(0, 0, 960, 540); g.imageSmoothingEnabled = false; var L = fx(R.won ? "263:Victory" : "263:Defeat").f, n = Math.min(L.length - 1 - (R.won ? 0 : 5), Math.floor(Math.max(0, e - 500) / 90)); stamp(g, L[n], 480, 200, 3);
       if (e > 1800) { word(g, (R.won ? "All three worlds are beaten! " : "You got to " + WORLDS[R.world].name + ", map " + (R.step + 1) + ". ") + R.kills + " mobs in " + Math.floor((R.over - R.t0) / 60000) + ":" + ("0" + Math.floor((R.over - R.t0) / 1000) % 60).slice(-2) + " minutes.", 480, 300, 26, "#ffffff"); word(g, "+" + num(R.earned) + " Flurbos. You have " + store().flurbo + " to spend on better classes.", 480, 366, 22, "#ffe27a"); word(g, "This was run " + num(R.stats && R.stats.runs) + ". Choose your next class in a moment.", 480, 334, 20, "#c3c7d4"); } return; }
-    say(g, now); if (R.book) paintBook(g); else if (R.talk && R.event) paintTalk(g, now); else if (R.route) paintRoute(g); else paintButtons(g);
+    say(g, now); if (R.book) paintBook(g); else if (R.talk && R.event) paintTalk(g, now); else if (R.route) paintRoute(g); else if (R.wheel) paintWheel(g, now); else { paintTut(g, now); paintButtons(g); }
   }
   function say(g, now) {
-    if (banner) { var e = now - banner.t; if (e > 2600) banner = null; else { g.globalAlpha = clamp(Math.min(e / 200, (2600 - e) / 400), 0, 1); word(g, banner.text, 480, 196, 44, "#ffffff"); if (banner.sub) word(g, banner.sub, 480, 228, 22, "#ffe27a"); g.globalAlpha = 1; } }
+    if (banner) { var e = now - banner.t; if (e < 0) e = 0; if (e > 2600) banner = null; else { g.globalAlpha = clamp(Math.min(e / 200, (2600 - e) / 400), 0, 1); word(g, banner.text, 480, 196, 44, "#ffffff"); if (banner.sub) word(g, banner.sub, 480, 228, 22, "#ffe27a"); g.globalAlpha = 1; } }
     if (note) { e = now - note.t; if (e > note.ms) note = null; else if (e > 0) word(g, note.text, 480, R && R.state === "clear" ? 408 : 458, 22, "#ffffff"); }
   }
   /* the character screen shows the three classes; this only adds the headline */
@@ -247,10 +248,14 @@ function dropOf(key) { return "item:" + { carrotO: "Jungle3", poopBig: "Sewers1b
     if (!air.cv) { air.cv = cv(960, 540); air.g = air.cv.getContext("2d"); air.cv.style.cssText = "position:fixed;pointer-events:none;z-index:5"; } var home = document.fullscreenElement && document.fullscreenElement !== c ? document.fullscreenElement : document.body; if (air.cv.parentNode !== home) home.appendChild(air.cv);
     var s = air.cv.style; s.left = r.left + (r.width - 960 * k) / 2 + "px"; s.top = r.top + (r.height - 540 * k) / 2 + "px"; s.width = 960 * k + "px"; s.height = 540 * k + "px"; if (air.res !== res) { air.res = res; air.cv.width = 960 * res; air.cv.height = 540 * res; air.g.setTransform(res, 0, 0, res, 0, 0); }
   }
+  function curtain(g) {  /* until everything is in its place, nobody sees the map as IdleOn made it */
+    if (!R || R.state === "over") return; var now = Date.now(), e = now - num(R.moved), a = R.state === "travel" ? e > 9000 ? 0 : clamp(e / 220, 0, 1) : clamp(1 - (now - num(R.came) - 240) / 320, 0, 1); if (a <= 0) return; g.save(); g.globalAlpha = a; g.fillStyle = "#0c0a18"; g.fillRect(0, 0, 960, 540);
+    if (e > 350 && R.at) { g.globalAlpha = a * clamp((e - 350) / 250, 0, 1); word(g, R.kind === "event" ? "???" : R.kind === "shop" ? "The shop" : String(G.CustomLists.h.MapDispName[R.at[0]]).replace(/_/g, " "), 480, 262, 40, "#ffffff"); word(g, WORLDS[R.world].name + "  " + ((R.kind === "boss" ? ROOMS : R.step) + 1) + "/" + (ROOMS + 1), 480, 294, 20, "#aab8ea"); } g.restore();
+  }
   function draw() {
     var need = R || note || banner || puffs.length || choosing(); if (!need) { if (air.cv) air.cv.style.display = "none"; return; }
-    var hide = menuOpen() && !(R && R.state === "over") || E.scene.ID === 10 && !choosing(); if (hide) { if (air.cv) air.cv.style.display = "none"; return; } onTop(); air.cv.style.display = "block";
-    paint(air.g);
+    var hide = menuOpen() && !(R && /over|travel/.test(R.state)) || E.scene.ID === 10 && !choosing(); if (hide) { if (air.cv) air.cv.style.display = "none"; return; } onTop(); air.cv.style.display = "block";
+    paint(air.g); curtain(air.g);
   }
 
   /* ================= hooks into the game ================= */
@@ -258,7 +263,7 @@ function dropOf(key) { return "item:" + { carrotO: "Jungle3", poopBig: "Sewers1b
   function wrap() {
     A345._customBlock_Dungon = (function (old) { return function () { if (!R || R.gone) return old.apply(this, arguments); var h = G.DNSM.h; if (!h.dmgCritSpdUVAL) { vals = vals || { dmgCritSpdUVAL: smap({}), blockStackVAL: 0, sneakCRVAL: 0, skillingDmgVAL: 0 }; Object.keys(vals).forEach(function (k) { if (h[k] === undefined) h[k] = vals[k]; }); } return 1.5; }; })(A345._customBlock_Dungon);  /* 1.5: dungeon rules, but none of the real dungeons */
     A345._customBlock_DungeonStat = (function (old) { return function (n) { if (R) A345._customBlock_Dungon(); var v = old.apply(this, arguments); return R && R.cls ? n === "HP" ? Math.max(5, Math.round((v + R.cls.hp + 5 * R.world + (R.boon ? R.boon.hp : 0) + (rel("grow") ? num(R.grown) : 0)) * (R.boon ? R.boon.part : 1))) : n === "MP" ? staMax() : n === "CRITCHANCE" ? v + own("LUCK") : n === "DMG" ? v * R.cls.might * (R.boon ? R.boon.dmg : 1) * relicDmg() : n === "cash" ? v * (1 + own("CASH") / 100) : v : v; }; })(A345._customBlock_DungeonStat);
-    A345._customBlock_DungeonCalc = (function (old) { return function (n) { return R && n === "TraitBonus" ? 0 : R && n === "NpcShopCost" ? num(arguments[1]) > 2 && num(arguments[1]) < 6 ? relicCost() : Math.round(old.apply(this, arguments) * PRICE[arguments[1]] * [1, 2.6, 4.5][R.world]) : old.apply(this, arguments); }; })(A345._customBlock_DungeonCalc);
+    A345._customBlock_DungeonCalc = (function (old) { return function (n) { return R && n === "TraitBonus" ? 0 : R && n === "NpcShopCost" ? num(arguments[1]) > 2 && num(arguments[1]) < 6 ? relicCost(num(arguments[1])) : Math.round(old.apply(this, arguments) * PRICE[arguments[1]] * [1, 2.6, 4.5][R.world]) : old.apply(this, arguments); }; })(A345._customBlock_DungeonCalc);
     A266._customBlock_CardBonusREAL = (function (old) { return function (n) { return R && (n >= 61 && n <= 74 || n === 86) ? 0 : old.apply(this, arguments); }; })(A266._customBlock_CardBonusREAL);
     A266._customBlock_EtcBonuses = (function (old) { return function (n) { return R && num(n) >= 31 && num(n) <= 41 ? 0 : old.apply(this, arguments); }; })(A266._customBlock_EtcBonuses);
     A12._customBlock_TotalStats = (function (old) { return function (n) { if (!R || R.gone || !(n in COUNTED)) return old.apply(this, arguments); return own(n); }; })(A12._customBlock_TotalStats);
@@ -291,7 +296,7 @@ function dropOf(key) { return "item:" + { carrotO: "Jungle3", poopBig: "Sewers1b
     var act = owner("_customBlock_ActionBlock"); act._customBlock_ActionBlock = (function (old) { return function (n) { if (R && n === "anyBasicAttack") R.swing = Date.now(); return old.apply(this, arguments); }; })(act._customBlock_ActionBlock);
     Object.keys(C).forEach(function (k) { var p = C[k] && C[k].prototype; if (p && Object.prototype.hasOwnProperty.call(p, "_customEvent_TalkToNPC")) p._customEvent_TalkToNPC = (function (old) { return function () { if (R) return; return old.apply(this, arguments); }; })(p._customEvent_TalkToNPC); });  /* nobody in a map sells you another class */
     wrapImages();
-    A124._customBlock_CreateDmgPixel = hitHook(A124._customBlock_CreateDmgPixel); deafPortals(); wrapBars(); safeTravel();
+    A124._customBlock_CreateDmgPixel = hitHook(A124._customBlock_CreateDmgPixel); deafPortals(); wrapBars(); safeTravel(); steady();
   }
   function stay() { var a = player(), M = G.PlayerMoveMaps, u = user(); if (!a) return; M[0].h[u] = 0; M[1].h[u] = 0; }
   /* only what was found in this run counts */
@@ -304,16 +309,17 @@ function dropOf(key) { return "item:" + { carrotO: "Jungle3", poopBig: "Sewers1b
 
   /* the portals of a map lead nowhere in a run: they are gone, with the little arrows above them, and clicks there do nothing */
   function noPortals() {
-    [47, 112].forEach(function (t) { (S.getActorsOfType(S.getActorType(t)) || []).forEach(function (a) { if (a && !a.dead && !a.recycled && (t === 47 || a.getAnimation() === "Silver")) a.disableActorDrawing(); }); });
+    [47, 112].forEach(function (t) { (S.getActorsOfType(S.getActorType(t)) || []).forEach(function (a) { if (a && !a.dead && !a.recycled && (t === 47 || a.getAnimation() === "Silver")) a.disableActorDrawing(); }); }); cleanRoom();
+    var B = (S.getActorsOfType(S.getActorType(29)) || [])[0]; B = B && B.behaviors.getBehavior("ActorEvents_29") || {}; (B._ImgInstList || []).forEach(function (l) { (l && l.length !== undefined ? l : []).forEach(function (im) { var q = im && (im.img || im); if (q && q.set_visible) q.set_visible(false); }); });  /* how many kills the door still wants */
   }
   function deafPortals() { Object.keys(C).forEach(function (k) { var p = C[k] && C[k].prototype; if (p && k.indexOf("scripts.") === 0) Object.keys(p).forEach(function (f) { if (/^_event_Portal\d*$/.test(f) && typeof p[f] === "function") p[f] = (function (old) { return function () { if (R && !R.gone) return; return old.apply(this, arguments); }; })(p[f]); }); }); }
   function update() {
-    if (!ready) return; var scene = E.scene && E.scene.ID; volume(scene); if (R && scene !== 10) try { noPortals(); } catch (e) { /* the map is just being changed */ } if (!R) { if (scene === 20) skipTutorial(); if (choosing()) tidy(); draw(); return; }
+    if (!ready) return; tick(); var scene = E.scene && E.scene.ID; volume(scene); if (R && scene !== 10) try { noPortals(); } catch (e) { /* the map is just being changed */ } if (!R) { if (scene === 20) skipTutorial(); if (choosing()) tidy(); draw(); return; }
     if (scene === 10 && R.inside && R.state !== "over") { R = null; location.reload(); return; }
     if (R.state === "travel") { try { hideTop(); } catch (e) {} if (!hopping && player() && !(E.isTransitioning && E.isTransitioning()) && scene === S.getIDForScene(G.CustomLists.h.MapName[R.at[0]]) && G.PixelHelperActor[9] && num(S.getValueForScene(G.SceneEvents_n, "_NumberOfNodes")) >= 0 && Date.now() - R.moved > 1700) arrive(); }
     else if (R.state !== "over") { for (var x = 0; x < G.Exp0.length; x++) G.Exp0[x] = 0;  /* nobody levels up in a run */
       if (R.kind === "shop" && (num(G.MenuType) > 6 || num(G.MenuType) < 1 && num(G.MenuType2) !== 0 || num(G.MenuType) === 1 && num(G.MenuType2) !== 0)) { G.MenuType = 0; G.MenuType2 = 0; }  /* the chest, the forge and the rest of a town stay shut: only the shop is open */
-      if (R.state === "ready" || R.state === "fight" || R.kind === "event") quiet(); if (!R.sweep || Date.now() - R.sweep > 700) { R.sweep = Date.now(); noGifts(); } if (G.PlayerHP <= 0 && R.cls && Date.now() - R.moved > 3000) { finish(false); } else { if (R.cls && num(G.CharacterClass) !== R.cls.id) G.CharacterClass = R.cls.id; swingTurn(); hideTop(); askTick(); shopTick(); dashTick(); relicTick(); comboTick(); director(); } }
+      if (R.state === "ready" || R.state === "fight" || R.kind === "event") quiet(); if (!R.sweep || Date.now() - R.sweep > 700) { R.sweep = Date.now(); noGifts(); } if (G.PlayerHP <= 0 && R.cls && Date.now() - R.moved > 3000) { finish(false); } else { if (R.cls && num(G.CharacterClass) !== R.cls.id) G.CharacterClass = R.cls.id; swingTurn(); hideTop(); askTick(); shopTick(); dashTick(); relicTick(); comboTick(); tutTick(); director(); } }
     draw();
   }
 

@@ -8,7 +8,7 @@
     { name: "Extreme", c: "#ff5d68", hp: 1.9, dmg: 1.6, cash: 2.5, gap: .8, least: "Rare or better" }
   ];
   var ODDS = [[50, 40, 10, 0], [46, 38, 16, 0], [34, 38, 22, 6], [24, 36, 28, 12], [16, 32, 32, 20]];  /* how often each comes up on map 1 to 5 of a world */
-  var TWIST = { swarm: "Swarm: more mobs per wave", fury: "Furious: twice the attacks", thick: "Thick skin: 40% more health", long: "One extra wave", gold: "Gold rush: double cash" };
+  var TWIST = { swarm: "Swarm: more mobs per wave", fury: "Furious: attacks come faster", thick: "Thick skin: 40% more health", long: "One extra wave", gold: "Gold rush: double cash" };
   var PRIZE = { attack: "Attack or upgrade", weapon: "Weapon", gear: "Armor or jewelry", item: "RNG item" };
   var RARE = ["#d5d8e2", "#58e0a0", "#54c4ff", "#c98bff", "#ffb347"];
   /* the picture behind each map and its platforms: [background, platforms, x of the ground, y of the ground] */
@@ -45,10 +45,10 @@
   var kept = {};
   function art(n) { if (!(n in kept)) kept[n] = asset(n); return kept[n]; }
   function fitWord(g, s, x, y, size, c, max, al) { do { g.font = size + "px " + FONT; } while (g.measureText(s).width > max && --size > 9); word(g, s, x, y, size, c, al); }
-  function button(w, h, text, pic) {  /* the ENTER button of IdleOn's dungeon card, without its word */
+  function button(w, h, text, pic, color) {  /* the ENTER button of IdleOn's dungeon card, without its word */
     var c = cv(w, h), g = c.getContext("2d"), a = art("DungRoomEnter0"); g.imageSmoothingEnabled = false; if (a) { g.drawImage(a, 179, 116, 7, 33, 0, 0, 7, h); g.drawImage(a, 185, 116, 1, 33, 7, 0, w - 14, h); g.drawImage(a, 235, 116, 7, 33, w - 7, 0, 7, h); } else { g.fillStyle = "#ccc"; g.fillRect(0, 0, w, h); }
     [[0, 0], [w, 0], [0, h], [w, h]].forEach(function (q) { for (var i = 0; i < 4; i++) for (var j = 0; j < 4 - i; j++) g.clearRect(q[0] ? w - 1 - i : i, q[1] ? h - 1 - j : j, 1, 1); });  /* the green of the card in its corners */
-    var x = w / 2; if (pic) { var p = fitTo(pic, 28); g.drawImage(p, 10, Math.round((h - 6 - 28) / 2)); x += 16; } fitWord(g, text, x, h / 2 + 4, 21, "#ffffff", w - (pic ? 56 : 24)); return c;
+    var x = w / 2; if (pic) { var p = fitTo(pic, 28); g.drawImage(p, 10, Math.round((h - 6 - 28) / 2)); x += 16; } fitWord(g, text, x, h / 2 + 4, 21, color || "#ffffff", w - (pic ? 56 : 24)); return c;
   }
   function preview(w, W, H) {  /* the real map, small, with its mob in it */
     var c = cv(W, H), g = c.getContext("2d"), L = LOOK[w.m[0]], sky = g.createLinearGradient(0, 0, 0, H), t = [["#4aa6de", "#b5e4f5"], ["#7cc7d8", "#f6e3b4"], ["#7fb2dc", "#e2f1fa"]][R.stop.w]; sky.addColorStop(0, t[0]); sky.addColorStop(1, t[1]); g.fillStyle = sky; g.fillRect(0, 0, W, H); g.imageSmoothingEnabled = true;
@@ -67,12 +67,13 @@
     for (i = h[1]; i < 54; i++) g.drawImage(f, n === 1 ? 30 : h[3], n === 1 ? Math.max(34, i) : i, 1, 1, h[0], i, h[2], 1);
     function pane(y, hh) { var q = g.createLinearGradient(0, y, 0, y + hh); q.addColorStop(0, PANE[n][0]); q.addColorStop(1, PANE[n][1]); g.fillStyle = q; g.fillRect(32, y, 212, hh); g.fillStyle = "rgba(255,255,255,.28)"; g.fillRect(40, y - 1, 196, 1); g.fillRect(40, y + hh, 196, 1); }
     fitWord(g, w.kind === "shop" ? "Shop" : w.kind === "event" ? "???" : String(G.CustomLists.h.MapDispName[w.m[0]]).replace(/_/g, " "), 138, 47, 23, "#ffffff", 200);
-    g.fillStyle = "#17131f"; g.fillRect(32, 60, 212, 112); g.drawImage(preview(w, 208, 108), 34, 62);
-    if (w.kind === "event") { word(g, "?", 138, 146, 84, "#ffe27a"); pane(180, 48); fitWord(g, "Event", 138, 201, 20, "#ffe27a", 200); fitWord(g, "No fight, but a surprise", 138, 220, 16, "#d5dbe6", 202); pane(236, 78); fitWord(g, "Somebody makes you an offer", 138, 262, 18, "#ffffff", 200); fitWord(g, "It can be good. Or not.", 138, 284, 16, "#d5dbe6", 200); g.drawImage(f, 179, 116, 64, 34, 106, 321, 64, 34); return c; }
+    g.fillStyle = "#17131f"; g.fillRect(32, 60, 212, 112); g.drawImage(w.kind === "event" ? eventPic(w, 208, 108) : preview(w, 208, 108), 34, 62);
+    if (w.kind === "event") { word(g, "?", 222, 108, 40, "#ffe27a"); pane(180, 48); fitWord(g, "Event", 138, 201, 20, "#ffe27a", 200); fitWord(g, "No fight, but a surprise", 138, 220, 16, "#d5dbe6", 202); pane(236, 78); fitWord(g, "Somebody makes you an offer", 138, 262, 18, "#ffffff", 200); fitWord(g, "It can be good. Or not.", 138, 284, 16, "#d5dbe6", 200); g.drawImage(f, 179, 116, 64, 34, 106, 321, 64, 34); return c; }
     if (w.kind !== "shop") {  /* how hard, on a flag in the corner of the picture, and as skulls */
       var name = w.kind === "boss" ? w.d === 3 ? "Extreme" : "Boss" : D.name, col = w.kind === "boss" && w.d === 1 ? DIFF[2].c : D.c; g.font = "20px " + FONT; var tw = Math.ceil(g.measureText(name).width) + 20; g.fillStyle = "#17131f"; g.fillRect(32, 60, tw + 4, 28); g.fillStyle = col; g.fillRect(34, 62, tw, 24); g.fillStyle = "rgba(255,255,255,.3)"; g.fillRect(34, 62, tw, 4); word(g, name, 34 + tw / 2, 81, 20, "#ffffff");
       var sk = art("CaveSkull"), s = w.kind === "boss" ? w.d === 3 ? 5 : 4 : w.d + 1; for (i = 0; i < s && sk; i++) g.drawImage(sk, 242 - 24 * (i + 1), 61, 24, 24);
     }
+    if (w.kind === "map" || w.kind === "tough") { g.fillStyle = "rgba(23,19,31,.78)"; g.fillRect(34, 151, 208, 19); var ks = art("KillsSkull"); if (ks) g.drawImage(ks, 40, 154); fitWord(g, wavesText(w, R.stop.w, R.stop.s), 58, 165, 15, "#ffffff", 180, "left"); }
     pane(180, 48); fitWord(g, w.kind === "shop" ? "No fight here" : title(w.m[1]), 138, 201, 20, "#ffffff", 200); fitWord(g, w.kind === "shop" ? "Gear up, the boss is next" : w.twist ? TWIST[w.twist] : w.kind === "boss" ? w.d === 3 ? "More health, faster, hits harder" : "The end of this world" : w.kind === "tough" ? "One big mob and its friends" : "No surprises", 138, 220, 16, w.twist && w.twist !== "gold" ? "#ffb5a8" : w.twist ? "#ffe27a" : "#d5dbe6", 202);
     pane(236, 78); var pic, a, b, bc = "#ffffff";
     if (w.kind === "shop") { pic = art("Cash_x1"); a = "You have $" + Math.floor(cash()); b = "Weapons, armor, RNG items"; }
@@ -106,14 +107,14 @@
   /* ---------- buttons after a map ---------- */
   var btnPics = {};
   function buttons() {
-    if (!R || !R.cls || R.state !== "clear" || R.ask || R.route || R.shop || R.talk || menuOpen() || !R.ways || Date.now() - R.free < 700) return [];
-    var l = []; if (R.prizes.length) l.push({ t: R.prizes.length > 1 ? "Take your items (" + R.prizes.length + ")" : R.prizes[0].text, w: 214, pic: "item", f: takePrize }); if (R.event && !R.event.done) l.push({ t: R.event.e.who === "Giftmas_Blobulyte" ? "Look at the present" : "Talk to " + calledName(R.event.e), w: 270, pic: "talk", f: openTalk }); if (R.kind === "shop") l.push({ t: "Open the shop", w: 190, pic: "cash", f: shop }); l.push({ t: "Choose where to go next", w: 270, pic: "go", f: openRoute });
+    if (!R || !R.cls || R.state !== "clear" || R.ask || R.route || R.shop || R.talk || R.wheel || menuOpen() || !R.ways || Date.now() - R.free < 700) return [];
+    var l = []; if (R.prizes.length) l.push({ t: R.prizes.length > 1 ? "Take your items (" + R.prizes.length + ")" : R.prizes[0].text, w: 206, pic: "item", r: best(), f: takePrize }); if (mapPrize()) { if (!rel("breather") && num(G.PlayerHP) < maxHP() - .01) l.push({ t: "Full heal instead", w: 182, f: healInstead, pic: "heal" }); l.push({ t: "Wheel instead", w: 168, f: openWheel, pic: "wheel" }); } if (R.event && !R.event.done) l.push({ t: R.event.e.who === "Giftmas_Blobulyte" ? "Look at the present" : "Talk to " + calledName(R.event.e), w: 270, pic: "talk", f: openTalk }); if (R.kind === "shop") l.push({ t: "Open the shop", w: 190, pic: "cash", f: shop }); l.push({ t: "Choose where to go next", w: 262, pic: "go", f: openRoute });
     var all = l.reduce(function (a, b) { return a + b.w + 14; }, -14), x = 480 - all / 2; l.forEach(function (b) { b.x = Math.round(x); b.y = 422; b.h = 42; x += b.w + 14; }); return l;
   }
   function takePrize() { var q = R.prizes[0]; askCards(q.ids, function (id) { R.free = 0; if (id === null) return; gained(id); R.prizes = R.prizes.filter(function (p) { return p !== q; }); }); if (q.way) R.ask.prize = q; }
   function paintButtons(g) {
     var m = mouse(), now = Date.now(); buttons().forEach(function (b, i) {
-      var key = b.t + b.w; if (!btnPics[key]) btnPics[key] = button(b.w, b.h, b.t, b.pic === "item" ? art("DungRNG4_x1") : b.pic === "cash" ? art("Cash_x1") : b.pic === "talk" ? person(R.event.e.who).f[0] : art("CaveSkull")); var on = m.x > b.x && m.x < b.x + b.w && m.y > b.y && m.y < b.y + b.h, y = b.y - (on ? 3 : 0) - (!i && !on ? Math.round(Math.max(0, Math.sin(now / 260)) * 3) : 0); g.imageSmoothingEnabled = false; g.drawImage(btnPics[key], b.x, y); if (on) { g.fillStyle = "rgba(255,255,255,.22)"; g.fillRect(b.x + 3, y + 3, b.w - 6, b.h - 10); } });
+      var key = b.t + b.w + (b.r === undefined ? "" : b.r); if (!btnPics[key]) btnPics[key] = button(b.w, b.h, b.t, b.pic === "item" ? art("DungRNG" + b.r + "_x1") : b.pic === "heal" ? art("DungItems0") : b.pic === "wheel" ? art("Wheel") : b.pic === "cash" ? art("Cash_x1") : b.pic === "talk" ? person(R.event.e.who).f[0] : art("CaveSkull"), b.r === undefined ? null : RARE[b.r]); var on = m.x > b.x && m.x < b.x + b.w && m.y > b.y && m.y < b.y + b.h, y = b.y - (on ? 3 : 0) - (!i && !on ? Math.round(Math.max(0, Math.sin(now / 260)) * 3) : 0); g.imageSmoothingEnabled = false; g.drawImage(btnPics[key], b.x, y); if (on) { g.fillStyle = "rgba(255,255,255,.22)"; g.fillRect(b.x + 3, y + 3, b.w - 6, b.h - 10); } });
   }
   function mouse() { return { x: num(S.getMouseX()), y: num(S.getMouseY()) }; }
   /* where a click really was; the game itself only knows the place of the last frame */
@@ -137,6 +138,8 @@
         if (m.x > 6 && m.x < 110 && m.y > 44 && m.y < 76 && !R.route) { if (eat(e)) R.book = true; return; }
         if (R.ask) { if (R.ask.open && R.ask.prize && R.rerolls > 0 && inside(m, rerollAt()) && eat(e)) reroll(); return; }
         if (R.state === "fight" && again_(m)) { eat(e); return; }
+        if (R.tut && R.tut.n < 5 && inside(m, skipAt())) { if (eat(e)) { note = null; R.tut.n = 5; R.tut.ok = 1; } return; }
+        if (R.wheel) { if (m.y > 474) return; if (eat(e)) wheelClick(m); return; }
         if (R.talk) { if (m.y > 474) return; if (eat(e)) talkClick(m); return; }
         if (R.state !== "clear" || R.shop) return; if (R.event && !R.route && !R.event.done && onPerson(m)) { if (eat(e)) openTalk(); return; }
         if (R.route) { if (m.y > 474) return; } else { hit = buttons().filter(function (b) { return inside(m, b); })[0]; if (!hit) return; }

@@ -33,10 +33,11 @@
       if (!own_) { if (sure === r.id) { word(g, "Buy it?", t.x + t.w / 2, t.y + 34, 20, "#7dffa0"); word(g, "Click again", t.x + t.w / 2, t.y + 54, 15, "#ffffff"); } else { var lk = art("DungItemsLock"); if (lk) g.drawImage(lk, t.x + 13, t.y - 6, 72, 72); var nd = needs(c, t.i); if (nd) fitWord(g, "Needs " + nd.name, t.x + t.w / 2, t.y + 74, 15, "#ff9d8a", 90); else flurbos(g, r.price, t.x + 22, t.y + 74); } } });
     word(g, "Difficulty", PX + 14, PY + 188, 17, "#c3c9e2", "left"); flurbos(g, s.flurbo, PX + PW - 82, PY + 188); var hint = RUNS[s.diff];
     runsAt().forEach(function (b) { var D = RUNS[b.i], on = s.diff === b.i, over = inside(m, b); if (over) hint = D; var bk = "run" + b.i; if (!btnPics[bk]) btnPics[bk] = button(b.w, 32, "", null); g.imageSmoothingEnabled = false; g.globalAlpha = on ? 1 : over ? .85 : .5; g.drawImage(btnPics[bk], b.x, b.y - (on ? 2 : 0)); g.globalAlpha = 1; word(g, D.name, b.x + b.w / 2, b.y + 20 - (on ? 2 : 0), 18, D.c); });
-    fitWord(g, tip || hint.d, PX + 14, PY + 246, 17, tip ? "#ffe9a8" : "#ffffff", PW - 28, "left");
+    fitWord(g, tip || hint.d, PX + 14, PY + 246, 17, tip ? "#ffe9a8" : "#ffffff", PW - 142, "left"); var tb = tutAt(); word(g, "Tutorial: " + (s.tut ? "off" : "on"), tb.x + tb.w - 4, PY + 246, 16, inside(m, tb) ? "#ffffff" : s.tut ? "#8f98bf" : "#7dffa0", "right");
   }
+  function tutAt() { return { x: PX + PW - 122, y: PY + 230, w: 112, h: 24 }; }
   function startClick(m, type) {  /* true: this click was for our panel */
-    var c = here(), s = store(); if (!c || !inside(m, { x: PX, y: PY, w: PW, h: PH })) return false; if (type !== "mousedown") return true;
+    var c = here(), s = store(); if (!c || !inside(m, { x: PX, y: PY, w: PW, h: PH })) return false; if (type !== "mousedown") return true; if (inside(m, tutAt())) { s.tut = s.tut ? 0 : 1; keep(); return true; }
     tiles().forEach(function (t) { if (!inside(m, t)) return; var r = ROLES[c.name][t.i]; if (!r.id || s.own[r.id]) { s.sel[c.name] = r.id || 0; sure = 0; keep(); return; }
       var nd = needs(c, t.i); if (nd) { sure = 0; note = { text: "Buy " + nd.name + " first to unlock " + r.name + ".", t: Date.now(), ms: 2600 }; return; }
       if (s.flurbo < r.price) { sure = 0; note = { text: "You need " + (r.price - s.flurbo) + " more Flurbos. Every map you clear gives some.", t: Date.now(), ms: 2600 }; return; }

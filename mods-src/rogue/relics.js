@@ -43,7 +43,8 @@
     var max = maxHP(); R.rel[q[0]] = q[1]; if (q[1] === "grow") R.grown = 0; if (q[1] === "shield") R.blocked = 0; G.PlayerHP = Math.min(num(G.PlayerHP), maxHP()); if (max !== maxHP() || q[0] === 2) newTicks(); note = { text: RELIC[q[0]].all[q[1]][0] + "! " + about(q[0], q[1]), t: Date.now(), ms: 4200 }; return true;
   }
   /* 75, and half of it more with every one you buy, whatever color: enough to choose, not enough to go through all of them */
-  function relicCost() { return Math.round(75 * Math.pow(1.5, num(R.enh)) * [1, 1.5, 2][R.world]); }
+  function relicCost(i) {  /* each of the three gets more expensive on its own */
+    return Math.round(75 * Math.pow(1.5, num((R.enh || {})[i])) * [1, 1.5, 2][R.world]); }
 
   /* ---------- what they do ---------- */
   function relicDmg() { return (rel("last") && num(G.PlayerHP) < maxHP() * .3 ? 1.5 : 1) * (rel("rich") ? 1 + Math.min(.4, .02 * Math.floor(cash() / 100)) : 1); }

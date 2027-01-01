@@ -1,11 +1,20 @@
 // @name        IdleOn Roguelike
 // @description IdleOn as a roguelike: pick a class, start with nothing, clear real maps with your real character, choose your way between easy and extreme maps, take an item after each, spend your cash in the shop, beat three bosses. The character screen shows the three classes: choose one and press PLAY.
-// @version     0.8.0
+// @version     0.9.0
 // @author      Timofly & Claude lol
 /* Runs inside IdleOn on IdleOn's own dungeon rules (own health, damage, item cards). Everything on screen is read from your running game.
    Your own characters are never loaded: the game only gets three fresh ones, and nothing they do is saved. Untick the mod to play your own. Font: Jersey 15, SIL Open Font License. */
 (function () {
   "use strict";
+  /* ---------- our own clock: one frame is never longer than 50 ms. When the computer hangs, time stands still, and nothing piles up to hit all at once ---------- */
+  var REAL = window.Date, lag = 0, seen_ = 0, soon = [], STEP = 50, Date = { now: function () { return REAL.now() - lag; } };
+  function tick() {
+    var t = REAL.now(), gap = t - seen_; seen_ = t; if (R && R.state !== "travel" && gap > STEP) lag += gap - STEP; if (!soon.length) return; var now = Date.now(), due = soon.filter(function (q) { return q.t <= now; }); if (!due.length) return;
+    soon = soon.filter(function (q) { return q.t > now; }); due.sort(function (a, b) { return a.t - b.t; }).forEach(function (q) { q.f(); });
+  }
+  function steady() {  /* the game itself gets the same: it would catch up on 200 ms */
+    var old = E.postUpdate; E.postUpdate = function () { if (R && R.state !== "travel" && this.acc > STEP) this.acc = STEP; return old.apply(this, arguments); };
+  }
   var api = null, C, S, E, G, A124, A345, A266, A189, A12, BD, ready = false, R = null;
   function num(v) { v = Number(v); return isFinite(v) ? v : 0; }
   function smap(o) { var m = new C["haxe.ds.StringMap"](); Object.keys(o || {}).forEach(function (k) { m.h[k] = o[k]; }); return m; }
@@ -14,7 +23,7 @@
   function player() { return G.OtherPlayers && G.OtherPlayers.h[user()]; }
   function hud() { return G.PixelHelperActor[9].behaviors.getBehavior("ActorEvents_498"); }
   function mind(a) { return a.behaviors.getBehavior("ActorEvents_1"); }
-  function later(ms, f) { var r = R, id = R && R.room; setTimeout(function () { if (r === R && (!R || R.room === id)) try { f(); } catch (e) { fail(e); } }, ms); }
+  function later(ms, f) { var r = R, id = R && R.room; soon.push({ t: Date.now() + ms, f: function () { if (r === R && (!R || R.room === id)) try { f(); } catch (e) { fail(e); } } }); }
   function fail(e) { api.log("roguelike", e && e.stack || e); }
   function pick(l) { return l[Math.floor(Math.random() * l.length)]; }
   function between(a, b) { return a + (b - a) * Math.random(); }
@@ -91,7 +100,7 @@
     if (d.Divinity) { var gods = function (l) { for (var i = 12; i < 24; i++) if (l[i] !== undefined) l[i] = -1; return l; }; d.Divinity = typeof d.Divinity === "string" ? text(d.Divinity, gods) : gods(d.Divinity); }
     CLASSES.forEach(function (c, i) {
       var f = JSON.parse(JSON.stringify(from)); f.CharacterClass = c.id; f.CurrentMap = 1; f.AFKtarget = "Nothing"; f.PTimeAway = now / 1000; f.Money = 0; f.BuffsActive = [];
-      f.EquipOrder = rows(f.EquipOrder, "Blank"); f.EquipQTY = rows(f.EquipQTY, 0); if (f.EquipOrder[0]) { f.EquipOrder[0]["1"] = c.icon; f.EquipQTY[0]["1"] = 1; }
+      f.EquipOrder = rows(f.EquipOrder, "Blank"); f.EquipQTY = rows(f.EquipQTY, 0); if (f.EquipOrder[0]) { f.EquipOrder[0]["1"] = c.weapon; f.EquipQTY[0]["1"] = 1; }
       ["EMm0", "EMm1"].forEach(function (k) { f[k] = text(f[k], function (o) { Object.keys(o).forEach(function (n) { zero(o[n]); }); return o; }); });
       f.InventoryOrder = (f.InventoryOrder || []).map(function (v) { return v === "LockedInvSpace" ? v : "Blank"; }); f.ItemQTY = same(f.ItemQTY, 0); f.IMm = "{}"; f.CardEquip = same(f.CardEquip, "B"); f.CSetEq = "{}";
       f.Lv0 = (f.Lv0 || []).map(function (v, n) { return num(v) > 1 ? n ? 10 : 1 : v; });  /* skills at 10, or the tutorial starts to explain the game */
@@ -128,7 +137,7 @@
   }
   /* health, damage and money of every mob in a run */
   /* IdleOn's own dungeon items: the strong ones come later and give less. [rarity, new number] */
-  var RARER = { 0: [0], 1: [1, 2], 3: [0], 4: [0], 6: [0], 7: [0], 9: [0], 11: [2, 11], 12: [2, 18], 16: [1, 18], 20: [1, 25], 21: [1, 11], 22: [3, 18], 24: [1, 25], 26: [2, 25], 28: [2], 29: [1], 30: [1], 31: [3, 25], 33: [3, 2], 34: [2, 100], 39: [3], 40: [4], 42: [4, 20], 45: [4, 250], 46: [4, 110] };
+  var RARER = { 0: [0], 1: [1, 2], 3: [0], 4: [0], 6: [0], 7: [0], 9: [0], 11: [2, 11], 12: [2, 18], 16: [1, 18], 20: [1, 25], 21: [1, 11], 22: [3, 18], 24: [1, 25], 26: [2, 25], 28: [2], 29: [3], 30: [1], 31: [3, 25], 33: [3, 2], 34: [2, 100], 39: [3], 40: [4], 42: [4, 20], 45: [4, 250], 46: [4, 110] };
   var BASE = [[16, 1.5], [125, 5.8], [600, 14.7]], SOFT = { mushG: .8, frogG: .9, slimeG: 1, flake: .85, moonman: .9 };
   function tables() {
     var I = G.CustomMaps.h.DungItems.h; Object.keys(RARER).forEach(function (n) { I[n][3] = "" + RARER[n][0]; if (RARER[n][1]) I[n][6] = "" + RARER[n][1]; });
@@ -138,7 +147,7 @@
   var hopping = false;
   function go(w) {
     var m = w.m; R.way = w; R.log.push({ w: R.world, i: w.kind === "boss" ? ROOMS : R.step, m: m, d: w.d, kind: w.kind }); R.prizes = []; R.ways = null; R.route = null;
-    R.room++; R.at = m; R.kind = w.kind; R.state = "travel"; R.waves = null; R.acts = []; R.shots = []; R.ask = null; R.mobs = {}; R.left = 0; R.extra = []; R.show = undefined; R.moved = Date.now(); R.boss = null; R.event = null; R.talk = false; if (R.dash) endDash();
+    R.room++; R.at = m; R.kind = w.kind; R.state = "travel"; R.waves = null; R.acts = []; R.shots = []; R.ask = null; R.mobs = {}; R.left = 0; R.extra = []; R.show = undefined; R.moved = Date.now(); R.boss = null; R.event = null; R.talk = false; R.tut = null; R.wheel = null; R.stall = null; if (R.dash) endDash();
     var name = G.CustomLists.h.MapName[m[0]], id = S.getIDForScene(name); R.goal = m[0]; if (R.inside) R.cash = cash(); R.shop = null; hopping = true; S.switchScene(id, S.createFadeOut(.3, 0), S.createFadeIn(.3, 0)); setTimeout(function () { hopping = false; }, 1200);
   }
   /* From one map to the next. An error in the middle of it would leave the game standing still for good: the picture stays half dark.
@@ -157,12 +166,12 @@ if (!R) throw e; trouble("opening the map", e);
   }
   function trouble(where, e) { fail(where + " (to map " + R.at[0] + ", " + R.kind + "): " + (e && e.stack || e)); }
   function arrive() {  /* the new map is there: its own mobs leave, ours come */
-    hardness(); R.state = "ready"; R.inside = true; G.NONdummies[12] = num(R.cash); hud()._CashDisp = num(R.cash);  /* the game empties the pockets on every map */
+    hardness(); R.state = "ready"; R.came = Date.now(); R.inside = true; G.NONdummies[12] = num(R.cash); hud()._CashDisp = num(R.cash);  /* the game empties the pockets on every map */
     R.safe = Date.now() + 2500; quiet(); if (R.kind === "boss") arena(); else if (R.kind !== "shop") roomy(); var max = A345._customBlock_DungeonStat("HP"); if (!R.cls) G.PlayerHP = max; G.PlayerHP = clamp(num(G.PlayerHP), 1, max); G.PlayerMP = 1 * A345._customBlock_DungeonStat("MP");
-    var nm = String(G.CustomLists.h.MapDispName[R.at[0]]).replace(/_/g, " "); banner = { text: nm, sub: R.kind === "event" ? "Somebody is waiting for you" : R.kind === "shop" ? "No fight here. Gear up, the boss is next!" : R.kind === "boss" ? title(R.at[1]) : DIFF[R.way.d].name + (R.way.twist ? ". " + TWIST[R.way.twist] : ""), t: Date.now() };
+    var nm = String(G.CustomLists.h.MapDispName[R.at[0]]).replace(/_/g, " "); banner = { text: nm, sub: R.kind === "event" ? "Somebody is waiting for you" : R.kind === "shop" ? "No fight here. Gear up, the boss is next!" : R.kind === "boss" ? title(R.at[1]) : DIFF[R.way.d].name + (R.way.twist ? ". " + TWIST[R.way.twist] : ""), t: Date.now() + 400 };
     if (R.kind === "event") { R.state = "clear"; R.safe = Date.now() + 9e7; R.free = Date.now(); meet(); makeWays(); return; }
-    if (R.kind === "shop") { R.state = "clear"; R.safe = Date.now() + 9e7; R.free = Date.now() + 900; makeWays(); return; }
-    if (!R.cls) { R.step = 0; choose(R.pick); later(1500, fight); } else later(900, fight);
+    if (R.kind === "shop") { toShop(); R.state = "clear"; R.safe = Date.now() + 9e7; R.free = Date.now() + 900; makeWays(); return; }
+    if (!R.cls) { R.step = 0; choose(R.pick); if (lessons()) note = null; later(1500, lessons() ? tutStart : fight); } else later(900, fight);
   }
   /* the real dungeon hands out free items at its start. Here you earn them */
   function noGifts() { (S.getActorsOfType(S.getActorType(44)) || []).forEach(function (a) { if (!a || a.dead || a.recycled) return; try { if (/^DungRNG/.test(a.behaviors.getBehavior("ActorEvents_44")._DropType)) S.recycleActor(a); } catch (e) { /* not an item */ } }); }
@@ -208,11 +217,11 @@ function quiet() { (G.MapMonstersList || []).forEach(function (a) { try { var m 
   }
   function reachable() { var seen = {}, q = [player().behaviors.getBehavior("ActorEvents_20")._PlayerNode | 0]; while (q.length) { var n = q.shift(); if (seen[n]) continue; seen[n] = 1; (G.NodeNeighbors[n] || []).forEach(function (k) { q.push(k | 0); }); } return seen; }
   function fight() {
-    var W = WORLDS[R.world], k = R.at[1], w = []; if (R.kind === "boss") w = [[k]]; else if (R.kind === "tough") { w = [[k, other(W, k), other(W, k)], [k]]; if (R.way.twist === "swarm") w.forEach(function (l) { l.push(other(W, k), other(W, k)); }); } else { var d = R.way.d, W4 = (R.world || R.step > 1 ? 4 : 3) + (d === 3 ? 1 : 0) + (R.way.twist === "long" ? 1 : 0), more = (d > 1 ? 1 : 0) + (R.way.twist === "swarm" ? 2 : 0) - (d ? 0 : R.step ? 1 : 0); for (var i = 0; i < W4; i++) { var l = []; for (var j = 0; j < 4 + (i >> 1) + (R.world > 0 ? 1 : 0) + more; j++) l.push(i && j % 3 === 2 ? other(W, k) : k); w.push(l); } }
+    var W = WORLDS[R.world], k = R.at[1], w = []; if (R.kind === "boss") w = [[k]]; else if (R.kind === "tough") { w = [[k, other(W, k), other(W, k)], [k]]; if (R.way.twist === "swarm") w.forEach(function (l) { l.push(other(W, k), other(W, k)); }); } else { var n = wavesOf(R.way, R.world, R.step); for (var i = 0; i < n[0]; i++) { var l = []; for (var j = 0; j < n[1]; j++) l.push(i && j % 3 === 2 ? other(W, k) : k); w.push(l); } }
     R.waves = w; R.wave = -1; R.state = "fight"; nextWave();
   }
   function other(W, k) { var o; do o = pick(W.maps)[1]; while (o === k); return o; }
-  function nextWave() { R.wave++; R.waves[R.wave].forEach(function (k, i) { later(350 + i * 170, function () { spawn(k); }); }); R.coming = Date.now() + 500 + R.waves[R.wave].length * 170; }
+  function nextWave() { R.wave++; R.pend = R.waves[R.wave].slice(); R.waves[R.wave].forEach(function (k, i) { later(350 + i * 170, function () { R.pend.shift(); spawn(k); }); }); R.coming = Date.now() + 500 + R.waves[R.wave].length * 170; }
   /* in map 16 the game keeps AUTO away from platform 3 below level 50, so no mobs there */
   /* doors, shops, signs and people of a map stand behind the fight: the game puts them above mobs that come later */
   function sink(mob) {
@@ -236,7 +245,7 @@ function quiet() { (G.MapMonstersList || []).forEach(function (a) { try { var m 
 
   /* ---------- after a map ---------- */
   function cleared() {
-    var last = R.kind === "boss" && R.world === 2; R.state = "clear"; R.acts = []; R.shots = []; R.safe = Date.now() + 9e7; banner = { text: "Map cleared!", sub: last ? "" : "Your item is ready", t: Date.now() };
+    var last = R.kind === "boss" && R.world === 2; R.state = "clear"; R.acts = []; R.shots = []; R.safe = Date.now() + 9e7; banner = { text: "Map cleared!", sub: last ? "" : "Choose your reward", t: Date.now() };
     if (last) { pay((R.way.d === 3 ? 13 : 8) * 3 + 30); later(1800, function () { R.step++; finish(true); }); return; }
     rest(); var w = R.way, got = pay(R.kind === "boss" ? (w.d === 3 ? 13 : 8) * (R.world + 1) : [1, 2, 3, 5][w.d] + R.world); R.prizes = [{ ids: offer(w), text: "Take your item", way: w }]; relicClear(); banner.sub = "+" + got + (got === 1 ? " Flurbo" : " Flurbos"); R.free = Date.now() + 300; makeWays();
   }
@@ -301,7 +310,7 @@ function quiet() { (G.MapMonstersList || []).forEach(function (a) { try { var m 
     if (i === 0) { for (r = rarity(1); r < 5; r++) if (gearCard(R.gid, r, true)) { cardsOf([R.gid++]); return; } return "He has no better weapon than yours. Money back!"; }
     if (i < 3) { for (n = 0; n < 24 && ids.length < 2; n++) { r = Math.min(4, rarity(1) + (n > 11 ? 1 : 0)); if (gearCard(R.gid, r, false, GROUPS[i].filter(function (s) { return !ids.some(function (id) { return R.gear[id].slot === s; }); }))) ids.push(R.gid++); } if (!ids.length) return "He has nothing better than what you wear. Money back!"; cardsOf(ids); return; }
     if (i === 6) { var T = G.CustomMaps.h.DungItems.h; for (n = 0; n < 60 && ids.length < 3; n++) { r = rarity(1); var l = Object.keys(T).map(Number).filter(function (id) { return id < 48 && num(T[id][3]) === r && DULL.indexOf(id) === -1 && ids.indexOf(id) === -1 && !(r > 2 && num(G.DungItems.h[id]) > 1); }); if (l.length) ids.push(pick(l)); } cardsOf(ids); return; }
-    R.enh = num(R.enh) + 1; cardsOf(rollRelic(i - 3));
+    R.enh = R.enh || {}; R.enh[i] = num(R.enh[i]) + 1; cardsOf(rollRelic(i - 3));
   }
   function finish(won) {
     if (R.over) return; R.over = Date.now(); R.state = "over"; R.won = won; R.acts = []; R.shots = []; var old = store(); old.runs = num(old.runs) + 1; if (won) old.wins = num(old.wins) + 1; old.best = Math.max(num(old.best), R.world * ROOMS + R.step); keep(); R.stats = old;
@@ -317,7 +326,7 @@ function quiet() { (G.MapMonstersList || []).forEach(function (a) { try { var m 
     { name: "Extreme", c: "#ff5d68", hp: 1.9, dmg: 1.6, cash: 2.5, gap: .8, least: "Rare or better" }
   ];
   var ODDS = [[50, 40, 10, 0], [46, 38, 16, 0], [34, 38, 22, 6], [24, 36, 28, 12], [16, 32, 32, 20]];  /* how often each comes up on map 1 to 5 of a world */
-  var TWIST = { swarm: "Swarm: more mobs per wave", fury: "Furious: twice the attacks", thick: "Thick skin: 40% more health", long: "One extra wave", gold: "Gold rush: double cash" };
+  var TWIST = { swarm: "Swarm: more mobs per wave", fury: "Furious: attacks come faster", thick: "Thick skin: 40% more health", long: "One extra wave", gold: "Gold rush: double cash" };
   var PRIZE = { attack: "Attack or upgrade", weapon: "Weapon", gear: "Armor or jewelry", item: "RNG item" };
   var RARE = ["#d5d8e2", "#58e0a0", "#54c4ff", "#c98bff", "#ffb347"];
   /* the picture behind each map and its platforms: [background, platforms, x of the ground, y of the ground] */
@@ -354,10 +363,10 @@ function quiet() { (G.MapMonstersList || []).forEach(function (a) { try { var m 
   var kept = {};
   function art(n) { if (!(n in kept)) kept[n] = asset(n); return kept[n]; }
   function fitWord(g, s, x, y, size, c, max, al) { do { g.font = size + "px " + FONT; } while (g.measureText(s).width > max && --size > 9); word(g, s, x, y, size, c, al); }
-  function button(w, h, text, pic) {  /* the ENTER button of IdleOn's dungeon card, without its word */
+  function button(w, h, text, pic, color) {  /* the ENTER button of IdleOn's dungeon card, without its word */
     var c = cv(w, h), g = c.getContext("2d"), a = art("DungRoomEnter0"); g.imageSmoothingEnabled = false; if (a) { g.drawImage(a, 179, 116, 7, 33, 0, 0, 7, h); g.drawImage(a, 185, 116, 1, 33, 7, 0, w - 14, h); g.drawImage(a, 235, 116, 7, 33, w - 7, 0, 7, h); } else { g.fillStyle = "#ccc"; g.fillRect(0, 0, w, h); }
     [[0, 0], [w, 0], [0, h], [w, h]].forEach(function (q) { for (var i = 0; i < 4; i++) for (var j = 0; j < 4 - i; j++) g.clearRect(q[0] ? w - 1 - i : i, q[1] ? h - 1 - j : j, 1, 1); });  /* the green of the card in its corners */
-    var x = w / 2; if (pic) { var p = fitTo(pic, 28); g.drawImage(p, 10, Math.round((h - 6 - 28) / 2)); x += 16; } fitWord(g, text, x, h / 2 + 4, 21, "#ffffff", w - (pic ? 56 : 24)); return c;
+    var x = w / 2; if (pic) { var p = fitTo(pic, 28); g.drawImage(p, 10, Math.round((h - 6 - 28) / 2)); x += 16; } fitWord(g, text, x, h / 2 + 4, 21, color || "#ffffff", w - (pic ? 56 : 24)); return c;
   }
   function preview(w, W, H) {  /* the real map, small, with its mob in it */
     var c = cv(W, H), g = c.getContext("2d"), L = LOOK[w.m[0]], sky = g.createLinearGradient(0, 0, 0, H), t = [["#4aa6de", "#b5e4f5"], ["#7cc7d8", "#f6e3b4"], ["#7fb2dc", "#e2f1fa"]][R.stop.w]; sky.addColorStop(0, t[0]); sky.addColorStop(1, t[1]); g.fillStyle = sky; g.fillRect(0, 0, W, H); g.imageSmoothingEnabled = true;
@@ -376,12 +385,13 @@ function quiet() { (G.MapMonstersList || []).forEach(function (a) { try { var m 
     for (i = h[1]; i < 54; i++) g.drawImage(f, n === 1 ? 30 : h[3], n === 1 ? Math.max(34, i) : i, 1, 1, h[0], i, h[2], 1);
     function pane(y, hh) { var q = g.createLinearGradient(0, y, 0, y + hh); q.addColorStop(0, PANE[n][0]); q.addColorStop(1, PANE[n][1]); g.fillStyle = q; g.fillRect(32, y, 212, hh); g.fillStyle = "rgba(255,255,255,.28)"; g.fillRect(40, y - 1, 196, 1); g.fillRect(40, y + hh, 196, 1); }
     fitWord(g, w.kind === "shop" ? "Shop" : w.kind === "event" ? "???" : String(G.CustomLists.h.MapDispName[w.m[0]]).replace(/_/g, " "), 138, 47, 23, "#ffffff", 200);
-    g.fillStyle = "#17131f"; g.fillRect(32, 60, 212, 112); g.drawImage(preview(w, 208, 108), 34, 62);
-    if (w.kind === "event") { word(g, "?", 138, 146, 84, "#ffe27a"); pane(180, 48); fitWord(g, "Event", 138, 201, 20, "#ffe27a", 200); fitWord(g, "No fight, but a surprise", 138, 220, 16, "#d5dbe6", 202); pane(236, 78); fitWord(g, "Somebody makes you an offer", 138, 262, 18, "#ffffff", 200); fitWord(g, "It can be good. Or not.", 138, 284, 16, "#d5dbe6", 200); g.drawImage(f, 179, 116, 64, 34, 106, 321, 64, 34); return c; }
+    g.fillStyle = "#17131f"; g.fillRect(32, 60, 212, 112); g.drawImage(w.kind === "event" ? eventPic(w, 208, 108) : preview(w, 208, 108), 34, 62);
+    if (w.kind === "event") { word(g, "?", 222, 108, 40, "#ffe27a"); pane(180, 48); fitWord(g, "Event", 138, 201, 20, "#ffe27a", 200); fitWord(g, "No fight, but a surprise", 138, 220, 16, "#d5dbe6", 202); pane(236, 78); fitWord(g, "Somebody makes you an offer", 138, 262, 18, "#ffffff", 200); fitWord(g, "It can be good. Or not.", 138, 284, 16, "#d5dbe6", 200); g.drawImage(f, 179, 116, 64, 34, 106, 321, 64, 34); return c; }
     if (w.kind !== "shop") {  /* how hard, on a flag in the corner of the picture, and as skulls */
       var name = w.kind === "boss" ? w.d === 3 ? "Extreme" : "Boss" : D.name, col = w.kind === "boss" && w.d === 1 ? DIFF[2].c : D.c; g.font = "20px " + FONT; var tw = Math.ceil(g.measureText(name).width) + 20; g.fillStyle = "#17131f"; g.fillRect(32, 60, tw + 4, 28); g.fillStyle = col; g.fillRect(34, 62, tw, 24); g.fillStyle = "rgba(255,255,255,.3)"; g.fillRect(34, 62, tw, 4); word(g, name, 34 + tw / 2, 81, 20, "#ffffff");
       var sk = art("CaveSkull"), s = w.kind === "boss" ? w.d === 3 ? 5 : 4 : w.d + 1; for (i = 0; i < s && sk; i++) g.drawImage(sk, 242 - 24 * (i + 1), 61, 24, 24);
     }
+    if (w.kind === "map" || w.kind === "tough") { g.fillStyle = "rgba(23,19,31,.78)"; g.fillRect(34, 151, 208, 19); var ks = art("KillsSkull"); if (ks) g.drawImage(ks, 40, 154); fitWord(g, wavesText(w, R.stop.w, R.stop.s), 58, 165, 15, "#ffffff", 180, "left"); }
     pane(180, 48); fitWord(g, w.kind === "shop" ? "No fight here" : title(w.m[1]), 138, 201, 20, "#ffffff", 200); fitWord(g, w.kind === "shop" ? "Gear up, the boss is next" : w.twist ? TWIST[w.twist] : w.kind === "boss" ? w.d === 3 ? "More health, faster, hits harder" : "The end of this world" : w.kind === "tough" ? "One big mob and its friends" : "No surprises", 138, 220, 16, w.twist && w.twist !== "gold" ? "#ffb5a8" : w.twist ? "#ffe27a" : "#d5dbe6", 202);
     pane(236, 78); var pic, a, b, bc = "#ffffff";
     if (w.kind === "shop") { pic = art("Cash_x1"); a = "You have $" + Math.floor(cash()); b = "Weapons, armor, RNG items"; }
@@ -415,14 +425,14 @@ function quiet() { (G.MapMonstersList || []).forEach(function (a) { try { var m 
   /* ---------- buttons after a map ---------- */
   var btnPics = {};
   function buttons() {
-    if (!R || !R.cls || R.state !== "clear" || R.ask || R.route || R.shop || R.talk || menuOpen() || !R.ways || Date.now() - R.free < 700) return [];
-    var l = []; if (R.prizes.length) l.push({ t: R.prizes.length > 1 ? "Take your items (" + R.prizes.length + ")" : R.prizes[0].text, w: 214, pic: "item", f: takePrize }); if (R.event && !R.event.done) l.push({ t: R.event.e.who === "Giftmas_Blobulyte" ? "Look at the present" : "Talk to " + calledName(R.event.e), w: 270, pic: "talk", f: openTalk }); if (R.kind === "shop") l.push({ t: "Open the shop", w: 190, pic: "cash", f: shop }); l.push({ t: "Choose where to go next", w: 270, pic: "go", f: openRoute });
+    if (!R || !R.cls || R.state !== "clear" || R.ask || R.route || R.shop || R.talk || R.wheel || menuOpen() || !R.ways || Date.now() - R.free < 700) return [];
+    var l = []; if (R.prizes.length) l.push({ t: R.prizes.length > 1 ? "Take your items (" + R.prizes.length + ")" : R.prizes[0].text, w: 206, pic: "item", r: best(), f: takePrize }); if (mapPrize()) { if (!rel("breather") && num(G.PlayerHP) < maxHP() - .01) l.push({ t: "Full heal instead", w: 182, f: healInstead, pic: "heal" }); l.push({ t: "Wheel instead", w: 168, f: openWheel, pic: "wheel" }); } if (R.event && !R.event.done) l.push({ t: R.event.e.who === "Giftmas_Blobulyte" ? "Look at the present" : "Talk to " + calledName(R.event.e), w: 270, pic: "talk", f: openTalk }); if (R.kind === "shop") l.push({ t: "Open the shop", w: 190, pic: "cash", f: shop }); l.push({ t: "Choose where to go next", w: 262, pic: "go", f: openRoute });
     var all = l.reduce(function (a, b) { return a + b.w + 14; }, -14), x = 480 - all / 2; l.forEach(function (b) { b.x = Math.round(x); b.y = 422; b.h = 42; x += b.w + 14; }); return l;
   }
   function takePrize() { var q = R.prizes[0]; askCards(q.ids, function (id) { R.free = 0; if (id === null) return; gained(id); R.prizes = R.prizes.filter(function (p) { return p !== q; }); }); if (q.way) R.ask.prize = q; }
   function paintButtons(g) {
     var m = mouse(), now = Date.now(); buttons().forEach(function (b, i) {
-      var key = b.t + b.w; if (!btnPics[key]) btnPics[key] = button(b.w, b.h, b.t, b.pic === "item" ? art("DungRNG4_x1") : b.pic === "cash" ? art("Cash_x1") : b.pic === "talk" ? person(R.event.e.who).f[0] : art("CaveSkull")); var on = m.x > b.x && m.x < b.x + b.w && m.y > b.y && m.y < b.y + b.h, y = b.y - (on ? 3 : 0) - (!i && !on ? Math.round(Math.max(0, Math.sin(now / 260)) * 3) : 0); g.imageSmoothingEnabled = false; g.drawImage(btnPics[key], b.x, y); if (on) { g.fillStyle = "rgba(255,255,255,.22)"; g.fillRect(b.x + 3, y + 3, b.w - 6, b.h - 10); } });
+      var key = b.t + b.w + (b.r === undefined ? "" : b.r); if (!btnPics[key]) btnPics[key] = button(b.w, b.h, b.t, b.pic === "item" ? art("DungRNG" + b.r + "_x1") : b.pic === "heal" ? art("DungItems0") : b.pic === "wheel" ? art("Wheel") : b.pic === "cash" ? art("Cash_x1") : b.pic === "talk" ? person(R.event.e.who).f[0] : art("CaveSkull"), b.r === undefined ? null : RARE[b.r]); var on = m.x > b.x && m.x < b.x + b.w && m.y > b.y && m.y < b.y + b.h, y = b.y - (on ? 3 : 0) - (!i && !on ? Math.round(Math.max(0, Math.sin(now / 260)) * 3) : 0); g.imageSmoothingEnabled = false; g.drawImage(btnPics[key], b.x, y); if (on) { g.fillStyle = "rgba(255,255,255,.22)"; g.fillRect(b.x + 3, y + 3, b.w - 6, b.h - 10); } });
   }
   function mouse() { return { x: num(S.getMouseX()), y: num(S.getMouseY()) }; }
   /* where a click really was; the game itself only knows the place of the last frame */
@@ -446,6 +456,8 @@ function quiet() { (G.MapMonstersList || []).forEach(function (a) { try { var m 
         if (m.x > 6 && m.x < 110 && m.y > 44 && m.y < 76 && !R.route) { if (eat(e)) R.book = true; return; }
         if (R.ask) { if (R.ask.open && R.ask.prize && R.rerolls > 0 && inside(m, rerollAt()) && eat(e)) reroll(); return; }
         if (R.state === "fight" && again_(m)) { eat(e); return; }
+        if (R.tut && R.tut.n < 5 && inside(m, skipAt())) { if (eat(e)) { note = null; R.tut.n = 5; R.tut.ok = 1; } return; }
+        if (R.wheel) { if (m.y > 474) return; if (eat(e)) wheelClick(m); return; }
         if (R.talk) { if (m.y > 474) return; if (eat(e)) talkClick(m); return; }
         if (R.state !== "clear" || R.shop) return; if (R.event && !R.route && !R.event.done && onPerson(m)) { if (eat(e)) openTalk(); return; }
         if (R.route) { if (m.y > 474) return; } else { hit = buttons().filter(function (b) { return inside(m, b); })[0]; if (!hit) return; }
@@ -647,10 +659,11 @@ function quiet() { (G.MapMonstersList || []).forEach(function (a) { try { var m 
       if (!own_) { if (sure === r.id) { word(g, "Buy it?", t.x + t.w / 2, t.y + 34, 20, "#7dffa0"); word(g, "Click again", t.x + t.w / 2, t.y + 54, 15, "#ffffff"); } else { var lk = art("DungItemsLock"); if (lk) g.drawImage(lk, t.x + 13, t.y - 6, 72, 72); var nd = needs(c, t.i); if (nd) fitWord(g, "Needs " + nd.name, t.x + t.w / 2, t.y + 74, 15, "#ff9d8a", 90); else flurbos(g, r.price, t.x + 22, t.y + 74); } } });
     word(g, "Difficulty", PX + 14, PY + 188, 17, "#c3c9e2", "left"); flurbos(g, s.flurbo, PX + PW - 82, PY + 188); var hint = RUNS[s.diff];
     runsAt().forEach(function (b) { var D = RUNS[b.i], on = s.diff === b.i, over = inside(m, b); if (over) hint = D; var bk = "run" + b.i; if (!btnPics[bk]) btnPics[bk] = button(b.w, 32, "", null); g.imageSmoothingEnabled = false; g.globalAlpha = on ? 1 : over ? .85 : .5; g.drawImage(btnPics[bk], b.x, b.y - (on ? 2 : 0)); g.globalAlpha = 1; word(g, D.name, b.x + b.w / 2, b.y + 20 - (on ? 2 : 0), 18, D.c); });
-    fitWord(g, tip || hint.d, PX + 14, PY + 246, 17, tip ? "#ffe9a8" : "#ffffff", PW - 28, "left");
+    fitWord(g, tip || hint.d, PX + 14, PY + 246, 17, tip ? "#ffe9a8" : "#ffffff", PW - 142, "left"); var tb = tutAt(); word(g, "Tutorial: " + (s.tut ? "off" : "on"), tb.x + tb.w - 4, PY + 246, 16, inside(m, tb) ? "#ffffff" : s.tut ? "#8f98bf" : "#7dffa0", "right");
   }
+  function tutAt() { return { x: PX + PW - 122, y: PY + 230, w: 112, h: 24 }; }
   function startClick(m, type) {  /* true: this click was for our panel */
-    var c = here(), s = store(); if (!c || !inside(m, { x: PX, y: PY, w: PW, h: PH })) return false; if (type !== "mousedown") return true;
+    var c = here(), s = store(); if (!c || !inside(m, { x: PX, y: PY, w: PW, h: PH })) return false; if (type !== "mousedown") return true; if (inside(m, tutAt())) { s.tut = s.tut ? 0 : 1; keep(); return true; }
     tiles().forEach(function (t) { if (!inside(m, t)) return; var r = ROLES[c.name][t.i]; if (!r.id || s.own[r.id]) { s.sel[c.name] = r.id || 0; sure = 0; keep(); return; }
       var nd = needs(c, t.i); if (nd) { sure = 0; note = { text: "Buy " + nd.name + " first to unlock " + r.name + ".", t: Date.now(), ms: 2600 }; return; }
       if (s.flurbo < r.price) { sure = 0; note = { text: "You need " + (r.price - s.flurbo) + " more Flurbos. Every map you clear gives some.", t: Date.now(), ms: 2600 }; return; }
@@ -733,13 +746,13 @@ function quiet() { (G.MapMonstersList || []).forEach(function (a) { try { var m 
     var ids = Object.keys(G.DungItems.h).map(Number).filter(function (n) { return n < 48 && num(G.DungItems.h[n]) > 0; }), off = relicBar(g, m), step = Math.min(38, (540 - off) / Math.max(1, ids.length));
     ids.forEach(function (n, q) { var x = 118 + off + Math.round(q * step), p = art("DungItems" + n), k = num(G.DungItems.h[n]); g.fillStyle = "#17131f"; g.fillRect(x, 6, 36, 36); g.fillStyle = RARE[num(T[n][3])]; g.fillRect(x + 2, 8, 32, 32); g.fillStyle = "#1c1b30"; g.fillRect(x + 4, 10, 28, 28); if (p) g.drawImage(fitTo(p, 28), x + 4, 10); if (k > 1) word(g, "x" + k, x + 28, 41, 14, "#ffffff"); if (m.x > x && m.x < x + step && m.y > 6 && m.y < 42) tip = { x: x, n: n, k: k }; });
     /* where you are */
-    plate(g, 700, 6, 254, 46); if (R.state !== "travel" || !R.here || E.scene.ID === S.getIDForScene(G.CustomLists.h.MapName[R.at[0]])) R.here = { at: R.at[0], w: Math.floor(R.at[0] / 50), d: R.way ? R.way.d : 0, kind: R.kind, stop: (R.kind === "boss" ? ROOMS : R.step) + 1 };  /* from the map itself, and only once it is there */
+    plate(g, 700, 6, 254, 46); if (R.state !== "travel" || !R.here || E.scene.ID === S.getIDForScene(G.CustomLists.h.MapName[R.at[0]])) R.here = { at: R.at[0], w: R.world, d: R.way ? R.way.d : 0, kind: R.kind, stop: (R.kind === "boss" ? ROOMS : R.step) + 1 };  /* from the map itself, and only once it is there */
     var H = R.here, D = DIFF[H.d], boss = H.kind === "boss", shopNow = H.kind === "shop", evNow = H.kind === "event", stop = H.stop, tag = shopNow ? "Shop" : evNow ? "Event" : boss ? H.d === 3 ? "Extreme boss" : "Boss" : D.name; fitWord(g, WORLDS[H.w].name + "  " + stop + "/" + (ROOMS + 1), 712, 27, 18, "#ffffff", 150, "left"); fitWord(g, tag, 944, 27, 18, shopNow || evNow ? "#ffe27a" : D.c, 80, "right");
-    fitWord(g, R.state === "clear" ? shopNow || evNow ? "Take your time" : "Cleared!" : boss ? "Good luck!" : R.waves ? "Wave " + Math.max(1, R.wave + 1) + " of " + R.waves.length + "   Mobs left: " + num(R.left) : "Get ready", 712, 45, 16, "#c9cfe4", 232, "left");
+    fitWord(g, R.state === "clear" ? shopNow || evNow ? "Take your time" : "Cleared!" : boss ? "Good luck!" : R.way && R.way.twist ? TWIST[R.way.twist] : String(G.CustomLists.h.MapDispName[H.at]).replace(/_/g, " "), 712, 45, 16, "#c9cfe4", 232, "left");
     if (!menuOpen()) {  /* the third bar at the bottom: how far through this world */
       if (num(G.MenuType) === 6) { var L = G.AttackLoadout[num(G.OptionsList[1]) | 0] || []; for (i = 0; i < 6; i++) { var k = (R.names || {})[L[i]], n = k ? stars(k) : 0; if (k && combo(k) || n >= ULT) star(g, 582 + i * 61, 525, 9, "#ff9a3d"); else for (var s = 0; s < n - 1; s++) star(g, 582 + i * 61 + (s - (n - 2) / 2) * 11, 527, 5, "#ffe27a"); if (k && m.x > 554 + i * 61 && m.x < 610 + i * 61 && m.y > 476) over = k; } }
     }
-    if (over) sheet(g, over, 500, 342, 440);
+    waveBar(g); if (over) sheet(g, over, 500, 342, 440);
     if (!btnPics.book) btnPics.book = button(104, 30, "Attacks", null); g.drawImage(btnPics.book, 6, m.x > 6 && m.x < 110 && m.y > 44 && m.y < 76 ? 44 : 46);
     if (R.relTip) relicTip(g, R.relTip); if (tip) { var t = T[tip.n], txt = String(t[4]).replace(/_/g, " ").replace("{", String(Math.round(num(t[6]) * tip.k * 10) / 10)), lines = [], cur = ""; g.font = "16px " + FONT; txt.split(" ").forEach(function (w) { if (g.measureText(cur + w).width > 250) { lines.push(cur); cur = ""; } cur += w + " "; }); lines.push(cur); plate(g, tip.x, 46, 276, 36 + lines.length * 18); word(g, String(t[0]).replace(/_/g, " "), tip.x + 12, 68, 18, RARE[num(t[3])], "left"); lines.forEach(function (s, i) { word(g, s, tip.x + 12, 87 + i * 18, 16, "#ffffff", "left"); }); }
     g.restore();
@@ -870,7 +883,7 @@ function quiet() { (G.MapMonstersList || []).forEach(function (a) { try { var m 
   function ambush() { R.talk = false; R.event = null; var k = pick(WORLDS[R.world].tough)[1]; R.way = { m: [R.at[0], k], kind: "tough", d: 2, prize: "weapon", twist: null }; R.at = [R.at[0], k]; R.kind = "tough"; R.state = "ready"; R.ways = null; R.safe = Date.now() + 1800; hardness(); banner = { text: "Ambush!", sub: title(k), t: Date.now() }; later(1200, fight); }
   function eventWay(ways, n) {  /* one of the three ways leads to an event, once in every world */
     var E_ = R.evs || (R.evs = { seen: [], w: -1 }); if (E_.w !== n.w) { E_.w = n.w; E_.s = 1 + Math.floor(Math.random() * 3); E_.took = false; } if (E_.took || n.s < E_.s) return; var l = EVENTS.map(function (_, i) { return i; }).filter(function (i) { return E_.seen.indexOf(i) === -1; }), i = Math.floor(Math.random() * ways.length); if (!l.length) return;
-    ways[i] = { m: ways[i].m, kind: "event", d: 1, ev: pick(l), twist: null };
+    var ev = pick(l); ways[i] = { m: [roomOf(ev)[0], ways[i].m[1]], kind: "event", d: 1, ev: ev, twist: null };
   }
   /* ---------- a character of IdleOn, with its own animation ---------- */
   function person(name) {
@@ -879,19 +892,19 @@ function quiet() { (G.MapMonstersList || []).forEach(function (a) { try { var m 
     return kept[k] = { f: l.map(function (c) { var o = cv(x1 - x0, y1 - y0); o.getContext("2d").drawImage(c, -x0, -y0); return o; }), ms: Math.max(60, num((a.durations || [])[0]) || 120) };
   }
   function frameOf(q, now) { return q.f[Math.floor(now / q.ms) % q.f.length]; }
-  function sizeOf(q) { return q.f[0].height > 80 ? 1 : 2; }  /* some are drawn very big already */
+  function sizeOf() { return 2; }  /* as big as IdleOn shows them */
   function calledName(e) { return e.who === "Giftmas_Blobulyte" ? "Present" : e.who.replace(/_/g, " "); }
   function meet() {  /* somebody stands next to you */
-    var e = EVENTS[R.way.ev], p = pc(), n = player().behaviors.getBehavior("ActorEvents_20")._PlayerNode | 0, a = num(G.NodeX[n]) + 60, b = num(G.NodeLength[n]) - 60, x = p.x + 140 < b ? p.x + 140 : p.x - 140 > a ? p.x - 140 : clamp(p.x + 90, a, b); R.evs.seen.push(R.way.ev); R.evs.took = true; R.event = { e: e, x: x, y: footY(n), done: false, last: "" };
+    var e = EVENTS[R.way.ev], p = pc(), n = player().behaviors.getBehavior("ActorEvents_20")._PlayerNode | 0, a = num(G.NodeX[n]) + 60, b = num(G.NodeLength[n]) - 60, w2 = person(e.who).f[0].width + 60, x = p.x + w2 < b ? p.x + w2 : p.x - w2 > a ? p.x - w2 : clamp(p.x + 90, a, b), at_ = PLACE_[e.who][2]; if (at_ && at_ > a && at_ < b) { x = at_; stand(n, clamp(x - w2, a, b)); } R.evs.seen.push(R.way.ev); R.evs.took = true; R.event = { e: e, x: x, y: footY(n), done: false, last: "" };
   }
   function openTalk() { var v = R.event; if (!v) return; v.o = v.done ? [] : v.o || v.e.o(); R.talk = Date.now(); }
-  function paintEvent(g, now) { var v = R.event, q = v && person(v.e.who); if (!q) return; var c = frameOf(q, now), k = sizeOf(q); stamp(g, c, v.x, v.y + 2, k, { foot: true, flip: false }); word(g, calledName(v.e), v.x, v.y - c.height * k - 8, 18, "#ffffff"); if (v.done) return; var y = Math.round(v.y - c.height * k - 58 - Math.abs(Math.sin(now / 260)) * 6), x = Math.round(v.x); [["#17131f", 2], ["#ffe27a", 0]].forEach(function (q) { g.fillStyle = q[0]; g.fillRect(x - 4 - q[1], y - q[1], 8 + 2 * q[1], 18 + 2 * q[1]); g.fillRect(x - 4 - q[1], y + 22 - q[1], 8 + 2 * q[1], 6 + 2 * q[1]); }); }
+  function paintEvent(g, now) { var v = R.event, q = v && person(v.e.who); if (!q) return; var c = frameOf(q, now), k = sizeOf(q); v.dim = clamp(num(v.dim) + (v.done ? -.02 : .03), .35, 1); glow(g, v.x, v.y, PLACE_[v.e.who][1], now, v.dim); stamp(g, c, v.x, v.y + 2, k, { foot: true, flip: false }); word(g, calledName(v.e), v.x, v.y - c.height * k - 8, 18, "#ffffff"); if (v.done) return; var y = Math.round(v.y - c.height * k - 58 - Math.abs(Math.sin(now / 260)) * 6), x = Math.round(v.x); [["#17131f", 2], ["#ffe27a", 0]].forEach(function (q) { g.fillStyle = q[0]; g.fillRect(x - 4 - q[1], y - q[1], 8 + 2 * q[1], 18 + 2 * q[1]); g.fillRect(x - 4 - q[1], y + 22 - q[1], 8 + 2 * q[1], 6 + 2 * q[1]); }); }
   var TX = 220, TY = 96, TW = 520;
   function rows_() { var v = R.event, y = TY + 128; return (v.o || []).map(function (o, i) { return { x: TX + 20, y: y + i * 60, w: TW - 40, h: 54, o: o }; }); }
   function talkEnd() { var v = R.event; return TY + 128 + (v.o || []).length * 60; }
   function byeAt() { return { x: TX + TW / 2 - 90, y: talkEnd() + 4, w: 180, h: 42 }; }
   function paintTalk(g, now) {
-    var v = R.event, m = mouse(), q = person(v.e.who), H = talkEnd() + 56 - TY; g.save(); g.fillStyle = "rgba(12,10,24,.6)"; g.fillRect(0, 0, 960, 474); plate(g, TX, TY, TW, H); g.fillStyle = "#1c1b30"; g.fillRect(TX + 18, TY + 18, 98, 98); g.strokeStyle = "#4b5a96"; g.lineWidth = 2; g.strokeRect(TX + 18, TY + 18, 98, 98); if (q) { var c = frameOf(q, now), z = Math.min(2, 90 / c.width, 90 / c.height); g.imageSmoothingEnabled = z < 1; g.drawImage(c, TX + 67 - c.width * z / 2, TY + 112 - c.height * z, c.width * z, c.height * z); }
+    var v = R.event, m = mouse(), q = person(v.e.who), H = talkEnd() + 56 - TY; g.save(); g.fillStyle = "rgba(12,10,24,.45)"; g.fillRect(0, 0, 960, 474); g.fillStyle = PLACE_[v.e.who][1]; g.fillRect(TX - 3, TY - 3, TW + 6, H + 6); plate(g, TX, TY, TW, H); g.fillStyle = "#1c1b30"; g.fillRect(TX + 18, TY + 18, 98, 98); g.strokeStyle = "#4b5a96"; g.lineWidth = 2; g.strokeRect(TX + 18, TY + 18, 98, 98); if (q) { var c = frameOf(q, now), z = Math.min(2, 90 / c.width, 90 / c.height); g.imageSmoothingEnabled = z < 1; g.drawImage(c, TX + 67 - c.width * z / 2, TY + 112 - c.height * z, c.width * z, c.height * z); }
     word(g, calledName(v.e), TX + 132, TY + 40, 26, "#ffe27a", "left"); g.font = "19px " + FONT; wrapText(g, v.done ? v.last : v.e.t, TW - 156).slice(0, 4).forEach(function (l, i) { word(g, l, TX + 132, TY + 64 + i * 20, 19, "#ffffff", "left"); });
     rows_().forEach(function (b) { var on = b.o[2] && inside(m, b); g.fillStyle = "#17131f"; g.fillRect(b.x, b.y, b.w, b.h); g.fillStyle = on ? "#ffe27a" : b.o[2] ? "#4b5a96" : "#34344f"; g.fillRect(b.x + 2, b.y + 2, b.w - 4, b.h - 4); g.fillStyle = on ? "#2c2c48" : "#24243c"; g.fillRect(b.x + 4, b.y + 4, b.w - 8, b.h - 8); word(g, b.o[0], b.x + 16, b.y + 24, 21, b.o[2] ? "#ffffff" : "#7d809a", "left"); fitWord(g, b.o[1], b.x + 16, b.y + 43, 17, b.o[2] ? "#aab8ea" : "#6b6d84", b.w - 32, "left"); });
     var b = byeAt(), on = inside(m, b), key = v.done ? "Bye" : "No, thanks"; if (!btnPics["ev" + key]) btnPics["ev" + key] = button(b.w, b.h, key, null); g.imageSmoothingEnabled = false; g.drawImage(btnPics["ev" + key], b.x, b.y - (on ? 3 : 0)); g.restore();
@@ -946,7 +959,8 @@ function quiet() { (G.MapMonstersList || []).forEach(function (a) { try { var m 
     var max = maxHP(); R.rel[q[0]] = q[1]; if (q[1] === "grow") R.grown = 0; if (q[1] === "shield") R.blocked = 0; G.PlayerHP = Math.min(num(G.PlayerHP), maxHP()); if (max !== maxHP() || q[0] === 2) newTicks(); note = { text: RELIC[q[0]].all[q[1]][0] + "! " + about(q[0], q[1]), t: Date.now(), ms: 4200 }; return true;
   }
   /* 75, and half of it more with every one you buy, whatever color: enough to choose, not enough to go through all of them */
-  function relicCost() { return Math.round(75 * Math.pow(1.5, num(R.enh)) * [1, 1.5, 2][R.world]); }
+  function relicCost(i) {  /* each of the three gets more expensive on its own */
+    return Math.round(75 * Math.pow(1.5, num((R.enh || {})[i])) * [1, 1.5, 2][R.world]); }
 
   /* ---------- what they do ---------- */
   function relicDmg() { return (rel("last") && num(G.PlayerHP) < maxHP() * .3 ? 1.5 : 1) * (rel("rich") ? 1 + Math.min(.4, .02 * Math.floor(cash() / 100)) : 1); }
@@ -1105,6 +1119,119 @@ if (rel("quick") && R.dashed) { if (R.quickOf !== R.dashed && now - R.dashed < 2
     g.font = "16px " + FONT; wrapText(g, q.t, w - 26).forEach(function (l, i) { word(g, l, x + 12, y + 72 + i * 17, 16, "#ffffff", "left"); }); var u = [], M = 1 + .25 * z.lv; u.push("Damage " + Math.round(pct(q.a) * M * 100) + "% + " + Math.round(pct(q.b) * M * 100) + "%"); u.push("Cooldown " + cdOf(k) + " sec"); word(g, u.join("    "), x + 12, y + 106, 16, "#c3c9e2", "left"); var l = []; [q.a, q.b].forEach(function (n) { Object.keys((R.perks || {})[n] || {}).forEach(function (p) { if (!/^(dmg|cd|more|far|long)$/.test(p)) l.push(PERK[p](n, has(n, p))); }); }); fitWord(g, l.length ? l.join(". ") + "." : "Take it again to upgrade it.", x + 12, y + h - 7, 15, l.length ? "#7dffa0" : "#8089ad", w - 24, "left"); return h;
   }
 
+  /* ================= waves: easy maps have few big ones, hard maps many small ones ================= */
+  var WAVEN = [2, 3, 4, 6], MOBN = [[7, 6, 5, 4], [9, 7, 6, 5], [9, 7, 6, 5]];
+  function wavesOf(w, world, step) {  /* [how many waves, how many mobs in each] */
+    if (w.kind === "boss") return [1, 1]; var t = w.twist; if (w.kind === "tough") return [2, 3 + (t === "swarm" ? 2 : 0)]; return [WAVEN[w.d] + (t === "long" ? 1 : 0), MOBN[world][w.d] + (t === "swarm" ? 2 : 0) - (!world && !step ? 2 : 0)];
+  }
+  function wavesText(w, world, step) { var n = wavesOf(w, world, step); return w.kind === "tough" ? "2 waves, the big one comes twice" : n[0] + " waves of " + n[1] + " mobs"; }
+  function waveMobs(i) {  /* who is (still) in this wave: [[mob, how many], ...] */
+    var l = R.waves && R.waves[i], n = {}, o = []; if (!l) return o; function one(k) { if (!n[k]) { n[k] = [k, 0]; o.push(n[k]); } n[k][1]++; }
+    if (i > R.wave) l.forEach(one); else { Object.keys(R.mobs).forEach(function (m) { var q = R.mobs[m]; if (!q.toy && alive(q)) one(q.key); }); (R.pend || []).forEach(one); } return o;
+  }
+  function face_(k) { var id = "mob" + k; return kept[id] || (kept[id] = mobPic(k)); }
+  function waveBar(g) {  /* this wave and the next one, in the frame of IdleOn's dungeon */
+    if (!R.waves || R.kind === "boss" || R.tut || R.state !== "fight" || R.wave < 0) return; var sk = art("KillsSkullB"), x = 250, y = 50, w = 440, l = waveMobs(R.wave), n = l.reduce(function (a, q) { return a + q[1]; }, 0); g.save(); g.imageSmoothingEnabled = false; plate(g, x, y, w, 54); g.fillStyle = "#1c1b30"; g.fillRect(x + 92, y + 7, 74, 40); g.fillStyle = "#4b5a96"; g.fillRect(x + 84, y + 9, 2, 36); g.fillRect(x + 172, y + 9, 2, 36);
+    word(g, "Wave", x + 46, y + 22, 16, "#aab8ea"); word(g, (R.wave + 1) + " of " + R.waves.length, x + 46, y + 43, 20, "#ffffff"); if (sk) g.drawImage(sk, x + 97, y + 14); word(g, String(n), x + 143, y + 36, 28, "#ffffff");
+    [["This wave:", l, "#ffffff"], ["Next wave:", waveMobs(R.wave + 1), "#aab1d0"]].forEach(function (q, i) {
+      var yy = y + 22 + i * 21, xx = x + 258; word(g, q[0], x + 184, yy, 15, q[2], "left"); if (!q[1].length) { word(g, i ? "none, this is the last" : "done!", xx, yy, 15, i ? "#8089ad" : "#7dffa0", "left"); return; }
+      q[1].slice(0, 3).forEach(function (m) { var p = face_(m[0]); g.globalAlpha = i ? .75 : 1; if (p) { var k = Math.min(1, 20 / p.height, 26 / p.width); g.drawImage(p, xx, Math.round(yy - 4 - p.height * k / 2), p.width * k, p.height * k); } g.globalAlpha = 1; word(g, "x" + m[1], xx + 28, yy + 1, 15, q[2], "left"); xx += 56; }); });
+    g.restore();
+  }
+
+  /* ================= special rooms: event rooms are places of their own, and the town before a boss is only the shop ================= */
+  var PLACE_ = { Secretkeeper: [216, "#ff8a3d"], Picnic_Stowaway: [42, "#8fe36b"], Bandit_Bob: [73, "#ffcf5c"], Promotheus: [43, "#8fb4ff"], Giftmas_Blobulyte: [102, "#9fe6ff"], Mr_Pigibank: [43, "#ffd84d", 560], Tiki_Chief: [37, "#c98bff"] };
+  function roomOf(i) { return PLACE_[EVENTS[i].who]; }
+  function actorsOf(t, f) { (S.getActorsOfType(S.getActorType(t)) || []).forEach(function (a) { if (a && !a.dead && !a.recycled) f(a); }); }
+  function cleanRoom() {  /* who lives there steps aside */
+    if (R.kind === "shop") { actorsOf(83, function (a) { a.disableActorDrawing(); }); actorsOf(53, function (a) { if (!/Shop/.test(a.getAnimation())) a.disableActorDrawing(); }); actorsOf(358, function (a) { a.disableActorDrawing(); }); actorsOf(672, function (a) { if (!/^Leafe/.test(a.getAnimation())) a.disableActorDrawing(); }); }
+    else if (R.kind === "event") actorsOf(83, function (a) { if (R.at[0] === 102 || R.at[0] === 43) a.disableActorDrawing(); });
+  }
+  function shopSpot() { var s = null; actorsOf(53, function (a) { if (/Shop/.test(a.getAnimation()) && !/Smoke/.test(a.getAnimation())) s = { x: a.getXCenter(), y: a.getY() + a.getHeight() }; }); return s; }
+  function toShop() {  /* start right in front of it */
+    var s = shopSpot(); if (!s) return; var l = nodes().filter(function (n) { return num(G.NodeX[n[0]]) < s.x + 20 && num(G.NodeLength[n[0]]) > s.x - 20; }).sort(function (a, b) { return Math.abs(footY(a[0]) - s.y) - Math.abs(footY(b[0]) - s.y); }); if (l.length) { var n = l[0][0]; stand(n, clamp(s.x + 130, num(G.NodeX[n]) + 40, num(G.NodeLength[n]) - 40)); R.stall = { x: s.x, y: footY(n) }; }
+  }
+  /* everything around gets darker, and light in the color of the room falls on the one thing that matters */
+  function glow(g, x, y, c, now, k) {
+    var ox = S.getScreenX(), oy = S.getScreenY(), q = g.createRadialGradient(x, y - 50, 90, x, y - 50, 560), i; if (k <= 0) return; g.save(); q.addColorStop(0, "rgba(10,6,24,0)"); q.addColorStop(.45, "rgba(10,6,24," + .34 * k + ")"); q.addColorStop(1, "rgba(10,6,24," + .74 * k + ")"); g.fillStyle = q; g.fillRect(ox - 4, oy - 4, 968, 484);
+    g.globalCompositeOperation = "lighter"; q = g.createRadialGradient(x, y - 40, 4, x, y - 40, 150); q.addColorStop(0, c); q.addColorStop(1, "rgba(0,0,0,0)"); g.globalAlpha = (.2 + .05 * Math.sin(now / 500)) * k; g.fillStyle = q; g.fillRect(x - 150, y - 190, 300, 300); g.globalCompositeOperation = "source-over";
+    for (i = 0; i < 18; i++) { var u = (now / (3600 + i * 130) + i * .37) % 1, px = x + Math.sin(i * 2.4) * 130 + Math.sin(now / 700 + i) * 10, r = i % 3 ? 3 : 4; g.globalAlpha = Math.sin(u * Math.PI) * .85 * k; g.fillStyle = i % 4 ? c : "#ffffff"; g.fillRect(Math.round(px), Math.round(y - u * 190), r, r); } g.restore();
+  }
+  function eventPic(w, W, H) {  /* on the card: only the shape of who is waiting */
+    var c = cv(W, H), g = c.getContext("2d"), col = roomOf(w.ev)[1], q = g.createRadialGradient(W / 2, H / 2, 6, W / 2, H / 2, W * .6), p = person(EVENTS[w.ev].who), i; g.fillStyle = "#120c22"; g.fillRect(0, 0, W, H); q.addColorStop(0, col); q.addColorStop(1, "rgba(18,12,34,0)"); g.globalAlpha = .75; g.fillStyle = q; g.fillRect(0, 0, W, H); g.globalAlpha = 1;
+    if (p) { var f = p.f[0], k = Math.min(2, 92 / f.height, 150 / f.width), s = cv(f.width, f.height), z = s.getContext("2d"); z.drawImage(f, 0, 0); z.globalCompositeOperation = "source-in"; z.fillStyle = "#120c22"; z.fillRect(0, 0, f.width, f.height); g.imageSmoothingEnabled = k < 1; g.drawImage(s, Math.round(W / 2 - f.width * k / 2), Math.round(H - 4 - f.height * k), f.width * k, f.height * k); }
+    for (i = 0; i < 16; i++) { g.fillStyle = i % 3 ? col : "#ffffff"; g.globalAlpha = .7; g.fillRect(Math.round((i * 67 + 13) % W), Math.round((i * 41 + 9) % (H - 20)), 3, 3); } return c;
+  }
+
+  /* ================= the first map of the first run explains itself ================= */
+  var LESSON = [
+    ["Walk", "Click where you want to go, or use A and D."],
+    ["Fight", "Click the mob to attack it."],
+    ["Use your attack", "Press 1. You find more attacks as you go, for the keys 1 to 6."],
+    ["Dash", "Press Shift. Nothing can hit you while you dash, but it costs stamina."],
+    ["Dodge", "Red marks show where an attack will land. Get away from there!"],
+    ["Ready!", "Beat every wave, pick a reward and choose the next map. Have fun!"]
+  ];
+  function lessons() { return !store().tut && R.world === 0 && R.step === 0 && R.kind === "map"; }
+  function tutStart() { R.tut = { n: 0, t: Date.now(), x: pc().x }; R.waves = null; R.state = "fight"; }
+  function tutNext() {
+    var T = R.tut, now = Date.now(); T.n++; T.t = now; T.ok = 0; T.x = pc().x; T.dash = R.dashed; if (T.n === 1 || T.n === 2 && !Object.keys(R.mobs).some(function (i) { return alive(R.mobs[i]); })) tutMob(9e15); if (T.n === 4) { Object.keys(R.mobs).forEach(function (i) { R.mobs[i].next = now + 1200; }); if (!Object.keys(R.mobs).some(function (i) { return alive(R.mobs[i]); })) tutMob(now + 1500); T.acts = 0; }
+  }
+  function tutMob(next) { spawn(R.at[1], true); var q = R.mobs[R.count]; if (q) q.next = next; }
+  function tutEnd() { R.tut = null; store().tut = 1; keep(); G.PlayerHP = Math.max(num(G.PlayerHP), maxHP()); Object.keys(R.mobs).forEach(function (i) { R.mobs[i].next = Date.now() + 2500; }); banner = { text: "Here they come!", sub: wavesText(R.way, R.world, R.step), t: Date.now() }; R.safe = Date.now() + 1500; later(900, fight); }
+  function tutTick() {
+    var T = R.tut, now = Date.now(), e, done = false, any; if (!T || R.state !== "fight") return; e = now - T.t; if (T.ok) { if (now - T.ok > (T.n === 5 ? 0 : 750)) { if (T.n >= 5) tutEnd(); else tutNext(); } return; }
+    any = Object.keys(R.mobs).some(function (i) { return alive(R.mobs[i]); }); if (T.n === 0) done = Math.abs(pc().x - T.x) > 90; else if (T.n === 1) done = e > 600 && !any; else if (T.n === 2) { done = num(G.AttackCooldowns.h[talent(R.attacks[0])]) > 0; if (!any && !done && e > 900) tutMob(9e15); } else if (T.n === 3) done = !!R.dashed && R.dashed !== T.dash; else if (T.n === 4) { if (R.acts.length || R.shots.length) T.acts = now; done = T.acts && now - T.acts > 900 || e > 12000; if (!any && !T.acts && e > 900) tutMob(now + 700); } else done = e > 3400;
+    if (T.n < 4) R.safe = now + 400; if (done) T.ok = now;
+  }
+  function skipAt() { return { x: 636, y: 132, w: 84, h: 30 }; }
+  function paintTut(g, now) {
+    var T = R.tut; if (!T || R.state !== "fight") return; var L = LESSON[T.n], x = 230, y = 62, k = clamp((now - T.t) / 200, 0, 1), b = skipAt(), on = inside(mouse(), b); g.save(); g.globalAlpha = k; plate(g, x, y, 500, 108); word(g, L[0], x + 18, y + 32, 26, T.ok && T.n < 5 ? "#7dffa0" : "#ffe27a", "left"); word(g, T.ok && T.n < 5 ? "Nice!" : T.n < 5 ? T.n + 1 + " of 5" : "", x + 482, y + 30, 18, T.ok ? "#7dffa0" : "#aab8ea", "right");
+    g.font = "18px " + FONT; wrapText(g, L[1], 462).forEach(function (l, i) { word(g, l, x + 18, y + 57 + i * 20, 18, "#ffffff", "left"); }); for (var i = 0; i < 5; i++) { g.fillStyle = "#17131f"; g.fillRect(x + 18 + i * 30, y + 86, 26, 10); g.fillStyle = i < T.n || i === T.n && T.ok ? "#7dffa0" : i === T.n ? "#ffe27a" : "#4b5a96"; g.fillRect(x + 20 + i * 30, y + 88, 22, 6); }
+    if (T.n < 5) { if (!btnPics.skip) btnPics.skip = button(b.w, b.h, "Skip", null); g.imageSmoothingEnabled = false; g.drawImage(btnPics.skip, b.x, b.y - (on ? 2 : 0)); } g.restore();
+  }
+
+  /* ================= after a map: the item, a full heal, or the wheel =================
+     the wheel is IdleOn's own. Nothing is rigged: it stops anywhere, and the color under the pointer decides */
+  var COLORS = [["cyan", [27, 255, 252], 0], ["pink", [234, 110, 217], 1], ["red", [231, 80, 77], 2], ["orange", [242, 156, 29], 3], ["green", [175, 226, 76], 4], ["brown", [211, 178, 178], 5]], odds = null, board = null;
+  function wheelPic() { return art("Wheel"); }
+  function colorAt(deg) {  /* the color at this angle of the wheel; null on the lines in between */
+    var p = wheelPic(); if (!colorAt.d) colorAt.d = p.getContext("2d").getImageData(0, 0, p.width, p.height).data; var a = deg * Math.PI / 180, x = Math.round(213 + 150 * Math.cos(a)), y = Math.round(213 + 150 * Math.sin(a)), i = (y * p.width + x) * 4, d = colorAt.d, got = null; COLORS.forEach(function (c) { if (Math.abs(d[i] - c[1][0]) + Math.abs(d[i + 1] - c[1][1]) + Math.abs(d[i + 2] - c[1][2]) < 12) got = c[2]; }); return got;
+  }
+  function chances() { if (odds) return odds; var n = [0, 0, 0, 0, 0, 0], t = 0; for (var i = 0; i < 7200; i++) { var c = colorAt(i / 20); if (c !== null) { n[c]++; t++; } } return (odds = n.map(function (v) { return v / t * 100; })); }
+  function coinsOf() { return price(120); }
+  function prizes() {
+    var full = rel("breather"); return [["Pick a Legendary card", RARE[4], function () { won(4); }], ["$" + coinsOf(), "#ffe27a", function () { money(coinsOf()); }], ["Pick an Epic card", RARE[3], function () { won(3); }], full ? ["$" + coinsOf() * 2, "#ffe27a", function () { money(coinsOf() * 2); }] : ["Full heal", "#ff8d8d", function () { G.PlayerHP = maxHP(); }], ["Pick a Rare card", RARE[2], function () { won(2); }], ["Nothing", "#a5978f", function () { }]];
+  }
+  function won(r) { R.prizes.push({ ids: offer({ d: 2, r: r, prize: pick(["weapon", "gear", "item", "attack"]) }), text: "Take your prize" }); }
+  function mapPrize() { return R.prizes.filter(function (p) { return p.way; })[0]; }
+  function dropPrize() { var p = mapPrize(); R.prizes = R.prizes.filter(function (q) { return q !== p; }); }
+  function healInstead() { if (!mapPrize()) return; dropPrize(); G.PlayerHP = maxHP(); R.free = Date.now(); note = { text: "Healed to full HP", t: Date.now(), ms: 2200 }; }
+  function best() { var b = 0, T = G.CustomMaps.h.DungItems.h; R.prizes[0].ids.forEach(function (i) { if (T[i]) b = Math.max(b, num(T[i][3])); }); return Math.min(4, b); }
+  function openWheel() { chances(); R.wheel = { n: 0, a: Math.random() * 360, t: Date.now(), st: "wait", win: -1 }; }
+  function spinCost() { return R.wheel.n ? price(100) * R.wheel.n : 0; }
+  function canSpin() { var w = R.wheel; return w.n < 3 && w.st !== "spin" && (w.n ? cash() >= spinCost() : !!mapPrize()); }
+  function spin() {
+    var w = R.wheel, c = null, a; if (!canSpin()) return; if (w.n) money(-spinCost()); else dropPrize(); w.n++; do { a = Math.random() * 360; c = colorAt(270 - a); } while (c === null);  /* turned by a, the pointer on top shows what was at 270 - a */
+    w.from = w.a % 360; w.to = a + 360 * 6; w.t = Date.now(); w.ms = 4600; w.st = "spin"; w.win = c;
+  }
+  var WX = 176, WY = 38, BX = 622, BY = 2;
+  function spinAt() { return { x: 18, y: 396, w: 150, h: 46 }; }
+  function exitAt() { return { x: BX + 256, y: BY + 56, w: 64, h: 54 }; }
+  function wheelClick(m) { var w = R.wheel; if (w.st === "spin" || Date.now() - w.t < 250) return; if (inside(m, exitAt())) { R.wheel = null; R.free = Date.now() - 300; return; } if (inside(m, spinAt())) spin(); }
+  function boardPic() {  /* the prize board, with our prizes in its rows */
+    if (board) return board; var p = art("WheelPrizes"), c = cv(p.width, p.height), g = c.getContext("2d"); g.imageSmoothingEnabled = false; g.drawImage(p, 0, 0); g.drawImage(p, 70, 126, 1, 312, 70, 126, 160, 312); g.drawImage(p, 236, 90, 3, 12, 230, 126, 9, 312); g.drawImage(p, 70, 126, 1, 312, 229, 126, 1, 312); return (board = c);
+  }
+  function paintWheel(g, now) {
+    var w = R.wheel, W = wheelPic(), P = art("WheelPointer"), e = now - w.t, k, jig = 0, m = mouse(), i; if (!W) return; if (w.st === "spin") { k = Math.min(1, e / w.ms); var z = 1 - Math.pow(1 - k, 3.2), old = w.a; w.a = w.from + (w.to - w.from) * z; jig = Math.min(1, (w.a - old) / 5) * Math.abs(Math.sin(w.a / 7)) * .35; if (k >= 1) { w.a = w.to % 360; w.st = "won"; w.t = now; var L = prizes(); w.text = L[w.win]; L[w.win][2](); } }
+    g.save(); g.fillStyle = "rgba(12,10,24,.88)"; g.fillRect(0, 0, 960, 474); g.imageSmoothingEnabled = false; g.save(); g.translate(WX + 213, WY + 213); g.rotate(w.a * Math.PI / 180); g.drawImage(W, -213, -213); g.restore(); if (P) { g.save(); g.translate(WX + 214, WY - 52 + 50); g.rotate(-jig); g.drawImage(P, -15, -50); g.restore(); }
+    g.drawImage(boardPic(), BX, BY); var C_ = chances(), L2 = prizes(); for (i = 0; i < 6; i++) { var y = BY + 134 + i * 50, hit = w.st === "won" && w.win === i; if (hit) { g.fillStyle = "rgba(255,226,122," + (.12 + .12 * Math.sin(now / 130)) + ")"; g.fillRect(BX + 19, y + 1, 211, 44); } fitWord(g, L2[i][0], BX + 72, y + 22, 19, L2[i][1], 154, "left"); word(g, (C_[i] < 10 ? C_[i].toFixed(1) : Math.round(C_[i])) + "%", BX + 72, y + 39, 14, "#b9a79c", "left"); if (hit) { var f = art("WheelWin"); if (f) g.drawImage(f, BX + 17, y - 2, 216, 50); } }
+    g.textAlign = "center"; fitWord(g, "Cards to pick from, coins or luck", BX + 125, BY + 106, 15, "#cdb9ad", 190); word(g, "Spin " + Math.min(3, w.st === "spin" || w.n === 3 ? w.n : w.n + 1) + " of 3", 93, 250, 24, "#ffe27a"); plate(g, 18, 264, 150, 118); var cs = spinCost(), c$ = art("Cash_x1"), end = w.n >= 3; word(g, end ? "No spins" : "Costs", 93, 290, 17, "#c3c9e2"); if (end) word(g, "left", 93, 312, 17, "#c3c9e2"); else if (!w.n && w.st !== "spin") { word(g, "the item", 93, 312, 19, "#ffffff"); word(g, "from this map", 93, 331, 16, "#ffffff"); } else { word(g, "$" + cs, 93, 320, 30, cash() >= cs ? "#ffe27a" : "#ff7070"); }
+    if (c$) g.drawImage(fitTo(c$, 20), 40, 350); fitWord(g, String(Math.floor(cash())), 66, 366, 18, "#ffe27a", 90, "left"); var b = spinAt(), ok = canSpin(), on = ok && inside(m, b); if (!btnPics.spin) btnPics.spin = button(b.w, b.h, "Spin", null); g.globalAlpha = ok ? 1 : .4; g.drawImage(btnPics.spin, b.x, b.y - (on ? 3 : 0)); g.globalAlpha = 1; if (inside(m, exitAt()) && w.st !== "spin") { g.globalCompositeOperation = "lighter"; g.fillStyle = "rgba(255,255,255,.14)"; var x_ = exitAt(); g.fillRect(x_.x + 3, x_.y + 2, 58, 49); g.globalCompositeOperation = "source-over"; }
+    if (w.st === "won") { var s = Math.min(1, (now - w.t) / 220), big = Math.round(44 * (1.5 - .5 * s)); g.globalAlpha = s; word(g, w.win === 5 ? "Nothing this time" : w.text[0] + "!", WX + 213, WY + 226, big, w.text[1]); if ([0, 2, 4].indexOf(w.win) !== -1) word(g, "It waits for you when you leave", WX + 213, WY + 256, 18, "#ffffff"); }
+    g.restore();
+  }
+
 
   /* ================= IdleOn's own effect sprites: "set:animation" ================= */
   var fxs = {};
@@ -1127,7 +1254,8 @@ if (rel("quick") && R.dashed) { if (R.quickOf !== R.dashed && now - R.dashed < 2
   var plays = []; function play(key, a, b, x, y, k, o) { if (plays.length < 40) plays.push(Object.assign({ f: piece(key, a, b), x: x, y: y, k: k, t: Date.now(), ms: 55 }, o)); }
   function hitAt(s, x, y) { var p = FR[s.look]; if (p && p.length > 2) play(s.look, p[2], p[3], x, y, s.k); else puff(x, y); }
   function burst(x, y, rad) { play("263:Nuke", 0, 11, x, y, clamp(Math.round(rad / 14) / 2, 1.5, 5), { ms: 45 }); }
-  function ember(q) { play("199:10", 11, 18, at(q).x, at(q).y + 2, 1, { foot: true, ms: 60 }); }
+  function tall(q) { return (q.big ? 215 : Math.max(26, (face_(q.key) || { height: 18 }).height * (Math.abs(num(q.a.realScaleY)) || 2))); }
+  function ember(q) { var f = piece("199:10", 11, 18)[3]; play("199:10", 11, 18, at(q).x, at(q).y + 2, clamp(tall(q) * 1.25 / f.height, .25, 8), { foot: true, ms: 60, on: q }); }  /* the fire is as big as who burns, and stays on them */
   /* what a mob drops in IdleOn is what it throws here */
 function dropOf(key) { return "item:" + { carrotO: "Jungle3", poopBig: "Sewers1b", acorn: "TreeInterior2", crabcake: "DesertA3b" }[key]; }
 
@@ -1315,10 +1443,10 @@ function dropOf(key) { return "item:" + { carrotO: "Jungle3", poopBig: "Sewers1b
       if (now < s.wait) return; var F = flying(s.look), t = now - s.t, c = F[Math.floor(t / 80) % F.length], floor_ = s.ground !== undefined, y = floor_ ? s.y + 22 : s.y, fade = clamp((s.life - t) / 220, 0, 1), turn = s.spin ? t / 1000 * s.spin * (s.vx < 0 ? -1 : 1) : /^(8:30|8:20)$/.test(s.look) ? Math.atan2(s.vy, s.vx) - .7 : 0, o = { flip: !s.spin && s.vx < 0 && !turn, turn: turn, foot: floor_ && !s.spin };
       if (floor_ && s.spin) y = s.y + 22 - c.height * s.k / 2; s.tr = s.tr || []; if (!s.tl || now - s.tl > 45) { s.tl = now; s.tr.push([s.x, y]); if (s.tr.length > 3) s.tr.shift(); }
       s.tr.forEach(function (q, i) { o.a = .13 * (i + 1) * fade; stamp(g, c, q[0], q[1], s.k, o); }); o.a = fade; stamp(g, c, s.x, y, s.k * Math.min(1, .5 + t / 160), o); });
-    plays = plays.filter(function (q) { var n = Math.floor((now - q.t) / q.ms); if (n < 0) return true; if (n >= q.f.length) return false; stamp(g, q.f[n], q.x, q.y, q.k, { foot: q.foot, flip: q.flip }); return true; });
+    plays = plays.filter(function (q) { var n = Math.floor((now - q.t) / q.ms); if (n < 0) return true; if (n >= q.f.length) return false; if (q.on && alive(q.on)) { q.x = at(q.on).x; q.y = at(q.on).y + 2; } stamp(g, q.f[n], q.x, q.y, q.k, { foot: q.foot, flip: q.flip }); return true; });
     each(function (q) { if (q.toy) paintFroge(g, q, now); if (q.run && now > (q.run.pf || 0)) { q.run.pf = now + 140; puff(at(q).x - q.run.d * 16, at(q).y - 10); } if (q.stun > now) { var S_ = piece("479:4", 0, 3); stamp(g, S_[Math.floor(now / 110) % 4], at(q).x, at(q).y - (q.big ? 205 : 58), 1); } });
     Object.keys(R.mobs).forEach(function (i) { var q = R.mobs[i]; if (alive(q) && q.mark > now && !q.hidden) { var h = q.big ? 215 : Math.max(46, num(G.MonsterDefinitionsGET.h[q.key].h.HeightOfMonster) * 2); stamp(g, fx("199:8").f[0], at(q).x, at(q).y - h - 16 - Math.abs(Math.sin(now / 70)) * 5, 2); } });
-    paintLoot(g, now); paintCombos(g, now); paintDash(g, now); if (R.event) paintEvent(g, now);
+    paintLoot(g, now); paintCombos(g, now); if (R.event) paintEvent(g, now); else if (R.kind === "shop" && R.stall && R.state === "clear") glow(g, R.stall.x, R.stall.y, "#ffcf5c", now, .7); paintDash(g, now);
     gains = gains.filter(function (h) { var e = (now - h.t) / 900, p = pc(); if (e >= 1) return false; g.globalAlpha = Math.min(1, 2 - 2 * e); word(g, h.s || "+" + (h.n < 10 && Math.round(h.n * 10) % 10 ? h.n.toFixed(1) : Math.round(h.n)), p.x + 26, p.y - 62 - 30 * e, 22, h.c || "#6dff94"); g.globalAlpha = 1; return true; });
     puffs = puffs.filter(function (s) { var n = Math.floor((now - s.t) / 60), l = fx("199:4").f; if (n >= l.length) return false; stamp(g, l[n], s.x, s.y, 1.5); return true; }); g.restore();
     var q = R.boss; if (q && (alive(q) || now < R.coming)) { R.show = R.show === undefined ? health(q) : R.show + (health(q) - R.show) * .15; g.fillStyle = "#17131f"; g.fillRect(257, 68, 446, 22); g.fillStyle = "#8d90a0"; g.fillRect(259, 70, 442, 18); g.fillStyle = "#2a2533"; g.fillRect(261, 72, 438, 14); g.fillStyle = q.mad ? "#e0602a" : "#d8404e"; var bw = Math.round(438 * clamp(R.show / q.max, 0, 1)); g.fillRect(261, 72, bw, 14); g.fillStyle = q.mad ? "#ffb14a" : "#ff7a7a"; g.fillRect(261, 72, bw, 6); word(g, title(q.key), 480, 66, 22, "#ffffff"); }
@@ -1326,10 +1454,10 @@ function dropOf(key) { return "item:" + { carrotO: "Jungle3", poopBig: "Sewers1b
     if (R.state === "over") {
       var e = now - R.over; g.fillStyle = "rgba(12,8,22," + Math.min(.8, e / 900) + ")"; g.fillRect(0, 0, 960, 540); g.imageSmoothingEnabled = false; var L = fx(R.won ? "263:Victory" : "263:Defeat").f, n = Math.min(L.length - 1 - (R.won ? 0 : 5), Math.floor(Math.max(0, e - 500) / 90)); stamp(g, L[n], 480, 200, 3);
       if (e > 1800) { word(g, (R.won ? "All three worlds are beaten! " : "You got to " + WORLDS[R.world].name + ", map " + (R.step + 1) + ". ") + R.kills + " mobs in " + Math.floor((R.over - R.t0) / 60000) + ":" + ("0" + Math.floor((R.over - R.t0) / 1000) % 60).slice(-2) + " minutes.", 480, 300, 26, "#ffffff"); word(g, "+" + num(R.earned) + " Flurbos. You have " + store().flurbo + " to spend on better classes.", 480, 366, 22, "#ffe27a"); word(g, "This was run " + num(R.stats && R.stats.runs) + ". Choose your next class in a moment.", 480, 334, 20, "#c3c7d4"); } return; }
-    say(g, now); if (R.book) paintBook(g); else if (R.talk && R.event) paintTalk(g, now); else if (R.route) paintRoute(g); else paintButtons(g);
+    say(g, now); if (R.book) paintBook(g); else if (R.talk && R.event) paintTalk(g, now); else if (R.route) paintRoute(g); else if (R.wheel) paintWheel(g, now); else { paintTut(g, now); paintButtons(g); }
   }
   function say(g, now) {
-    if (banner) { var e = now - banner.t; if (e > 2600) banner = null; else { g.globalAlpha = clamp(Math.min(e / 200, (2600 - e) / 400), 0, 1); word(g, banner.text, 480, 196, 44, "#ffffff"); if (banner.sub) word(g, banner.sub, 480, 228, 22, "#ffe27a"); g.globalAlpha = 1; } }
+    if (banner) { var e = now - banner.t; if (e < 0) e = 0; if (e > 2600) banner = null; else { g.globalAlpha = clamp(Math.min(e / 200, (2600 - e) / 400), 0, 1); word(g, banner.text, 480, 196, 44, "#ffffff"); if (banner.sub) word(g, banner.sub, 480, 228, 22, "#ffe27a"); g.globalAlpha = 1; } }
     if (note) { e = now - note.t; if (e > note.ms) note = null; else if (e > 0) word(g, note.text, 480, R && R.state === "clear" ? 408 : 458, 22, "#ffffff"); }
   }
   /* the character screen shows the three classes; this only adds the headline */
@@ -1353,10 +1481,14 @@ function dropOf(key) { return "item:" + { carrotO: "Jungle3", poopBig: "Sewers1b
     if (!air.cv) { air.cv = cv(960, 540); air.g = air.cv.getContext("2d"); air.cv.style.cssText = "position:fixed;pointer-events:none;z-index:5"; } var home = document.fullscreenElement && document.fullscreenElement !== c ? document.fullscreenElement : document.body; if (air.cv.parentNode !== home) home.appendChild(air.cv);
     var s = air.cv.style; s.left = r.left + (r.width - 960 * k) / 2 + "px"; s.top = r.top + (r.height - 540 * k) / 2 + "px"; s.width = 960 * k + "px"; s.height = 540 * k + "px"; if (air.res !== res) { air.res = res; air.cv.width = 960 * res; air.cv.height = 540 * res; air.g.setTransform(res, 0, 0, res, 0, 0); }
   }
+  function curtain(g) {  /* until everything is in its place, nobody sees the map as IdleOn made it */
+    if (!R || R.state === "over") return; var now = Date.now(), e = now - num(R.moved), a = R.state === "travel" ? e > 9000 ? 0 : clamp(e / 220, 0, 1) : clamp(1 - (now - num(R.came) - 240) / 320, 0, 1); if (a <= 0) return; g.save(); g.globalAlpha = a; g.fillStyle = "#0c0a18"; g.fillRect(0, 0, 960, 540);
+    if (e > 350 && R.at) { g.globalAlpha = a * clamp((e - 350) / 250, 0, 1); word(g, R.kind === "event" ? "???" : R.kind === "shop" ? "The shop" : String(G.CustomLists.h.MapDispName[R.at[0]]).replace(/_/g, " "), 480, 262, 40, "#ffffff"); word(g, WORLDS[R.world].name + "  " + ((R.kind === "boss" ? ROOMS : R.step) + 1) + "/" + (ROOMS + 1), 480, 294, 20, "#aab8ea"); } g.restore();
+  }
   function draw() {
     var need = R || note || banner || puffs.length || choosing(); if (!need) { if (air.cv) air.cv.style.display = "none"; return; }
-    var hide = menuOpen() && !(R && R.state === "over") || E.scene.ID === 10 && !choosing(); if (hide) { if (air.cv) air.cv.style.display = "none"; return; } onTop(); air.cv.style.display = "block";
-    paint(air.g);
+    var hide = menuOpen() && !(R && /over|travel/.test(R.state)) || E.scene.ID === 10 && !choosing(); if (hide) { if (air.cv) air.cv.style.display = "none"; return; } onTop(); air.cv.style.display = "block";
+    paint(air.g); curtain(air.g);
   }
 
   /* ================= hooks into the game ================= */
@@ -1364,7 +1496,7 @@ function dropOf(key) { return "item:" + { carrotO: "Jungle3", poopBig: "Sewers1b
   function wrap() {
     A345._customBlock_Dungon = (function (old) { return function () { if (!R || R.gone) return old.apply(this, arguments); var h = G.DNSM.h; if (!h.dmgCritSpdUVAL) { vals = vals || { dmgCritSpdUVAL: smap({}), blockStackVAL: 0, sneakCRVAL: 0, skillingDmgVAL: 0 }; Object.keys(vals).forEach(function (k) { if (h[k] === undefined) h[k] = vals[k]; }); } return 1.5; }; })(A345._customBlock_Dungon);  /* 1.5: dungeon rules, but none of the real dungeons */
     A345._customBlock_DungeonStat = (function (old) { return function (n) { if (R) A345._customBlock_Dungon(); var v = old.apply(this, arguments); return R && R.cls ? n === "HP" ? Math.max(5, Math.round((v + R.cls.hp + 5 * R.world + (R.boon ? R.boon.hp : 0) + (rel("grow") ? num(R.grown) : 0)) * (R.boon ? R.boon.part : 1))) : n === "MP" ? staMax() : n === "CRITCHANCE" ? v + own("LUCK") : n === "DMG" ? v * R.cls.might * (R.boon ? R.boon.dmg : 1) * relicDmg() : n === "cash" ? v * (1 + own("CASH") / 100) : v : v; }; })(A345._customBlock_DungeonStat);
-    A345._customBlock_DungeonCalc = (function (old) { return function (n) { return R && n === "TraitBonus" ? 0 : R && n === "NpcShopCost" ? num(arguments[1]) > 2 && num(arguments[1]) < 6 ? relicCost() : Math.round(old.apply(this, arguments) * PRICE[arguments[1]] * [1, 2.6, 4.5][R.world]) : old.apply(this, arguments); }; })(A345._customBlock_DungeonCalc);
+    A345._customBlock_DungeonCalc = (function (old) { return function (n) { return R && n === "TraitBonus" ? 0 : R && n === "NpcShopCost" ? num(arguments[1]) > 2 && num(arguments[1]) < 6 ? relicCost(num(arguments[1])) : Math.round(old.apply(this, arguments) * PRICE[arguments[1]] * [1, 2.6, 4.5][R.world]) : old.apply(this, arguments); }; })(A345._customBlock_DungeonCalc);
     A266._customBlock_CardBonusREAL = (function (old) { return function (n) { return R && (n >= 61 && n <= 74 || n === 86) ? 0 : old.apply(this, arguments); }; })(A266._customBlock_CardBonusREAL);
     A266._customBlock_EtcBonuses = (function (old) { return function (n) { return R && num(n) >= 31 && num(n) <= 41 ? 0 : old.apply(this, arguments); }; })(A266._customBlock_EtcBonuses);
     A12._customBlock_TotalStats = (function (old) { return function (n) { if (!R || R.gone || !(n in COUNTED)) return old.apply(this, arguments); return own(n); }; })(A12._customBlock_TotalStats);
@@ -1397,7 +1529,7 @@ function dropOf(key) { return "item:" + { carrotO: "Jungle3", poopBig: "Sewers1b
     var act = owner("_customBlock_ActionBlock"); act._customBlock_ActionBlock = (function (old) { return function (n) { if (R && n === "anyBasicAttack") R.swing = Date.now(); return old.apply(this, arguments); }; })(act._customBlock_ActionBlock);
     Object.keys(C).forEach(function (k) { var p = C[k] && C[k].prototype; if (p && Object.prototype.hasOwnProperty.call(p, "_customEvent_TalkToNPC")) p._customEvent_TalkToNPC = (function (old) { return function () { if (R) return; return old.apply(this, arguments); }; })(p._customEvent_TalkToNPC); });  /* nobody in a map sells you another class */
     wrapImages();
-    A124._customBlock_CreateDmgPixel = hitHook(A124._customBlock_CreateDmgPixel); deafPortals(); wrapBars(); safeTravel();
+    A124._customBlock_CreateDmgPixel = hitHook(A124._customBlock_CreateDmgPixel); deafPortals(); wrapBars(); safeTravel(); steady();
   }
   function stay() { var a = player(), M = G.PlayerMoveMaps, u = user(); if (!a) return; M[0].h[u] = 0; M[1].h[u] = 0; }
   /* only what was found in this run counts */
@@ -1410,16 +1542,17 @@ function dropOf(key) { return "item:" + { carrotO: "Jungle3", poopBig: "Sewers1b
 
   /* the portals of a map lead nowhere in a run: they are gone, with the little arrows above them, and clicks there do nothing */
   function noPortals() {
-    [47, 112].forEach(function (t) { (S.getActorsOfType(S.getActorType(t)) || []).forEach(function (a) { if (a && !a.dead && !a.recycled && (t === 47 || a.getAnimation() === "Silver")) a.disableActorDrawing(); }); });
+    [47, 112].forEach(function (t) { (S.getActorsOfType(S.getActorType(t)) || []).forEach(function (a) { if (a && !a.dead && !a.recycled && (t === 47 || a.getAnimation() === "Silver")) a.disableActorDrawing(); }); }); cleanRoom();
+    var B = (S.getActorsOfType(S.getActorType(29)) || [])[0]; B = B && B.behaviors.getBehavior("ActorEvents_29") || {}; (B._ImgInstList || []).forEach(function (l) { (l && l.length !== undefined ? l : []).forEach(function (im) { var q = im && (im.img || im); if (q && q.set_visible) q.set_visible(false); }); });  /* how many kills the door still wants */
   }
   function deafPortals() { Object.keys(C).forEach(function (k) { var p = C[k] && C[k].prototype; if (p && k.indexOf("scripts.") === 0) Object.keys(p).forEach(function (f) { if (/^_event_Portal\d*$/.test(f) && typeof p[f] === "function") p[f] = (function (old) { return function () { if (R && !R.gone) return; return old.apply(this, arguments); }; })(p[f]); }); }); }
   function update() {
-    if (!ready) return; var scene = E.scene && E.scene.ID; volume(scene); if (R && scene !== 10) try { noPortals(); } catch (e) { /* the map is just being changed */ } if (!R) { if (scene === 20) skipTutorial(); if (choosing()) tidy(); draw(); return; }
+    if (!ready) return; tick(); var scene = E.scene && E.scene.ID; volume(scene); if (R && scene !== 10) try { noPortals(); } catch (e) { /* the map is just being changed */ } if (!R) { if (scene === 20) skipTutorial(); if (choosing()) tidy(); draw(); return; }
     if (scene === 10 && R.inside && R.state !== "over") { R = null; location.reload(); return; }
     if (R.state === "travel") { try { hideTop(); } catch (e) {} if (!hopping && player() && !(E.isTransitioning && E.isTransitioning()) && scene === S.getIDForScene(G.CustomLists.h.MapName[R.at[0]]) && G.PixelHelperActor[9] && num(S.getValueForScene(G.SceneEvents_n, "_NumberOfNodes")) >= 0 && Date.now() - R.moved > 1700) arrive(); }
     else if (R.state !== "over") { for (var x = 0; x < G.Exp0.length; x++) G.Exp0[x] = 0;  /* nobody levels up in a run */
       if (R.kind === "shop" && (num(G.MenuType) > 6 || num(G.MenuType) < 1 && num(G.MenuType2) !== 0 || num(G.MenuType) === 1 && num(G.MenuType2) !== 0)) { G.MenuType = 0; G.MenuType2 = 0; }  /* the chest, the forge and the rest of a town stay shut: only the shop is open */
-      if (R.state === "ready" || R.state === "fight" || R.kind === "event") quiet(); if (!R.sweep || Date.now() - R.sweep > 700) { R.sweep = Date.now(); noGifts(); } if (G.PlayerHP <= 0 && R.cls && Date.now() - R.moved > 3000) { finish(false); } else { if (R.cls && num(G.CharacterClass) !== R.cls.id) G.CharacterClass = R.cls.id; swingTurn(); hideTop(); askTick(); shopTick(); dashTick(); relicTick(); comboTick(); director(); } }
+      if (R.state === "ready" || R.state === "fight" || R.kind === "event") quiet(); if (!R.sweep || Date.now() - R.sweep > 700) { R.sweep = Date.now(); noGifts(); } if (G.PlayerHP <= 0 && R.cls && Date.now() - R.moved > 3000) { finish(false); } else { if (R.cls && num(G.CharacterClass) !== R.cls.id) G.CharacterClass = R.cls.id; swingTurn(); hideTop(); askTick(); shopTick(); dashTick(); relicTick(); comboTick(); tutTick(); director(); } }
     draw();
   }
 
