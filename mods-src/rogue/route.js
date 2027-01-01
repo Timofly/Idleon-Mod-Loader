@@ -8,7 +8,7 @@
     { name: "Extreme", c: "#ff5d68", hp: 1.9, dmg: 1.6, cash: 2.5, gap: .8, least: "Rare or better" }
   ];
   var ODDS = [[50, 40, 10, 0], [46, 38, 16, 0], [34, 38, 22, 6], [24, 36, 28, 12], [16, 32, 32, 20]];  /* how often each comes up on map 1 to 5 of a world */
-  var TWIST = { swarm: "Swarm: more mobs per wave", fury: "Furious: attacks come faster", thick: "Thick skin: 40% more health", long: "One extra wave", gold: "Gold rush: double cash" };
+  var TWIST = { swarm: "Swarm: more mobs per wave", fury: "Furious: attacks come faster", thick: "Thick skin: 40% more health", long: "One extra wave", gold: "Gold rush: double cash", horde: "Horde: twice the mobs, twice the cash" };
   var PRIZE = { attack: "Attack or upgrade", weapon: "Weapon", gear: "Armor or jewelry", item: "RNG item" };
   var RARE = ["#d5d8e2", "#58e0a0", "#54c4ff", "#c98bff", "#ffb347"];
   /* the picture behind each map and its platforms: [background, platforms, x of the ground, y of the ground] */
@@ -30,14 +30,15 @@
         if (d === 3 || d === 2 && Math.random() < .5) w.twist = pick(w.kind === "tough" ? ["swarm", "fury", "thick"] : ["swarm", "fury", "thick", "long"]); else if (Math.random() < .09) w.twist = "gold"; ways.push(w);
       }
     }
+    if (has_t("horde") && !n.shop && !n.boss) ways.forEach(function (w) { if (w.kind === "map" && !w.twist && Math.random() < .22) w.twist = "horde"; });
     if (!n.shop && !n.boss) eventWay(ways, n); R.ways = ways; R.route = null; R.stop = n;
   }
   function take(w) {  /* off we go */
-    var n = R.stop; if (n.w !== R.world) { R.world = n.w; R.rerolls = 1; } R.step = n.s; R.log = R.log || []; go(w);
+    var n = R.stop; if (n.w !== R.world) { R.world = n.w; R.rerolls = rolls(); } R.step = n.s; R.log = R.log || []; go(w);
   }
   function hardness() {
     var w = R.way, D = DIFF[w.d], X = RUNS[R.diff], s = w.kind === "map" || w.kind === "tough" ? R.step : 0, k = w.twist;
-    R.f = w.kind === "boss" ? { hp: w.d === 3 ? 1.6 : 1, dmg: w.d === 3 ? 1.4 : 1, cash: w.d === 3 ? 2 : 1, gap: w.d === 3 ? .8 : 1 } : { hp: (w.kind === "tough" ? Math.sqrt(D.hp) : D.hp) * (1 + .2 * s) * (k === "thick" ? 1.4 : 1) * (k === "swarm" ? .85 : 1), dmg: (w.kind === "tough" ? Math.sqrt(D.dmg) : D.dmg) * (1 + .06 * s), cash: D.cash * (k === "gold" ? 2 : 1), gap: D.gap * (k === "fury" ? .55 : 1) };
+    R.f = w.kind === "boss" ? { hp: w.d === 3 ? 1.6 : 1, dmg: w.d === 3 ? 1.4 : 1, cash: w.d === 3 ? 2 : 1, gap: w.d === 3 ? .8 : 1 } : { hp: (w.kind === "tough" ? Math.sqrt(D.hp) : D.hp) * (1 + .2 * s) * (k === "thick" ? 1.4 : 1) * (k === "swarm" ? .85 : k === "horde" ? .75 : 1) * (R.bounty ? 1.4 : 1), dmg: (w.kind === "tough" ? Math.sqrt(D.dmg) : D.dmg) * (1 + .06 * s), cash: D.cash * (k === "gold" ? 2 : 1), gap: D.gap * (k === "fury" ? .55 : 1) };
     R.f.hp = Math.min(3, R.f.hp) * X.hp; R.f.dmg *= X.dmg; R.f.gap *= X.gap; tables();
   }
 
@@ -108,13 +109,13 @@
   var btnPics = {};
   function buttons() {
     if (!R || !R.cls || R.state !== "clear" || R.ask || R.route || R.shop || R.talk || R.wheel || menuOpen() || !R.ways || Date.now() - R.free < 700) return [];
-    var l = []; if (R.prizes.length) l.push({ t: R.prizes.length > 1 ? "Take your items (" + R.prizes.length + ")" : R.prizes[0].text, w: 206, pic: "item", r: best(), f: takePrize }); if (mapPrize()) { if (!rel("breather") && num(G.PlayerHP) < maxHP() - .01) l.push({ t: "Full heal instead", w: 182, f: healInstead, pic: "heal" }); l.push({ t: "Wheel instead", w: 168, f: openWheel, pic: "wheel" }); } if (R.event && !R.event.done) l.push({ t: R.event.e.who === "Giftmas_Blobulyte" ? "Look at the present" : "Talk to " + calledName(R.event.e), w: 270, pic: "talk", f: openTalk }); if (R.kind === "shop") l.push({ t: "Open the shop", w: 190, pic: "cash", f: shop }); l.push({ t: "Choose where to go next", w: 262, pic: "go", f: openRoute });
+    if (R.jobAsk || (R.swaps || []).length) return []; var l = []; if (R.choose) l.push({ t: R.choose.length > 1 ? "Choose your new class" : "Your class grows", w: 260, pic: "job", f: function () { R.jobAsk = Date.now(); } }); if (R.prizes.length) l.push({ t: R.prizes.length > 1 ? "Take your items (" + R.prizes.length + ")" : R.prizes[0].text, w: 206, pic: "item", r: best(), f: takePrize }); if (mapPrize()) { if (!rel("breather") && num(G.PlayerHP) < maxHP() - .01) l.push({ t: "Full heal instead", w: 182, f: healInstead, pic: "heal" }); l.push({ t: R.goldWheel ? "Golden wheel" : "Wheel instead", w: 168, f: openWheel, pic: "wheel" }); } if (R.event && !R.event.done) l.push({ t: R.event.e.who === "Giftmas_Blobulyte" ? "Look at the present" : "Talk to " + calledName(R.event.e), w: 270, pic: "talk", f: openTalk }); if (R.kind === "shop") l.push({ t: "Open the shop", w: 190, pic: "cash", f: shop }); if (!R.choose) l.push({ t: "Choose where to go next", w: 262, pic: "go", f: openRoute });
     var all = l.reduce(function (a, b) { return a + b.w + 14; }, -14), x = 480 - all / 2; l.forEach(function (b) { b.x = Math.round(x); b.y = 422; b.h = 42; x += b.w + 14; }); return l;
   }
   function takePrize() { var q = R.prizes[0]; askCards(q.ids, function (id) { R.free = 0; if (id === null) return; gained(id); R.prizes = R.prizes.filter(function (p) { return p !== q; }); }); if (q.way) R.ask.prize = q; }
   function paintButtons(g) {
     var m = mouse(), now = Date.now(); buttons().forEach(function (b, i) {
-      var key = b.t + b.w + (b.r === undefined ? "" : b.r); if (!btnPics[key]) btnPics[key] = button(b.w, b.h, b.t, b.pic === "item" ? art("DungRNG" + b.r + "_x1") : b.pic === "heal" ? art("DungItems0") : b.pic === "wheel" ? art("Wheel") : b.pic === "cash" ? art("Cash_x1") : b.pic === "talk" ? person(R.event.e.who).f[0] : art("CaveSkull"), b.r === undefined ? null : RARE[b.r]); var on = m.x > b.x && m.x < b.x + b.w && m.y > b.y && m.y < b.y + b.h, y = b.y - (on ? 3 : 0) - (!i && !on ? Math.round(Math.max(0, Math.sin(now / 260)) * 3) : 0); g.imageSmoothingEnabled = false; g.drawImage(btnPics[key], b.x, y); if (on) { g.fillStyle = "rgba(255,255,255,.22)"; g.fillRect(b.x + 3, y + 3, b.w - 6, b.h - 10); } });
+      var key = b.t + b.w + (b.r === undefined ? "" : b.r); if (!btnPics[key]) btnPics[key] = button(b.w, b.h, b.t, b.pic === "item" ? art("DungRNG" + b.r + "_x1") : b.pic === "heal" ? art("DungItems0") : b.pic === "wheel" ? art(R.goldWheel ? "EventWheel_1" : "Wheel") : b.pic === "job" ? art("ClassIcons" + kin()[R.choose[0]].id) : b.pic === "cash" ? art("Cash_x1") : b.pic === "talk" ? person(R.event.e.who).f[0] : art("CaveSkull"), b.r === undefined ? null : RARE[b.r]); var on = m.x > b.x && m.x < b.x + b.w && m.y > b.y && m.y < b.y + b.h, y = b.y - (on ? 3 : 0) - (!i && !on ? Math.round(Math.max(0, Math.sin(now / 260)) * 3) : 0); g.imageSmoothingEnabled = false; g.drawImage(btnPics[key], b.x, y); if (on) { g.fillStyle = "rgba(255,255,255,.22)"; g.fillRect(b.x + 3, y + 3, b.w - 6, b.h - 10); } });
   }
   function mouse() { return { x: num(S.getMouseX()), y: num(S.getMouseY()) }; }
   /* where a click really was; the game itself only knows the place of the last frame */
@@ -138,7 +139,9 @@
         if (m.x > 6 && m.x < 110 && m.y > 44 && m.y < 76 && !R.route) { if (eat(e)) R.book = true; return; }
         if (R.ask) { if (R.ask.open && R.ask.prize && R.rerolls > 0 && inside(m, rerollAt()) && eat(e)) reroll(); return; }
         if (R.state === "fight" && again_(m)) { eat(e); return; }
-        if (R.tut && R.tut.n < 5 && inside(m, skipAt())) { if (eat(e)) { note = null; R.tut.n = 5; R.tut.ok = 1; } return; }
+        if (R.tut) { if (inside(m, skipAt()) || inside(m, nextAt())) { if (eat(e)) tutClick(m); return; } }
+        if (R.jobAsk && R.choose) { if (m.y > 474) return; if (eat(e)) jobClick(m); return; }
+        if ((R.swaps || []).length && R.state === "clear") { if (m.y > 474) return; if (eat(e) && Date.now() > R.free) swapClick(m); return; }
         if (R.wheel) { if (m.y > 474) return; if (eat(e)) wheelClick(m); return; }
         if (R.talk) { if (m.y > 474) return; if (eat(e)) talkClick(m); return; }
         if (R.state !== "clear" || R.shop) return; if (R.event && !R.route && !R.event.done && onPerson(m)) { if (eat(e)) openTalk(); return; }
@@ -146,5 +149,6 @@
         if (!eat(e)) return; if (hit) hit.f(); else if (m.x > 904 && m.y < 58) { R.route = null; R.free = 0; } else if (R.route.over >= 0 && Date.now() - R.route.t > 350) take(R.ways[R.route.over]);
       } catch (x) { fail(x); }
     }
+    ["pointerup", "mouseup"].forEach(function (n) { window.addEventListener(n, function (e) { if (!R && ready && choosing() && here()) { var m = spot(e); if (tree || Date.now() - treeClick.t < 300 || inside(m, treeAt()) || inside(m, { x: PX, y: PY, w: PW, h: PH })) e.stopImmediatePropagation(); } }, true); });  /* or the character behind it gets chosen */
     ["pointerdown", "mousedown", "click"].forEach(function (n) { window.addEventListener(n, on, true); });
   }

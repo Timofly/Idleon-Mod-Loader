@@ -1,6 +1,6 @@
 // @name        IdleOn Roguelike
 // @description IdleOn as a roguelike: pick a class, start with nothing, clear real maps with your real character, choose your way between easy and extreme maps, take an item after each, spend your cash in the shop, beat three bosses. The character screen shows the three classes: choose one and press PLAY.
-// @version     0.9.1
+// @version     0.10.0
 // @author      Timofly & Claude lol
 /* Runs inside IdleOn on IdleOn's own dungeon rules (own health, damage, item cards). Everything on screen is read from your running game.
    Your own characters are never loaded: the game only gets three fresh ones, and nothing they do is saved. Untick the mod to play your own. Font: Jersey 15, SIL Open Font License. */
@@ -128,7 +128,7 @@
     for (i = 0; i < G.InventoryOrder.length; i++) if (G.InventoryOrder[i] !== "LockedInvSpace") { G.InventoryOrder[i] = "Blank"; G.ItemQuantity[i] = 0; }
     for (i = 0; i < G.SkillLevels.length; i++) G.SkillLevels[i] = 0; G.AttackLoadout.forEach(function (l) { for (var j = 0; j < l.length; j++) l[j] = "Null"; });
     G.DungUpg[0] = G.DungUpg[0].map(function () { return 0; }); [1, 3, 4, 5].forEach(function (k) { G.DungUpg[k] = G.DungUpg[k].map(function () { return 0; }); }); G.DungUpg[2] = G.DungUpg[2].map(function () { return -1; });
-    G.DungItems = smap({}); G.BuffsActive = []; G.PlayerAutoMoveTOGGLE = 0; G.OptionsList[1] = 0; vals = null; tables(); makeCards(); R.pick = cls; go({ m: pick(WORLDS[0].maps.slice(0, 2)), kind: "map", d: 0, prize: "weapon", twist: null });
+    G.DungItems = smap({}); G.BuffsActive = []; G.PlayerAutoMoveTOGGLE = 0; G.OptionsList[1] = 0; vals = null; tables(); makeCards(); if (has_t("bank")) R.cash = 60; R.pick = cls; go({ m: pick(WORLDS[0].maps.slice(0, 2)), kind: "map", d: 0, prize: "weapon", twist: null });
   }
   var TELL = { POWER_STRIKE: "A heavy slash forward.", WHIRL: "Swing your weapon around you and hit everything close.", BEAR_SWIPE: "A big ol' bear claw swipes everything in front of you.", AXE_HURL: "Throw an axe in an arc.", SHOCKWAVE_SLASH: "A slash that sends a shockwave forward.", DAGGERANG: "Throw a dagger which comes right back to you.", COMBUSTION: "Explode, and hit everything near you.", SERRATED_SWIPE: "Slash over and over.", KNIGHTLY_DISCIPLE: "A knight fights beside you and makes shockwaves.",
     PIERCING_ARROW: "An arrow that goes through mobs.", KUNG_FU_KICK: "Kick nearby mobs away from you.", HOMING_ARROWS: "Arrows fly up and find their mobs on their own.", MAGIC_SHORTBOW: "Magic bows shoot at your target and mobs near it.", "360_NOSCOPE": "Massive damage, split between all mobs you can see.", BEAR_TRAP: "Lay down traps that snap at whoever steps in.", SUPPRESSING_FIRE: "Fire off a spread of small cannonballs.", CANNONBALL: "A large cannonball that also explodes.", FIREBOMB: "Recklessly throw bombs around you.", WHALE_WALLOP: "Whales land on nearby mobs with a mega splash.", BALLISTA: "A giant ballista fires for you.",
@@ -149,7 +149,7 @@
   var hopping = false;
   function go(w) {
     var m = w.m; R.way = w; R.log.push({ w: R.world, i: w.kind === "boss" ? ROOMS : R.step, m: m, d: w.d, kind: w.kind }); R.prizes = []; R.ways = null; R.route = null;
-    R.room++; R.at = m; R.kind = w.kind; R.state = "travel"; R.waves = null; R.acts = []; R.shots = []; R.ask = null; R.mobs = {}; R.left = 0; R.extra = []; R.show = undefined; R.moved = Date.now(); R.boss = null; R.event = null; R.talk = false; R.tut = null; R.wheel = null; R.stall = null; if (R.dash) endDash();
+    R.room++; R.at = m; R.kind = w.kind; R.state = "travel"; R.waves = null; R.acts = []; R.shots = []; R.ask = null; R.mobs = {}; R.left = 0; R.extra = []; R.show = undefined; R.moved = Date.now(); R.boss = null; R.event = null; R.talk = false; R.tut = null; R.wheel = null; R.choose = null; R.jobAsk = 0; R.swaps = []; R.stall = null; if (R.dash) endDash();
     var name = G.CustomLists.h.MapName[m[0]], id = S.getIDForScene(name); R.goal = m[0]; if (R.inside) R.cash = cash(); R.shop = null; hopping = true; S.switchScene(id, S.createFadeOut(.3, 0), S.createFadeIn(.3, 0)); setTimeout(function () { hopping = false; }, 1200);
   }
   /* From one map to the next. An error in the middle of it would leave the game standing still for good: the picture stays half dark.
@@ -209,7 +209,7 @@ if (!R) throw e; trouble("opening the map", e);
 function quiet() { (G.MapMonstersList || []).forEach(function (a) { try { var m = mind(a); if (num(m._TempMonster) !== 1) hush(a, m); } catch (e) { /* not a mob */ } }); }
   function hush(a, m) { G.MonsterAlive[m._MonsterID] = 0; G.MonsterWillDie[m._MonsterID] = 1; G.MonsterRespawnTime[m._MonsterID + num(S.getValueForScene(G.SceneEvents_n, "_NumberOfEnemies")) | 0] = 9e8; a.disableActorDrawing(); a.setXVelocity(0); }
   function choose(c) {
-    R.cls = c; c = R.cls = made(c, roleOf(c)); G.CharacterClass = c.id; G.EquipmentOrder[0][1] = c.weapon; G.EquipmentQuantity[0][1] = 1; G.EquipmentMap[0][1] = noStats(); c.firsts.forEach(function (k) { learn(k); }); note = { text: "Press 1 to 6 for your attacks, and Shift to dash", t: Date.now() + 600, ms: 5000 };
+    R.base = c; R.jobs = roleAt(c) ? [roleAt(c)] : []; R.cls = c; c = R.cls = made(c, roleOf(c)); R.mine = R.jobs.length ? c.firsts.slice() : []; R.rerolls = rolls(); G.CharacterClass = c.id; G.EquipmentOrder[0][1] = c.weapon; G.EquipmentQuantity[0][1] = 1; G.EquipmentMap[0][1] = noStats(); c.firsts.forEach(function (k) { learn(k); }); note = { text: "Press 1 to 6 for your attacks, and Shift to dash", t: Date.now() + 600, ms: 5000 };
     G.PlayerHP = A345._customBlock_DungeonStat("HP");
   }
 
@@ -236,7 +236,7 @@ function quiet() { (G.MapMonstersList || []).forEach(function (a) { try { var m 
     var close = L.filter(function (q) { return q[1] > 150 && num(G.NodeX[q[0]]) < p.x + 560 && num(G.NodeLength[q[0]]) > p.x - 560 && Math.abs(footY(q[0]) - p.y) < 270; }), mine = L.filter(function (q) { return q[0] === here; })[0] || L[0], n = near || big || !close.length || Math.random() < .6 && mine[1] > 300 ? mine : pick(close), a = num(G.NodeX[n[0]]) + 30, b = num(G.NodeLength[n[0]]) - 60, x = between(a, Math.max(a + 1, b));
     a = Math.max(a, Math.min(p.x - 430, b - 40)); b = Math.min(b, Math.max(p.x + 430, a + 40)); x = between(a, Math.max(a + 1, b)); if (n[0] === here) { for (var g = 0; g < 12 && Math.abs(x - p.x) < 150 || g < 1; g++) x = between(a, Math.max(a + 1, b)); if (big) x = clamp(p.x + (p.x > (num(G.NodeX[n[0]]) + num(G.NodeLength[n[0]])) / 2 ? -330 : 330), a + 40, Math.max(a + 41, b - 40)); }
     G.DummyText3 = "none"; A124._customBlock_CreateMonster(key, n[0], Math.round(x)); var act = S.getLastCreatedActor(), m = mind(act), id = m._MonsterID; G.MonsterRespawnTime[id + num(S.getValueForScene(G.SceneEvents_n, "_NumberOfEnemies")) | 0] = -10; G.MonsterAlive[id] = 1; G.MonsterWillDie[id] = 0; var no = R.count = (R.count || 0) + 1; R.mobs[no] = { a: act, m: m, key: key, node: n[0], next: Date.now() + between(1500, 3500), big: big, y0: act.getY() }; var least = A345._customBlock_DungeonStat("DMG") / relicDmg() * Math.sqrt(RUNS[R.diff].hp) * (big ? 80 : R.kind === "tough" && key === R.at[1] ? 17 : [1.1, 1.4, 1.8, 2.3][R.way.d]); if (num(G.MonsterHP[id]) < least) { G.MonsterHP[id] = Math.round(least); m._MonsterHPtot = Math.round(least); }  /* mobs keep up a little, however strong you got */
-    R.mobs[no].full = num(G.MonsterHP[id]); if (big) { R.boss = R.mobs[no]; R.boss.max = num(G.MonsterHP[id]); } puff(x, footY(n[0]) - 24); try { sink(act); } catch (e) { /* the map stays as it is */ }
+    R.mobs[no].full = num(G.MonsterHP[id]); if (!near) special(R.mobs[no]); if (big) { R.boss = R.mobs[no]; R.boss.max = num(G.MonsterHP[id]); } puff(x, footY(n[0]) - 24); try { sink(act); } catch (e) { /* the map stays as it is */ }
   }
   /* the game renumbers its mobs whenever one dies: always ask for the number of right now */
   function idOf(q) { return num(q.m._MonsterID) | 0; }
@@ -249,21 +249,21 @@ function quiet() { (G.MapMonstersList || []).forEach(function (a) { try { var m 
   function cleared() {
     var last = R.kind === "boss" && R.world === 2; R.state = "clear"; R.acts = []; R.shots = []; R.safe = Date.now() + 9e7; banner = { text: "Map cleared!", sub: last ? "" : "Choose your reward", t: Date.now() };
     if (last) { pay((R.way.d === 3 ? 13 : 8) * 3 + 30); later(1800, function () { R.step++; finish(true); }); return; }
-    rest(); var w = R.way, got = pay(R.kind === "boss" ? (w.d === 3 ? 13 : 8) * (R.world + 1) : [1, 2, 3, 5][w.d] + R.world); R.prizes = [{ ids: offer(w), text: "Take your item", way: w }]; relicClear(); banner.sub = "+" + got + (got === 1 ? " Flurbo" : " Flurbos"); R.free = Date.now() + 300; makeWays();
+    rest(); var w = R.way; if (has_t("early") && !R.first) w = R.way = Object.assign({}, w, { r: 2 }); R.first = true; if (R.bounty) { money(R.bounty); spray(pc().x, pc().y, 14); note = { text: "Bounty paid: +$" + R.bounty, t: Date.now(), ms: 3000 }; R.bounty = 0; } R.goldWheel = has_t("wheel") > 0 && Math.random() < .25; if (R.kind === "boss") { var nj = nextJobs(); if (nj.length) R.choose = nj; } var got = pay(R.kind === "boss" ? (w.d === 3 ? 13 : 8) * (R.world + 1) : [1, 2, 3, 5][w.d] + R.world); R.prizes = [{ ids: offer(w), text: "Take your item", way: w }]; relicClear(); banner.sub = "+" + got + (got === 1 ? " Flurbo" : " Flurbos"); R.free = Date.now() + 300; makeWays();
   }
   /* the harder the way, the rarer the reward: common, uncommon, rare, epic, legendary */
   var CHANCE = [[[70, 25, 5, 0, 0], [54, 34, 11, 1, 0], [42, 37, 17, 4, 0]], [[60, 30, 9, 1, 0], [46, 36, 15, 3, 0], [34, 38, 21, 6, 1]], [[0, 64, 29, 6, 1], [0, 56, 33, 9, 2], [0, 46, 38, 13, 3]], [[0, 0, 72, 24, 4], [0, 0, 64, 29, 7], [0, 0, 54, 36, 10]]];
   function rarity(d, boss) { var l = boss ? d === 3 ? [0, 0, 0, 65, 35] : [0, 0, 55, 38, 7] : CHANCE[d][R.world]; return draws(rel("lucky") ? l.map(function (v, i) { return i < (boss ? 3 : 2) ? v : v * 1.5; }) : l); }
   var DULL = [2, 13, 47, 5, 8, 10, 14, 15, 17, 18, 19, 23, 25, 27, 32, 35, 36, 37, 38, 41, 43, 44];  /* dungeon items that make no sense outside of the real dungeon */
   function offer(way) {  /* three cards: at least two of the promised kind */
-    var out = [], T = G.CustomMaps.h.DungItems.h, c = R.cls, boss = way.kind === "boss";
+    var out = [], T = G.CustomMaps.h.DungItems.h, c = R.cls, boss = way.kind === "boss", grand = boss && has_t("grand");
     function gearOf(i) { return i >= 220 ? R.gear[i] : null; }
     function add(kind, r) {
       var l, id = R.gid; if (kind === "attack") { l = pool(r).filter(function (k) { return out.indexOf(IDS[k]) === -1; }); if (l.length) out.push(attackCard(pickAttack(l))); return; }
       if (kind === "item") { l = Object.keys(T).map(Number).filter(function (n) { return n < 48 && num(T[n][3]) === r && DULL.indexOf(n) === -1 && out.indexOf(n) === -1 && !(r > 2 && num(G.DungItems.h[n]) > 1); }); if (l.length) out.push(pick(l)); return; }
       if (gearCard(id, r, kind === "weapon") && !out.some(function (o) { var q = gearOf(o); return q && (q.key === R.gear[id].key || kind === "gear" && q.slot === R.gear[id].slot); })) { out.push(id); R.gid++; }
     }
-    var want = rel("choice") ? 4 : 3; for (var n = 0; out.length < want && n < 90; n++) add(n > 60 ? "item" : out.length < 2 && n < 40 ? way.prize || "item" : pick(["attack", "weapon", "gear", "item", "item"].filter(function (k) { return k !== way.prize; })), Math.min(4, (way.r === undefined ? rarity(way.d, boss) : way.r) + (n > 25 ? 1 : 0)));
+    var want = rel("choice") ? 4 : 3; for (var n = 0; out.length < want && n < 90; n++) add(n > 60 ? "item" : out.length < 2 && n < 40 ? way.prize || "item" : pick(["attack", "weapon", "gear", "item", "item"].filter(function (k) { return k !== way.prize; })), grand && out.length === want - 1 ? 4 : Math.min(4, (way.r === undefined ? rarity(way.d, boss) : way.r) + (n > 25 ? 1 : 0)));
     var both = ready2(); if (both.length && !boss && (way.prize === "attack" || out.some(function (o) { return o >= 100 && o < 133; }))) { if (out.length > 3) out.pop(); out.push(comboCard(pick(both))); }  /* one more card: two of your attacks in one */
     return out;
   }
@@ -289,7 +289,7 @@ function quiet() { (G.MapMonstersList || []).forEach(function (a) { try { var m 
   }
   function wear(g) { G.EquipmentOrder[0][g.slot] = g.key; G.EquipmentQuantity[0][g.slot] = 1; var s = noStats(); Object.keys(g.mods).forEach(function (k) { s.h[k] = g.mods[k]; }); if (g.r !== undefined) { R.worn = R.worn || {}; R.worn[g.slot] = g.r; } G.EquipmentMap[0][g.slot] = s; }
   function gained(id) { if (id >= 220) wear(R.gear[id]); else if (id >= 100 && !takeRelic(id) && !takeCombo(id)) { Object.keys(IDS).forEach(function (k) { if (IDS[k] === id) learn(k); }); }}
-  function rest() { G.PlayerHP = Math.min(A345._customBlock_DungeonStat("HP"), num(G.PlayerHP) + A345._customBlock_DungeonStat("HP") * (R.kind === "boss" || rel("breather") ? 1 : .35)); }
+  function rest() { G.PlayerHP = Math.min(A345._customBlock_DungeonStat("HP"), num(G.PlayerHP) + A345._customBlock_DungeonStat("HP") * (R.kind === "boss" || rel("breather") ? 1 : job("hands") ? .525 : .35)); }
   /* ---------- the shop: IdleOn's own dungeon shop, once in every world: in its town, right before the boss ----------
      the game keeps the cash in NONdummies[12] and how often each of the seven things was bought in [14] to [20] */
   var PRICE = [2.5, 1.5, 1.25, 2, 2, 1.75, 3], GROUPS = { 1: [0, 2, 4, 6], 2: [5, 3] };

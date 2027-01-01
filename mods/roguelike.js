@@ -1,6 +1,6 @@
 // @name        IdleOn Roguelike
 // @description IdleOn as a roguelike: pick a class, start with nothing, clear real maps with your real character, choose your way between easy and extreme maps, take an item after each, spend your cash in the shop, beat three bosses. The character screen shows the three classes: choose one and press PLAY.
-// @version     0.9.1
+// @version     0.10.0
 // @author      Timofly & Claude lol
 /* Runs inside IdleOn on IdleOn's own dungeon rules (own health, damage, item cards). Everything on screen is read from your running game.
    Your own characters are never loaded: the game only gets three fresh ones, and nothing they do is saved. Untick the mod to play your own. Font: Jersey 15, SIL Open Font License. */
@@ -128,7 +128,7 @@
     for (i = 0; i < G.InventoryOrder.length; i++) if (G.InventoryOrder[i] !== "LockedInvSpace") { G.InventoryOrder[i] = "Blank"; G.ItemQuantity[i] = 0; }
     for (i = 0; i < G.SkillLevels.length; i++) G.SkillLevels[i] = 0; G.AttackLoadout.forEach(function (l) { for (var j = 0; j < l.length; j++) l[j] = "Null"; });
     G.DungUpg[0] = G.DungUpg[0].map(function () { return 0; }); [1, 3, 4, 5].forEach(function (k) { G.DungUpg[k] = G.DungUpg[k].map(function () { return 0; }); }); G.DungUpg[2] = G.DungUpg[2].map(function () { return -1; });
-    G.DungItems = smap({}); G.BuffsActive = []; G.PlayerAutoMoveTOGGLE = 0; G.OptionsList[1] = 0; vals = null; tables(); makeCards(); R.pick = cls; go({ m: pick(WORLDS[0].maps.slice(0, 2)), kind: "map", d: 0, prize: "weapon", twist: null });
+    G.DungItems = smap({}); G.BuffsActive = []; G.PlayerAutoMoveTOGGLE = 0; G.OptionsList[1] = 0; vals = null; tables(); makeCards(); if (has_t("bank")) R.cash = 60; R.pick = cls; go({ m: pick(WORLDS[0].maps.slice(0, 2)), kind: "map", d: 0, prize: "weapon", twist: null });
   }
   var TELL = { POWER_STRIKE: "A heavy slash forward.", WHIRL: "Swing your weapon around you and hit everything close.", BEAR_SWIPE: "A big ol' bear claw swipes everything in front of you.", AXE_HURL: "Throw an axe in an arc.", SHOCKWAVE_SLASH: "A slash that sends a shockwave forward.", DAGGERANG: "Throw a dagger which comes right back to you.", COMBUSTION: "Explode, and hit everything near you.", SERRATED_SWIPE: "Slash over and over.", KNIGHTLY_DISCIPLE: "A knight fights beside you and makes shockwaves.",
     PIERCING_ARROW: "An arrow that goes through mobs.", KUNG_FU_KICK: "Kick nearby mobs away from you.", HOMING_ARROWS: "Arrows fly up and find their mobs on their own.", MAGIC_SHORTBOW: "Magic bows shoot at your target and mobs near it.", "360_NOSCOPE": "Massive damage, split between all mobs you can see.", BEAR_TRAP: "Lay down traps that snap at whoever steps in.", SUPPRESSING_FIRE: "Fire off a spread of small cannonballs.", CANNONBALL: "A large cannonball that also explodes.", FIREBOMB: "Recklessly throw bombs around you.", WHALE_WALLOP: "Whales land on nearby mobs with a mega splash.", BALLISTA: "A giant ballista fires for you.",
@@ -149,7 +149,7 @@
   var hopping = false;
   function go(w) {
     var m = w.m; R.way = w; R.log.push({ w: R.world, i: w.kind === "boss" ? ROOMS : R.step, m: m, d: w.d, kind: w.kind }); R.prizes = []; R.ways = null; R.route = null;
-    R.room++; R.at = m; R.kind = w.kind; R.state = "travel"; R.waves = null; R.acts = []; R.shots = []; R.ask = null; R.mobs = {}; R.left = 0; R.extra = []; R.show = undefined; R.moved = Date.now(); R.boss = null; R.event = null; R.talk = false; R.tut = null; R.wheel = null; R.stall = null; if (R.dash) endDash();
+    R.room++; R.at = m; R.kind = w.kind; R.state = "travel"; R.waves = null; R.acts = []; R.shots = []; R.ask = null; R.mobs = {}; R.left = 0; R.extra = []; R.show = undefined; R.moved = Date.now(); R.boss = null; R.event = null; R.talk = false; R.tut = null; R.wheel = null; R.choose = null; R.jobAsk = 0; R.swaps = []; R.stall = null; if (R.dash) endDash();
     var name = G.CustomLists.h.MapName[m[0]], id = S.getIDForScene(name); R.goal = m[0]; if (R.inside) R.cash = cash(); R.shop = null; hopping = true; S.switchScene(id, S.createFadeOut(.3, 0), S.createFadeIn(.3, 0)); setTimeout(function () { hopping = false; }, 1200);
   }
   /* From one map to the next. An error in the middle of it would leave the game standing still for good: the picture stays half dark.
@@ -209,7 +209,7 @@ if (!R) throw e; trouble("opening the map", e);
 function quiet() { (G.MapMonstersList || []).forEach(function (a) { try { var m = mind(a); if (num(m._TempMonster) !== 1) hush(a, m); } catch (e) { /* not a mob */ } }); }
   function hush(a, m) { G.MonsterAlive[m._MonsterID] = 0; G.MonsterWillDie[m._MonsterID] = 1; G.MonsterRespawnTime[m._MonsterID + num(S.getValueForScene(G.SceneEvents_n, "_NumberOfEnemies")) | 0] = 9e8; a.disableActorDrawing(); a.setXVelocity(0); }
   function choose(c) {
-    R.cls = c; c = R.cls = made(c, roleOf(c)); G.CharacterClass = c.id; G.EquipmentOrder[0][1] = c.weapon; G.EquipmentQuantity[0][1] = 1; G.EquipmentMap[0][1] = noStats(); c.firsts.forEach(function (k) { learn(k); }); note = { text: "Press 1 to 6 for your attacks, and Shift to dash", t: Date.now() + 600, ms: 5000 };
+    R.base = c; R.jobs = roleAt(c) ? [roleAt(c)] : []; R.cls = c; c = R.cls = made(c, roleOf(c)); R.mine = R.jobs.length ? c.firsts.slice() : []; R.rerolls = rolls(); G.CharacterClass = c.id; G.EquipmentOrder[0][1] = c.weapon; G.EquipmentQuantity[0][1] = 1; G.EquipmentMap[0][1] = noStats(); c.firsts.forEach(function (k) { learn(k); }); note = { text: "Press 1 to 6 for your attacks, and Shift to dash", t: Date.now() + 600, ms: 5000 };
     G.PlayerHP = A345._customBlock_DungeonStat("HP");
   }
 
@@ -236,7 +236,7 @@ function quiet() { (G.MapMonstersList || []).forEach(function (a) { try { var m 
     var close = L.filter(function (q) { return q[1] > 150 && num(G.NodeX[q[0]]) < p.x + 560 && num(G.NodeLength[q[0]]) > p.x - 560 && Math.abs(footY(q[0]) - p.y) < 270; }), mine = L.filter(function (q) { return q[0] === here; })[0] || L[0], n = near || big || !close.length || Math.random() < .6 && mine[1] > 300 ? mine : pick(close), a = num(G.NodeX[n[0]]) + 30, b = num(G.NodeLength[n[0]]) - 60, x = between(a, Math.max(a + 1, b));
     a = Math.max(a, Math.min(p.x - 430, b - 40)); b = Math.min(b, Math.max(p.x + 430, a + 40)); x = between(a, Math.max(a + 1, b)); if (n[0] === here) { for (var g = 0; g < 12 && Math.abs(x - p.x) < 150 || g < 1; g++) x = between(a, Math.max(a + 1, b)); if (big) x = clamp(p.x + (p.x > (num(G.NodeX[n[0]]) + num(G.NodeLength[n[0]])) / 2 ? -330 : 330), a + 40, Math.max(a + 41, b - 40)); }
     G.DummyText3 = "none"; A124._customBlock_CreateMonster(key, n[0], Math.round(x)); var act = S.getLastCreatedActor(), m = mind(act), id = m._MonsterID; G.MonsterRespawnTime[id + num(S.getValueForScene(G.SceneEvents_n, "_NumberOfEnemies")) | 0] = -10; G.MonsterAlive[id] = 1; G.MonsterWillDie[id] = 0; var no = R.count = (R.count || 0) + 1; R.mobs[no] = { a: act, m: m, key: key, node: n[0], next: Date.now() + between(1500, 3500), big: big, y0: act.getY() }; var least = A345._customBlock_DungeonStat("DMG") / relicDmg() * Math.sqrt(RUNS[R.diff].hp) * (big ? 80 : R.kind === "tough" && key === R.at[1] ? 17 : [1.1, 1.4, 1.8, 2.3][R.way.d]); if (num(G.MonsterHP[id]) < least) { G.MonsterHP[id] = Math.round(least); m._MonsterHPtot = Math.round(least); }  /* mobs keep up a little, however strong you got */
-    R.mobs[no].full = num(G.MonsterHP[id]); if (big) { R.boss = R.mobs[no]; R.boss.max = num(G.MonsterHP[id]); } puff(x, footY(n[0]) - 24); try { sink(act); } catch (e) { /* the map stays as it is */ }
+    R.mobs[no].full = num(G.MonsterHP[id]); if (!near) special(R.mobs[no]); if (big) { R.boss = R.mobs[no]; R.boss.max = num(G.MonsterHP[id]); } puff(x, footY(n[0]) - 24); try { sink(act); } catch (e) { /* the map stays as it is */ }
   }
   /* the game renumbers its mobs whenever one dies: always ask for the number of right now */
   function idOf(q) { return num(q.m._MonsterID) | 0; }
@@ -249,21 +249,21 @@ function quiet() { (G.MapMonstersList || []).forEach(function (a) { try { var m 
   function cleared() {
     var last = R.kind === "boss" && R.world === 2; R.state = "clear"; R.acts = []; R.shots = []; R.safe = Date.now() + 9e7; banner = { text: "Map cleared!", sub: last ? "" : "Choose your reward", t: Date.now() };
     if (last) { pay((R.way.d === 3 ? 13 : 8) * 3 + 30); later(1800, function () { R.step++; finish(true); }); return; }
-    rest(); var w = R.way, got = pay(R.kind === "boss" ? (w.d === 3 ? 13 : 8) * (R.world + 1) : [1, 2, 3, 5][w.d] + R.world); R.prizes = [{ ids: offer(w), text: "Take your item", way: w }]; relicClear(); banner.sub = "+" + got + (got === 1 ? " Flurbo" : " Flurbos"); R.free = Date.now() + 300; makeWays();
+    rest(); var w = R.way; if (has_t("early") && !R.first) w = R.way = Object.assign({}, w, { r: 2 }); R.first = true; if (R.bounty) { money(R.bounty); spray(pc().x, pc().y, 14); note = { text: "Bounty paid: +$" + R.bounty, t: Date.now(), ms: 3000 }; R.bounty = 0; } R.goldWheel = has_t("wheel") > 0 && Math.random() < .25; if (R.kind === "boss") { var nj = nextJobs(); if (nj.length) R.choose = nj; } var got = pay(R.kind === "boss" ? (w.d === 3 ? 13 : 8) * (R.world + 1) : [1, 2, 3, 5][w.d] + R.world); R.prizes = [{ ids: offer(w), text: "Take your item", way: w }]; relicClear(); banner.sub = "+" + got + (got === 1 ? " Flurbo" : " Flurbos"); R.free = Date.now() + 300; makeWays();
   }
   /* the harder the way, the rarer the reward: common, uncommon, rare, epic, legendary */
   var CHANCE = [[[70, 25, 5, 0, 0], [54, 34, 11, 1, 0], [42, 37, 17, 4, 0]], [[60, 30, 9, 1, 0], [46, 36, 15, 3, 0], [34, 38, 21, 6, 1]], [[0, 64, 29, 6, 1], [0, 56, 33, 9, 2], [0, 46, 38, 13, 3]], [[0, 0, 72, 24, 4], [0, 0, 64, 29, 7], [0, 0, 54, 36, 10]]];
   function rarity(d, boss) { var l = boss ? d === 3 ? [0, 0, 0, 65, 35] : [0, 0, 55, 38, 7] : CHANCE[d][R.world]; return draws(rel("lucky") ? l.map(function (v, i) { return i < (boss ? 3 : 2) ? v : v * 1.5; }) : l); }
   var DULL = [2, 13, 47, 5, 8, 10, 14, 15, 17, 18, 19, 23, 25, 27, 32, 35, 36, 37, 38, 41, 43, 44];  /* dungeon items that make no sense outside of the real dungeon */
   function offer(way) {  /* three cards: at least two of the promised kind */
-    var out = [], T = G.CustomMaps.h.DungItems.h, c = R.cls, boss = way.kind === "boss";
+    var out = [], T = G.CustomMaps.h.DungItems.h, c = R.cls, boss = way.kind === "boss", grand = boss && has_t("grand");
     function gearOf(i) { return i >= 220 ? R.gear[i] : null; }
     function add(kind, r) {
       var l, id = R.gid; if (kind === "attack") { l = pool(r).filter(function (k) { return out.indexOf(IDS[k]) === -1; }); if (l.length) out.push(attackCard(pickAttack(l))); return; }
       if (kind === "item") { l = Object.keys(T).map(Number).filter(function (n) { return n < 48 && num(T[n][3]) === r && DULL.indexOf(n) === -1 && out.indexOf(n) === -1 && !(r > 2 && num(G.DungItems.h[n]) > 1); }); if (l.length) out.push(pick(l)); return; }
       if (gearCard(id, r, kind === "weapon") && !out.some(function (o) { var q = gearOf(o); return q && (q.key === R.gear[id].key || kind === "gear" && q.slot === R.gear[id].slot); })) { out.push(id); R.gid++; }
     }
-    var want = rel("choice") ? 4 : 3; for (var n = 0; out.length < want && n < 90; n++) add(n > 60 ? "item" : out.length < 2 && n < 40 ? way.prize || "item" : pick(["attack", "weapon", "gear", "item", "item"].filter(function (k) { return k !== way.prize; })), Math.min(4, (way.r === undefined ? rarity(way.d, boss) : way.r) + (n > 25 ? 1 : 0)));
+    var want = rel("choice") ? 4 : 3; for (var n = 0; out.length < want && n < 90; n++) add(n > 60 ? "item" : out.length < 2 && n < 40 ? way.prize || "item" : pick(["attack", "weapon", "gear", "item", "item"].filter(function (k) { return k !== way.prize; })), grand && out.length === want - 1 ? 4 : Math.min(4, (way.r === undefined ? rarity(way.d, boss) : way.r) + (n > 25 ? 1 : 0)));
     var both = ready2(); if (both.length && !boss && (way.prize === "attack" || out.some(function (o) { return o >= 100 && o < 133; }))) { if (out.length > 3) out.pop(); out.push(comboCard(pick(both))); }  /* one more card: two of your attacks in one */
     return out;
   }
@@ -289,7 +289,7 @@ function quiet() { (G.MapMonstersList || []).forEach(function (a) { try { var m 
   }
   function wear(g) { G.EquipmentOrder[0][g.slot] = g.key; G.EquipmentQuantity[0][g.slot] = 1; var s = noStats(); Object.keys(g.mods).forEach(function (k) { s.h[k] = g.mods[k]; }); if (g.r !== undefined) { R.worn = R.worn || {}; R.worn[g.slot] = g.r; } G.EquipmentMap[0][g.slot] = s; }
   function gained(id) { if (id >= 220) wear(R.gear[id]); else if (id >= 100 && !takeRelic(id) && !takeCombo(id)) { Object.keys(IDS).forEach(function (k) { if (IDS[k] === id) learn(k); }); }}
-  function rest() { G.PlayerHP = Math.min(A345._customBlock_DungeonStat("HP"), num(G.PlayerHP) + A345._customBlock_DungeonStat("HP") * (R.kind === "boss" || rel("breather") ? 1 : .35)); }
+  function rest() { G.PlayerHP = Math.min(A345._customBlock_DungeonStat("HP"), num(G.PlayerHP) + A345._customBlock_DungeonStat("HP") * (R.kind === "boss" || rel("breather") ? 1 : job("hands") ? .525 : .35)); }
   /* ---------- the shop: IdleOn's own dungeon shop, once in every world: in its town, right before the boss ----------
      the game keeps the cash in NONdummies[12] and how often each of the seven things was bought in [14] to [20] */
   var PRICE = [2.5, 1.5, 1.25, 2, 2, 1.75, 3], GROUPS = { 1: [0, 2, 4, 6], 2: [5, 3] };
@@ -328,7 +328,7 @@ function quiet() { (G.MapMonstersList || []).forEach(function (a) { try { var m 
     { name: "Extreme", c: "#ff5d68", hp: 1.9, dmg: 1.6, cash: 2.5, gap: .8, least: "Rare or better" }
   ];
   var ODDS = [[50, 40, 10, 0], [46, 38, 16, 0], [34, 38, 22, 6], [24, 36, 28, 12], [16, 32, 32, 20]];  /* how often each comes up on map 1 to 5 of a world */
-  var TWIST = { swarm: "Swarm: more mobs per wave", fury: "Furious: attacks come faster", thick: "Thick skin: 40% more health", long: "One extra wave", gold: "Gold rush: double cash" };
+  var TWIST = { swarm: "Swarm: more mobs per wave", fury: "Furious: attacks come faster", thick: "Thick skin: 40% more health", long: "One extra wave", gold: "Gold rush: double cash", horde: "Horde: twice the mobs, twice the cash" };
   var PRIZE = { attack: "Attack or upgrade", weapon: "Weapon", gear: "Armor or jewelry", item: "RNG item" };
   var RARE = ["#d5d8e2", "#58e0a0", "#54c4ff", "#c98bff", "#ffb347"];
   /* the picture behind each map and its platforms: [background, platforms, x of the ground, y of the ground] */
@@ -350,14 +350,15 @@ function quiet() { (G.MapMonstersList || []).forEach(function (a) { try { var m 
         if (d === 3 || d === 2 && Math.random() < .5) w.twist = pick(w.kind === "tough" ? ["swarm", "fury", "thick"] : ["swarm", "fury", "thick", "long"]); else if (Math.random() < .09) w.twist = "gold"; ways.push(w);
       }
     }
+    if (has_t("horde") && !n.shop && !n.boss) ways.forEach(function (w) { if (w.kind === "map" && !w.twist && Math.random() < .22) w.twist = "horde"; });
     if (!n.shop && !n.boss) eventWay(ways, n); R.ways = ways; R.route = null; R.stop = n;
   }
   function take(w) {  /* off we go */
-    var n = R.stop; if (n.w !== R.world) { R.world = n.w; R.rerolls = 1; } R.step = n.s; R.log = R.log || []; go(w);
+    var n = R.stop; if (n.w !== R.world) { R.world = n.w; R.rerolls = rolls(); } R.step = n.s; R.log = R.log || []; go(w);
   }
   function hardness() {
     var w = R.way, D = DIFF[w.d], X = RUNS[R.diff], s = w.kind === "map" || w.kind === "tough" ? R.step : 0, k = w.twist;
-    R.f = w.kind === "boss" ? { hp: w.d === 3 ? 1.6 : 1, dmg: w.d === 3 ? 1.4 : 1, cash: w.d === 3 ? 2 : 1, gap: w.d === 3 ? .8 : 1 } : { hp: (w.kind === "tough" ? Math.sqrt(D.hp) : D.hp) * (1 + .2 * s) * (k === "thick" ? 1.4 : 1) * (k === "swarm" ? .85 : 1), dmg: (w.kind === "tough" ? Math.sqrt(D.dmg) : D.dmg) * (1 + .06 * s), cash: D.cash * (k === "gold" ? 2 : 1), gap: D.gap * (k === "fury" ? .55 : 1) };
+    R.f = w.kind === "boss" ? { hp: w.d === 3 ? 1.6 : 1, dmg: w.d === 3 ? 1.4 : 1, cash: w.d === 3 ? 2 : 1, gap: w.d === 3 ? .8 : 1 } : { hp: (w.kind === "tough" ? Math.sqrt(D.hp) : D.hp) * (1 + .2 * s) * (k === "thick" ? 1.4 : 1) * (k === "swarm" ? .85 : k === "horde" ? .75 : 1) * (R.bounty ? 1.4 : 1), dmg: (w.kind === "tough" ? Math.sqrt(D.dmg) : D.dmg) * (1 + .06 * s), cash: D.cash * (k === "gold" ? 2 : 1), gap: D.gap * (k === "fury" ? .55 : 1) };
     R.f.hp = Math.min(3, R.f.hp) * X.hp; R.f.dmg *= X.dmg; R.f.gap *= X.gap; tables();
   }
 
@@ -428,13 +429,13 @@ function quiet() { (G.MapMonstersList || []).forEach(function (a) { try { var m 
   var btnPics = {};
   function buttons() {
     if (!R || !R.cls || R.state !== "clear" || R.ask || R.route || R.shop || R.talk || R.wheel || menuOpen() || !R.ways || Date.now() - R.free < 700) return [];
-    var l = []; if (R.prizes.length) l.push({ t: R.prizes.length > 1 ? "Take your items (" + R.prizes.length + ")" : R.prizes[0].text, w: 206, pic: "item", r: best(), f: takePrize }); if (mapPrize()) { if (!rel("breather") && num(G.PlayerHP) < maxHP() - .01) l.push({ t: "Full heal instead", w: 182, f: healInstead, pic: "heal" }); l.push({ t: "Wheel instead", w: 168, f: openWheel, pic: "wheel" }); } if (R.event && !R.event.done) l.push({ t: R.event.e.who === "Giftmas_Blobulyte" ? "Look at the present" : "Talk to " + calledName(R.event.e), w: 270, pic: "talk", f: openTalk }); if (R.kind === "shop") l.push({ t: "Open the shop", w: 190, pic: "cash", f: shop }); l.push({ t: "Choose where to go next", w: 262, pic: "go", f: openRoute });
+    if (R.jobAsk || (R.swaps || []).length) return []; var l = []; if (R.choose) l.push({ t: R.choose.length > 1 ? "Choose your new class" : "Your class grows", w: 260, pic: "job", f: function () { R.jobAsk = Date.now(); } }); if (R.prizes.length) l.push({ t: R.prizes.length > 1 ? "Take your items (" + R.prizes.length + ")" : R.prizes[0].text, w: 206, pic: "item", r: best(), f: takePrize }); if (mapPrize()) { if (!rel("breather") && num(G.PlayerHP) < maxHP() - .01) l.push({ t: "Full heal instead", w: 182, f: healInstead, pic: "heal" }); l.push({ t: R.goldWheel ? "Golden wheel" : "Wheel instead", w: 168, f: openWheel, pic: "wheel" }); } if (R.event && !R.event.done) l.push({ t: R.event.e.who === "Giftmas_Blobulyte" ? "Look at the present" : "Talk to " + calledName(R.event.e), w: 270, pic: "talk", f: openTalk }); if (R.kind === "shop") l.push({ t: "Open the shop", w: 190, pic: "cash", f: shop }); if (!R.choose) l.push({ t: "Choose where to go next", w: 262, pic: "go", f: openRoute });
     var all = l.reduce(function (a, b) { return a + b.w + 14; }, -14), x = 480 - all / 2; l.forEach(function (b) { b.x = Math.round(x); b.y = 422; b.h = 42; x += b.w + 14; }); return l;
   }
   function takePrize() { var q = R.prizes[0]; askCards(q.ids, function (id) { R.free = 0; if (id === null) return; gained(id); R.prizes = R.prizes.filter(function (p) { return p !== q; }); }); if (q.way) R.ask.prize = q; }
   function paintButtons(g) {
     var m = mouse(), now = Date.now(); buttons().forEach(function (b, i) {
-      var key = b.t + b.w + (b.r === undefined ? "" : b.r); if (!btnPics[key]) btnPics[key] = button(b.w, b.h, b.t, b.pic === "item" ? art("DungRNG" + b.r + "_x1") : b.pic === "heal" ? art("DungItems0") : b.pic === "wheel" ? art("Wheel") : b.pic === "cash" ? art("Cash_x1") : b.pic === "talk" ? person(R.event.e.who).f[0] : art("CaveSkull"), b.r === undefined ? null : RARE[b.r]); var on = m.x > b.x && m.x < b.x + b.w && m.y > b.y && m.y < b.y + b.h, y = b.y - (on ? 3 : 0) - (!i && !on ? Math.round(Math.max(0, Math.sin(now / 260)) * 3) : 0); g.imageSmoothingEnabled = false; g.drawImage(btnPics[key], b.x, y); if (on) { g.fillStyle = "rgba(255,255,255,.22)"; g.fillRect(b.x + 3, y + 3, b.w - 6, b.h - 10); } });
+      var key = b.t + b.w + (b.r === undefined ? "" : b.r); if (!btnPics[key]) btnPics[key] = button(b.w, b.h, b.t, b.pic === "item" ? art("DungRNG" + b.r + "_x1") : b.pic === "heal" ? art("DungItems0") : b.pic === "wheel" ? art(R.goldWheel ? "EventWheel_1" : "Wheel") : b.pic === "job" ? art("ClassIcons" + kin()[R.choose[0]].id) : b.pic === "cash" ? art("Cash_x1") : b.pic === "talk" ? person(R.event.e.who).f[0] : art("CaveSkull"), b.r === undefined ? null : RARE[b.r]); var on = m.x > b.x && m.x < b.x + b.w && m.y > b.y && m.y < b.y + b.h, y = b.y - (on ? 3 : 0) - (!i && !on ? Math.round(Math.max(0, Math.sin(now / 260)) * 3) : 0); g.imageSmoothingEnabled = false; g.drawImage(btnPics[key], b.x, y); if (on) { g.fillStyle = "rgba(255,255,255,.22)"; g.fillRect(b.x + 3, y + 3, b.w - 6, b.h - 10); } });
   }
   function mouse() { return { x: num(S.getMouseX()), y: num(S.getMouseY()) }; }
   /* where a click really was; the game itself only knows the place of the last frame */
@@ -458,7 +459,9 @@ function quiet() { (G.MapMonstersList || []).forEach(function (a) { try { var m 
         if (m.x > 6 && m.x < 110 && m.y > 44 && m.y < 76 && !R.route) { if (eat(e)) R.book = true; return; }
         if (R.ask) { if (R.ask.open && R.ask.prize && R.rerolls > 0 && inside(m, rerollAt()) && eat(e)) reroll(); return; }
         if (R.state === "fight" && again_(m)) { eat(e); return; }
-        if (R.tut && R.tut.n < 5 && inside(m, skipAt())) { if (eat(e)) { note = null; R.tut.n = 5; R.tut.ok = 1; } return; }
+        if (R.tut) { if (inside(m, skipAt()) || inside(m, nextAt())) { if (eat(e)) tutClick(m); return; } }
+        if (R.jobAsk && R.choose) { if (m.y > 474) return; if (eat(e)) jobClick(m); return; }
+        if ((R.swaps || []).length && R.state === "clear") { if (m.y > 474) return; if (eat(e) && Date.now() > R.free) swapClick(m); return; }
         if (R.wheel) { if (m.y > 474) return; if (eat(e)) wheelClick(m); return; }
         if (R.talk) { if (m.y > 474) return; if (eat(e)) talkClick(m); return; }
         if (R.state !== "clear" || R.shop) return; if (R.event && !R.route && !R.event.done && onPerson(m)) { if (eat(e)) openTalk(); return; }
@@ -466,6 +469,7 @@ function quiet() { (G.MapMonstersList || []).forEach(function (a) { try { var m 
         if (!eat(e)) return; if (hit) hit.f(); else if (m.x > 904 && m.y < 58) { R.route = null; R.free = 0; } else if (R.route.over >= 0 && Date.now() - R.route.t > 350) take(R.ways[R.route.over]);
       } catch (x) { fail(x); }
     }
+    ["pointerup", "mouseup"].forEach(function (n) { window.addEventListener(n, function (e) { if (!R && ready && choosing() && here()) { var m = spot(e); if (tree || Date.now() - treeClick.t < 300 || inside(m, treeAt()) || inside(m, { x: PX, y: PY, w: PW, h: PH })) e.stopImmediatePropagation(); } }, true); });  /* or the character behind it gets chosen */
     ["pointerdown", "mousedown", "click"].forEach(function (n) { window.addEventListener(n, on, true); });
   }
 
@@ -571,7 +575,7 @@ function quiet() { (G.MapMonstersList || []).forEach(function (a) { try { var m 
 
   /* ---------- upgrades: which one a card offers, and what it says ---------- */
   function pool(r) { var c = R.cls; return Object.keys(c.a).filter(function (k) { if (!IDS[k] || spent(k) || !canGrow(k)) return false; var L = stars(k); return L ? L < ULT : R.attacks.length < 6 && c.a[k] <= r; }); }
-  function pickAttack(l) { var c = R.cls, neu = l.filter(function (k) { return !stars(k); }).sort(function (a, b) { return c.a[b] - c.a[a]; }).slice(0, 3), old = l.filter(function (k) { return stars(k); }); return pick(neu.length && (!old.length || Math.random() < (R.attacks.length < 3 ? .65 : .4)) ? neu : old); }
+  function pickAttack(l) { var c = R.cls, ours = l.filter(function (k) { return (R.mine || []).indexOf(k) !== -1; }); if (ours.length && Math.random() < .35) return pick(ours); var neu = l.filter(function (k) { return !stars(k); }).sort(function (a, b) { return c.a[b] - c.a[a]; }).slice(0, 3), old = l.filter(function (k) { return stars(k); }); return pick(neu.length && (!old.length || Math.random() < (R.attacks.length < 3 ? .65 : .4)) ? neu : old); }
   function nextPerk(k) { var l = ATK[k].p.filter(function (p) { return has(k, p) < ((ATK[k].cap || {})[p] || CAP[p]); }), fresh_ = l.filter(function (p) { return !has(k, p); }); return pick(fresh_.length && Math.random() < .7 ? fresh_ : l); }
   function lines(k, L, p) {  /* the text on a card: [words, colour] */
     var o = [], pt = part(k), d = Math.round(pct(k) * 100), good = "#7dffa0", grey = "#c3c9e2";
@@ -627,49 +631,49 @@ function quiet() { (G.MapMonstersList || []).forEach(function (a) { try { var m 
     g.fillStyle = "rgba(12,10,24,.82)"; g.fillRect(0, 0, 960, 474); word(g, "Your attacks", 480, 40, 34, "#ffffff"); R.attacks.forEach(function (k, i) { sheet(g, k, i % 2 ? 486 : 34, 58 + (i >> 1) * 136, 440); }); var x = art("DungRNGclose"); if (x) g.drawImage(x, 912, 14);
   }
 
-  /* ================= before a run: the better classes of IdleOn, bought with Flurbos, and how hard it should be ================= */
+  /* ================= before a run: how hard it should be, and the talents ================= */
   var ROLES = {
-    Warrior: [{}, { id: 8, name: "Barbarian", price: 80, w: "B1", hp: 2, firsts: ["AXE_HURL"], d: "Starts with Axe Hurl and a Steel Axe" }, { id: 9, name: "Squire", price: 80, w: "A5", hp: 7, firsts: ["SHOCKWAVE_SLASH"], d: "Starts with Shockwave Slash and 7 more HP" },
-      { id: 10, name: "Blood Berserker", price: 200, w: "B4", hp: 4, firsts: ["COMBUSTION", "SERRATED_SWIPE"], d: "Starts with Combustion, Serrated Swipe and a better axe" }, { id: 12, name: "Divine Knight", price: 200, w: "B2", hp: 12, firsts: ["KNIGHTLY_DISCIPLE", "DAGGERANG"], d: "Starts with a Knightly Disciple, Daggerang and 12 more HP" }],
-    Archer: [{}, { id: 20, name: "Bowman", price: 80, w: "B1", hp: 1, firsts: ["HOMING_ARROWS"], d: "Starts with Homing Arrows and a Birch Longbow" }, { id: 21, name: "Hunter", price: 80, w: "A5", hp: 5, firsts: ["BEAR_TRAP"], d: "Starts with Bear Trap and 5 more HP" },
-      { id: 22, name: "Siege Breaker", price: 200, w: "B4", hp: 3, firsts: ["CANNONBALL", "SUPPRESSING_FIRE"], d: "Starts with Cannonball, Suppressing Fire and a better bow" }, { id: 25, name: "Beast Master", price: 200, w: "B2", hp: 7, firsts: ["WHALE_WALLOP", "NACHO_PARTY"], d: "Starts with Whale Wallop, Nacho Party and 7 more HP" }],
-    Mage: [{}, { id: 32, name: "Wizard", price: 80, w: "B1", hp: 1, firsts: ["FLOOR_IS_LAVA"], d: "Starts with Floor Is Lava and a Quarterstaff" }, { id: 33, name: "Shaman", price: 80, w: "A5", hp: 5, firsts: ["SIZZLING_SKULL"], d: "Starts with Sizzling Skull and 5 more HP" },
-      { id: 34, name: "Elemental Sorcerer", price: 200, w: "B4", hp: 3, firsts: ["LIGHTNING_BARRAGE", "METEOR_SHOWER"], d: "Starts with Lightning Barrage, Meteor Shower and a better staff" }, { id: 36, name: "Bubonic Conjuror", price: 200, w: "B2", hp: 7, firsts: ["AUSPICIOUS_AURA", "CHEMICAL_WARFARE"], d: "Starts with an Auspicious Aura, Chemical Warfare and 7 more HP" }]
+    Warrior: [{}, { id: 8, name: "Barbarian", price: 80, k: "rush", p: ["Adrenaline", "Every mob you kill makes you 5% faster for 4 seconds, up to +30%."], w: "B1", hp: 2, firsts: ["AXE_HURL"], d: "Starts with Axe Hurl and a Steel Axe" }, { id: 9, name: "Squire", price: 80, k: "wind", p: ["Second Wind", "Once on every map, when you drop below 30% HP, you heal 25%."], w: "A5", hp: 7, firsts: ["SHOCKWAVE_SLASH"], d: "Starts with Shockwave Slash and 7 more HP" },
+      { id: 10, name: "Blood Berserker", price: 200, k: "thick", p: ["Thick Blood", "No single hit can take more than 40% of your max HP."], w: "B4", hp: 4, firsts: ["COMBUSTION", "SERRATED_SWIPE"], d: "Starts with Combustion, Serrated Swipe and a better axe" }, { id: 12, name: "Divine Knight", price: 200, k: "holy", p: ["Holy Ground", "Stand still for a moment in a fight, and you slowly heal."], w: "B2", hp: 12, firsts: ["KNIGHTLY_DISCIPLE", "DAGGERANG"], d: "Starts with a Knightly Disciple, Daggerang and 12 more HP" }],
+    Archer: [{}, { id: 20, name: "Bowman", price: 80, k: "light", p: ["Light Feet", "Your stamina comes back 50% faster."], w: "B1", hp: 1, firsts: ["HOMING_ARROWS"], d: "Starts with Homing Arrows and a Birch Longbow" }, { id: 21, name: "Hunter", price: 80, k: "coins", p: ["Treasure Hunter", "25% more cash, and mobs drop enhancers twice as often."], w: "A5", hp: 5, firsts: ["BEAR_TRAP"], d: "Starts with Bear Trap and 5 more HP" },
+      { id: 22, name: "Siege Breaker", price: 200, k: "plunder", p: ["Plunder", "Everything in the shop costs 30% less, and so does the wheel."], w: "B4", hp: 3, firsts: ["CANNONBALL", "SUPPRESSING_FIRE"], d: "Starts with Cannonball, Suppressing Fire and a better bow" }, { id: 25, name: "Beast Master", price: 200, k: "friend", p: ["Loyal Friend", "A dog follows you. After every map it brings you coins, a snack or a card reroll."], w: "B2", hp: 7, firsts: ["WHALE_WALLOP", "NACHO_PARTY"], d: "Starts with Whale Wallop, Nacho Party and 7 more HP" }],
+    Mage: [{}, { id: 32, name: "Wizard", price: 80, k: "sight", p: ["Foresight", "You can reroll your cards three times in every world instead of once."], w: "B1", hp: 1, firsts: ["FLOOR_IS_LAVA"], d: "Starts with Floor Is Lava and a Quarterstaff" }, { id: 33, name: "Shaman", price: 80, k: "hands", p: ["Healing Hands", "Everything that heals you heals 50% more."], w: "A5", hp: 5, firsts: ["SIZZLING_SKULL"], d: "Starts with Sizzling Skull and 5 more HP" },
+      { id: 34, name: "Elemental Sorcerer", price: 200, k: "ice", p: ["Frost Skin", "When something hits you, every mob near you freezes."], w: "B4", hp: 3, firsts: ["LIGHTNING_BARRAGE", "METEOR_SHOWER"], d: "Starts with Lightning Barrage, Meteor Shower and a better staff" }, { id: 36, name: "Bubonic Conjuror", price: 200, k: "souls", p: ["Soul Collector", "+1 max HP for every 20 mobs you beat."], w: "B2", hp: 7, firsts: ["AUSPICIOUS_AURA", "CHEMICAL_WARFARE"], d: "Starts with an Auspicious Aura, Chemical Warfare and 7 more HP" }]
   };
   var RUNS = [{ name: "Easy", hp: .75, dmg: .75, gap: 1.1, tok: .6, c: "#7ddc5c", d: "Weaker mobs, 40% less Flurbos" }, { name: "Normal", hp: 1, dmg: 1, gap: 1, tok: 1, c: "#5cbcf4", d: "The way it is meant to be" }, { name: "Hard", hp: 1.35, dmg: 1.3, gap: .92, tok: 1.5, c: "#ffab3d", d: "Mobs have 35% more HP and 30% more damage. +50% Flurbos" }, { name: "Nightmare", hp: 1.8, dmg: 1.65, gap: .82, tok: 2.2, c: "#ff5d68", d: "Mobs have 80% more HP, 65% more damage and attack more often. +120% Flurbos" }];
   var st_ = null, sure = 0;
-  function store() { if (!st_) { st_ = api.load() || {}; st_.own = st_.own || {}; st_.sel = st_.sel || {}; st_.flurbo = num(st_.flurbo); if (st_.diff === undefined) st_.diff = 1; } return st_; }
+  function store() { if (!st_) { st_ = api.load() || {}; st_.own = st_.own || {}; st_.sel = st_.sel || {}; st_.flurbo = num(st_.flurbo); if (st_.diff === undefined) st_.diff = 1; var b = 0; Object.keys(ROLES).forEach(function (c) { ROLES[c].forEach(function (r) { if (r.id && st_.own[r.id]) b += r.price; }); }); if (b) { st_.flurbo += b; st_.back = b; } st_.own = {}; if (!st_.v2) { st_.sel = {}; st_.v2 = 1; if (b) api.save(st_); } } return st_; }
   function keep() { api.save(store()); }
-  function roleOf(base) { var l = ROLES[base.name], s = store(), r = l.filter(function (q) { return q.id && q.id === s.sel[base.name] && s.own[q.id]; })[0]; return r || l[0]; }
-  function made(base, role) { var c = {}, k; for (k in base) c[k] = base[k]; if (role.id) { c.title = role.name; c.id = role.id; c.hp = base.hp + role.hp; c.weapon = "DungWeapon" + base.kind + role.w; c.firsts = role.firsts; } return c; }
+  function roleAt(base) { var i = num(store().sel[base.name]); return has_t("head") && (i === 1 || i === 2) ? i : 0; }
+  function roleOf(base) { return ROLES[base.name][roleAt(base)]; }
+  function made(base, role) { var c = {}, k; for (k in base) c[k] = base[k]; if (role.id) { c.title = role.name; c.id = role.id; c.hp = base.hp + role.hp; c.firsts = role.firsts; } return c; }
   function here() { return CLASSES.filter(function (q) { return q.name === user(); })[0]; }
   var PX = 212, PY = 106, PW = 526, PH = 262;
-  function tiles() { return [0, 1, 2, 3, 4].map(function (i) { return { i: i, x: PX + 10 + i * 102, y: PY + 74, w: 98, h: 98 }; }); }
+  function tiles() { return [0, 1, 2, 3, 4].map(function (i) { return i ? { i: i, x: PX + (i > 2 ? 332 : 146), y: PY + 76 + (i % 2 ? 0 : 49), w: i > 2 ? 184 : 168, h: 45 } : { i: 0, x: PX + 10, y: PY + 76, w: 118, h: 94 }; }); }
   function runsAt() { return RUNS.map(function (_, i) { return { i: i, x: PX + 10 + i * 127.5, y: PY + 194, w: 123, h: 30 }; }); }
   function inside(m, b) { return m.x >= b.x && m.x < b.x + b.w && m.y >= b.y && m.y < b.y + b.h; }
   function flurbos(g, n, x, y) { var f = art("DungCredits2_x1"); if (f) g.drawImage(fitTo(f, 22), x, y - 17); word(g, String(n), x + 26, y, 20, "#ffe27a", "left"); }
-  /* a master class needs its own weaker version first: Barbarian before Blood Berserker, Squire before Divine Knight */
-  function needs(base, i) { var l = ROLES[base.name], q = i > 2 ? l[i - 2] : null; return q && !store().own[q.id] && !store().own[l[i].id] ? q : null; }
+  function treeAt() { return { x: PX + PW / 2 - 92, y: PY + PH + 6, w: 184, h: 40 }; }
   function menu(g) {
-    var c = here(), s = store(), m = mouse(), H = PH; g.imageSmoothingEnabled = false; word(g, "Choose your class", 480, 62, 52, "#ffe9a8"); word(g, s.runs ? "Runs: " + s.runs + "   Wins: " + num(s.wins) : "Click a character, then press PLAY", 480, 94, 22, "#ffffff"); if (!c) return;
-    plate(g, PX, PY, PW, H); var role = roleOf(c), show = null, T = tiles(); T.forEach(function (t) { if (inside(m, t)) show = ROLES[c.name][t.i]; }); var q = show || role;
-    var id = q.id || c.id, full = made(c, q), ic0 = art("ClassIcons" + id); plate(g, PX + 10, PY + 10, PW - 20, 58); if (ic0) g.drawImage(ic0, PX + 20, PY + 21, 38, 36); fitWord(g, q.name || c.name, PX + 68, PY + 36, 26, "#ffe9a8", 200, "left"); word(g, full.hp + 10 + " HP", PX + 68, PY + 57, 17, "#ff8d8d", "left"); word(g, "Weapon Power " + itemDef(full.weapon).Weapon_Power, PX + 126, PY + 57, 17, "#c3c9e2", "left");
-    var gear_ = [art(full.weapon + "_x1")].concat(full.firsts.map(function (k) { return art("UISkillIcon" + talent(k)); })), gx = PX + PW - 24 - gear_.length * 48, tip = null; gear_.forEach(function (p, i) { var b = { x: gx + i * 48, y: PY + 17, w: 44, h: 44 }; if (p) g.drawImage(fitTo(p, 44), b.x, b.y); if (inside(m, b)) tip = i ? nice(full.firsts[i - 1]).replace(/_/g, " ") + ": " + TELL[full.firsts[i - 1]] : String(itemDef(full.weapon).displayName).replace(/[_|]/g, " "); }); word(g, "Starts with", gx - 8, PY + 44, 16, "#c3c9e2", "right");
+    if (tree) { paintTree(g, Date.now()); return; } var c = here(), s = store(), m = mouse(), H = PH; g.imageSmoothingEnabled = false; word(g, "Choose your class", 480, 62, 52, "#ffe9a8"); if (s.back) word(g, "Classes come during a run now. You got your " + s.back + " Flurbos back!", 480, 94, 22, "#7dffa0"); else word(g, s.runs ? "Runs: " + s.runs + "   Wins: " + num(s.wins) : "Click a character, then press PLAY", 480, 94, 22, "#ffffff"); if (!c) return;
+    plate(g, PX, PY, PW, H); var L = ROLES[c.name], at_ = roleAt(c), T = tiles(), show = -1; T.forEach(function (t) { if (inside(m, t)) show = t.i; }); var i0 = show >= 0 ? show : at_, q = L[i0], full = made(c, q), ic0 = art("ClassIcons" + (q.id || c.id)); plate(g, PX + 10, PY + 10, PW - 20, 58); if (ic0) g.drawImage(ic0, PX + 20, PY + 21, 38, 36); fitWord(g, q.name || c.name, PX + 68, PY + 36, 26, "#ffe9a8", 190, "left");
+    if (i0 && show >= 0) fitWord(g, i0 === at_ ? "You start as this" : i0 > 2 ? at_ === i0 - 2 ? "After the first boss" : "After the second boss" : "After the first boss", PX + 68, PY + 57, 16, "#aab8ea", 190, "left"); else { word(g, full.hp + 10 + 2 * has_t("hp") + " HP", PX + 68, PY + 57, 17, "#ff8d8d", "left"); word(g, "Weapon Power " + itemDef(full.weapon).Weapon_Power, PX + 126, PY + 57, 17, "#c3c9e2", "left"); }
+    var gear_ = (i0 && show >= 0 ? [] : [art(full.weapon + "_x1")]).concat(full.firsts.map(function (k) { return art("UISkillIcon" + talent(k)); })), gx = PX + PW - 24 - gear_.length * 48; gear_.forEach(function (p, i) { if (p) g.drawImage(fitTo(p, 44), gx + i * 48, PY + 17); }); word(g, i0 && show >= 0 ? "You learn" : "Starts with", gx - 8, PY + 44, 16, "#c3c9e2", "right");
+    /* the two ways a character can go */
+    [[1, 3], [2, 4]].forEach(function (w) { var a = T[w[0]], b = T[w[1]], y = a.y + a.h / 2; g.fillStyle = "#4b5a96"; g.fillRect(PX + 128, y - 2, 18, 4); g.fillRect(a.x + a.w, y - 2, b.x - a.x - a.w, 4); });
     T.forEach(function (t) {
-      var r = ROLES[c.name][t.i], own_ = !r.id || s.own[r.id], on = r === role, over = inside(m, t); plate(g, t.x, t.y, t.w, t.h); var sel = art("DungFlurboSel"); if (sel && (on || over)) { g.globalAlpha = on ? 1 : .45; g.drawImage(sel, t.x, t.y, t.w, t.h); g.globalAlpha = 1; }
-      var ic = art("ClassIcons" + (r.id || c.id)); if (ic) { g.globalAlpha = own_ ? 1 : .4; g.drawImage(ic, t.x + 11, t.y + 4, 76, 72); g.globalAlpha = 1; } fitWord(g, r.name || c.name, t.x + t.w / 2, t.y + 90, 15, own_ ? "#ffffff" : "#a5abc8", 90);
-      if (!own_) { if (sure === r.id) { word(g, "Buy it?", t.x + t.w / 2, t.y + 34, 20, "#7dffa0"); word(g, "Click again", t.x + t.w / 2, t.y + 54, 15, "#ffffff"); } else { var lk = art("DungItemsLock"); if (lk) g.drawImage(lk, t.x + 13, t.y - 6, 72, 72); var nd = needs(c, t.i); if (nd) fitWord(g, "Needs " + nd.name, t.x + t.w / 2, t.y + 74, 15, "#ff9d8a", 90); else flurbos(g, r.price, t.x + 22, t.y + 74); } } });
+      var r = L[t.i], over = show === t.i, on = t.i === at_, may = has_t("head") && t.i < 3, ic = art("ClassIcons" + (r.id || c.id)); if (on || over) { g.fillStyle = on ? "#ffe27a" : "#8089ad"; g.fillRect(t.x - 2, t.y - 2, t.w + 4, t.h + 4); } plate(g, t.x, t.y, t.w, t.h); if (!t.i) { if (ic) g.drawImage(ic, t.x + t.w / 2 - 38, t.y + 2, 76, 72); fitWord(g, c.name, t.x + t.w / 2, t.y + 87, 17, "#ffffff", 104); return; }
+      g.globalAlpha = on || may || over ? 1 : .7; if (ic) g.drawImage(fitTo(ic, 36), t.x + 6, t.y + 5); g.globalAlpha = 1; fitWord(g, r.name, t.x + 48, t.y + 21, 17, "#ffffff", t.w - 54, "left"); fitWord(g, r.p[0], t.x + 48, t.y + 37, 14, "#7dffa0", t.w - 54, "left"); });
     word(g, "Difficulty", PX + 14, PY + 188, 17, "#c3c9e2", "left"); flurbos(g, s.flurbo, PX + PW - 82, PY + 188); var hint = RUNS[s.diff];
     runsAt().forEach(function (b) { var D = RUNS[b.i], on = s.diff === b.i, over = inside(m, b); if (over) hint = D; var bk = "run" + b.i; if (!btnPics[bk]) btnPics[bk] = button(b.w, 32, "", null); g.imageSmoothingEnabled = false; g.globalAlpha = on ? 1 : over ? .85 : .5; g.drawImage(btnPics[bk], b.x, b.y - (on ? 2 : 0)); g.globalAlpha = 1; word(g, D.name, b.x + b.w / 2, b.y + 20 - (on ? 2 : 0), 18, D.c); });
-    fitWord(g, tip || hint.d, PX + 14, PY + 246, 17, tip ? "#ffe9a8" : "#ffffff", PW - 142, "left"); var tb = tutAt(); word(g, "Tutorial: " + (s.tut ? "off" : "on"), tb.x + tb.w - 4, PY + 246, 16, inside(m, tb) ? "#ffffff" : s.tut ? "#8f98bf" : "#7dffa0", "right");
+    fitWord(g, show > 0 ? q.p[1] : hint.d, PX + 14, PY + 246, 17, show > 0 ? "#ffe9a8" : "#ffffff", show > 0 ? PW - 28 : PW - 142, "left"); if (show <= 0) { var tb = tutAt(); word(g, "Tutorial: " + (s.tut2 ? "off" : "on"), tb.x + tb.w - 4, PY + 246, 16, inside(m, tb) ? "#ffffff" : s.tut2 ? "#8f98bf" : "#7dffa0", "right"); }
+    var b = treeAt(), on = inside(m, b), y = b.y - (on ? 3 : 0); if (!btnPics.tree) btnPics.tree = button(b.w, b.h, "Talents", art("CompassUpg36")); g.drawImage(btnPics.tree, b.x, y); if (anyTal()) { g.fillStyle = "#17131f"; g.beginPath(); g.arc(b.x + b.w - 4, y + 4, 10, 0, 7); g.fill(); g.fillStyle = "#7dffa0"; g.beginPath(); g.arc(b.x + b.w - 4, y + 4, 7 + Math.sin(Date.now() / 250), 0, 7); g.fill(); }
   }
   function tutAt() { return { x: PX + PW - 122, y: PY + 230, w: 112, h: 24 }; }
   function startClick(m, type) {  /* true: this click was for our panel */
-    var c = here(), s = store(); if (!c || !inside(m, { x: PX, y: PY, w: PW, h: PH })) return false; if (type !== "mousedown") return true; if (inside(m, tutAt())) { s.tut = s.tut ? 0 : 1; keep(); return true; }
-    tiles().forEach(function (t) { if (!inside(m, t)) return; var r = ROLES[c.name][t.i]; if (!r.id || s.own[r.id]) { s.sel[c.name] = r.id || 0; sure = 0; keep(); return; }
-      var nd = needs(c, t.i); if (nd) { sure = 0; note = { text: "Buy " + nd.name + " first to unlock " + r.name + ".", t: Date.now(), ms: 2600 }; return; }
-      if (s.flurbo < r.price) { sure = 0; note = { text: "You need " + (r.price - s.flurbo) + " more Flurbos. Every map you clear gives some.", t: Date.now(), ms: 2600 }; return; }
-      if (sure !== r.id) { sure = r.id; return; } s.flurbo -= r.price; s.own[r.id] = 1; s.sel[c.name] = r.id; sure = 0; keep(); note = { text: r.name + " is yours!", t: Date.now(), ms: 2600 }; });
+    var c = here(), s = store(); if (tree) { if (type === "mousedown" && Date.now() - tree > 200) treeClick(m); return true; } if (!c) return false; if (inside(m, treeAt())) { if (type === "mousedown") { tree = Date.now(); if (s.back) { s.back = 0; keep(); } } return true; }
+    if (!inside(m, { x: PX, y: PY, w: PW, h: PH })) return false; if (type !== "mousedown") return true; if (inside(m, tutAt())) { s.tut2 = s.tut2 ? 0 : 1; keep(); return true; }
+    tiles().forEach(function (t) { if (!inside(m, t)) return; if (t.i > 2) return; if (t.i && !has_t("head")) { note = { text: "You become this after the first boss. The last talent lets you start with it.", t: Date.now(), ms: 3000 }; return; } s.sel[c.name] = t.i; keep(); });
     runsAt().forEach(function (b) { if (inside(m, b)) { s.diff = b.i; keep(); } }); return true;
   }
   function pay(n) { n = Math.max(1, Math.round(n * RUNS[R.diff].tok)); R.earned = num(R.earned) + n; store().flurbo += n; keep(); return n; }
@@ -688,7 +692,7 @@ function quiet() { (G.MapMonstersList || []).forEach(function (a) { try { var m 
       var c = cards[id], x = X[i]; if (id < 100 || !c) return; if (c.text) { var y = c.rows ? 277 : 280, much = c.rows ? 15 : 17; g.font = much + "px " + FONT; if (!c.rows && c.text.reduce(function (n, t) { return n + wrapText(g, t[0], 188).length; }, 0) > 5) { much = 15; y = 277; g.font = "15px " + FONT; } c.text.forEach(function (t, n) { wrapText(g, t[0], 188).forEach(function (l) { fitWord(g, l, x, y, much, t[1], 196); y += much === 15 ? 14 : 17; }); }); if (c.rows) { var gap = Math.min(14, (352 - y) / Math.max(1, c.rows.length - 1)); c.rows.forEach(function (w, n) { var same_ = w[1] === w[2], yy = y + 1 + n * gap; word(g, w[0], x - 94, yy, 14, "#c3c9e2", "left"); word(g, same_ ? w[2] : w[1] + " \u2192 " + w[2], x + 95, yy, 14, same_ ? "#ffffff" : "#6dff94", "right"); }); } return; }
       var r = R.gear[id]; if (!r) return; if (!r.cmp) r.cmp = [statsNow(), statsWith(r)]; var rows = STATS.filter(function (s) { return s[0] !== "LEECH" || r.cmp[0].LEECH || r.cmp[1].LEECH; }), full = rows.length > 7; rows.forEach(function (s, n) { var a = fmt(r.cmp[0][s[0]], s[2]), b = fmt(r.cmp[1][s[0]], s[2]), better = r.cmp[1][s[0]] > r.cmp[0][s[0]] !== !!s[3], yy = full ? 274 + n * 11 : 277 + n * 12.4; word(g, s[1], x - 92, yy, 14, "#c3c9e2", "left"); word(g, a === b ? a : a + " \u2192 " + b, x + 94, yy, 14, a === b ? "#ffffff" : better ? "#6dff94" : "#ff7070", "right"); });
     });
-    if (q.prize && R.rerolls > 0) { var b = rerollAt(), on = inside(mouse(), b); if (!btnPics.reroll) btnPics.reroll = button(b.w, b.h, "New cards (once per world)", art("DungRNG4_x1")); g.imageSmoothingEnabled = false; g.drawImage(btnPics.reroll, b.x, b.y - (on ? 3 : 0)); if (on) { g.fillStyle = "rgba(255,255,255,.22)"; g.fillRect(b.x + 3, b.y, b.w - 6, b.h - 10); } }
+    if (q.prize && R.rerolls > 0) { var b = rerollAt(), on = inside(mouse(), b); var rk = "reroll" + R.rerolls; if (!btnPics[rk]) btnPics[rk] = button(b.w, b.h, "New cards (" + R.rerolls + " left)", art("DungRNG4_x1")); g.imageSmoothingEnabled = false; g.drawImage(btnPics[rk], b.x, b.y - (on ? 3 : 0)); if (on) { g.fillStyle = "rgba(255,255,255,.22)"; g.fillRect(b.x + 3, b.y, b.w - 6, b.h - 10); } }
     g.restore();
   }
   function rerollAt() { return { x: 345, y: 422, w: 270, h: 42 }; }
@@ -707,9 +711,9 @@ function quiet() { (G.MapMonstersList || []).forEach(function (a) { try { var m 
     if (!barPics[k]) { var c = cv(1, 14), g = c.getContext("2d"), q = BAR[k]; g.fillStyle = q[0]; g.fillRect(0, 0, 1, 14); g.fillStyle = q[1]; g.fillRect(0, 1, 1, 4); g.fillStyle = q[2]; g.fillRect(0, 9, 1, 5); barPics[k] = bd(c); } return barPics[k];
   }
   function ticks(k) {  /* thin lines: one dash each, one map each */
-    if (k === "sta" && staMax() > STAMINA) k = "sta "; if (!barPics["t" + k]) { var c = cv(218, 14), g = c.getContext("2d"), i, n = k === "map" ? ROOMS + 1 : staMax() / DASHCOST; g.fillStyle = "rgba(20,14,26,.75)"; for (i = 1; i < n; i++) g.fillRect(Math.round(218 * i / n) - 1, 0, 2, 14); barPics["t" + k] = bd(c); } var im = A124._customBlock_addImgInst("Blank.png"); show(im, barPics["t" + k]); if (k !== "map") R.staTicks = im; return im;
+    if (k !== "map") k = "sta" + staMax(); if (!barPics["t" + k]) { var c = cv(218, 14), g = c.getContext("2d"), i, n = k === "map" ? ROOMS + 1 : staMax() / DASHCOST; g.fillStyle = "rgba(20,14,26,.75)"; for (i = 1; i < n; i++) g.fillRect(Math.round(218 * i / n) - 1, 0, 2, 14); barPics["t" + k] = bd(c); } var im = A124._customBlock_addImgInst("Blank.png"); show(im, barPics["t" + k]); if (k !== "map") R.staTicks = im; return im;
   }
-  function newTicks() { if (!R.staTicks) return; var im = R.staTicks; ticks("sta"); show(im, barPics[staMax() > STAMINA ? "tsta " : "tsta"]); R.staTicks = im; }
+  function newTicks() { if (!R.staTicks) return; var im = R.staTicks; ticks("sta"); show(im, barPics["tsta" + staMax()]); R.staTicks = im; }
   function panel(n) {  /* MP and XP on the panel become STA and MAP, in the same letters */
     if (!panels[n]) { var c = asset(n), g; if (!c) return null; g = c.getContext("2d"); rename(g, 28, "STA"); rename(g, 47, "MAP"); panels[n] = bd(c); } return panels[n];
   }
@@ -756,7 +760,7 @@ function quiet() { (G.MapMonstersList || []).forEach(function (a) { try { var m 
     }
     waveBar(g); if (over) sheet(g, over, 500, 342, 440);
     if (!btnPics.book) btnPics.book = button(104, 30, "Attacks", null); g.drawImage(btnPics.book, 6, m.x > 6 && m.x < 110 && m.y > 44 && m.y < 76 ? 44 : 46);
-    if (R.relTip) relicTip(g, R.relTip); if (tip) { var t = T[tip.n], txt = String(t[4]).replace(/_/g, " ").replace("{", String(Math.round(num(t[6]) * tip.k * 10) / 10)), lines = [], cur = ""; g.font = "16px " + FONT; txt.split(" ").forEach(function (w) { if (g.measureText(cur + w).width > 250) { lines.push(cur); cur = ""; } cur += w + " "; }); lines.push(cur); plate(g, tip.x, 46, 276, 36 + lines.length * 18); word(g, String(t[0]).replace(/_/g, " "), tip.x + 12, 68, 18, RARE[num(t[3])], "left"); lines.forEach(function (s, i) { word(g, s, tip.x + 12, 87 + i * 18, 16, "#ffffff", "left"); }); }
+    if (R.relTip) relicTip(g, R.relTip); if (R.jobTip) jobTip(g, R.jobTip); if (tip) { var t = T[tip.n], txt = String(t[4]).replace(/_/g, " ").replace("{", String(Math.round(num(t[6]) * tip.k * 10) / 10)), lines = [], cur = ""; g.font = "16px " + FONT; txt.split(" ").forEach(function (w) { if (g.measureText(cur + w).width > 250) { lines.push(cur); cur = ""; } cur += w + " "; }); lines.push(cur); plate(g, tip.x, 46, 276, 36 + lines.length * 18); word(g, String(t[0]).replace(/_/g, " "), tip.x + 12, 68, 18, RARE[num(t[3])], "left"); lines.forEach(function (s, i) { word(g, s, tip.x + 12, 87 + i * 18, 16, "#ffffff", "left"); }); }
     g.restore();
   }
   /* ================= the dash: kick the feet in front and slide =================
@@ -836,14 +840,14 @@ function quiet() { (G.MapMonstersList || []).forEach(function (a) { try { var m 
     if (plain) { g.globalCompositeOperation = "source-in"; g.fillStyle = "rgb(" + TINT[R.cls.name][1] + ")"; g.fillRect(0, 0, FW, FH); } return figs[id] = c;
   }
   function body() { var l = []; [20, 24, 573, 683].forEach(function (t) { (S.getActorsOfType(S.getActorType(t)) || []).forEach(function (a) { if (a && !a.dead && !a.recycled) l.push(a); }); }); return l; }
-  function mayDash() { var a = player(); if (!a || !R.cls || R.dash || /^(travel|over)$/.test(R.state) || R.ask || R.route || R.book || R.shop || R.talk || menuOpen() || num(G.PlayerHP) <= 0) return false; var s = num(G.PlayerMoveMaps[0].h[user()]); return s < 3 && Math.abs(footY(a.behaviors.getBehavior("ActorEvents_20")._PlayerNode | 0) - pc().y) < 14; }
+  function mayDash() { var a = player(); if (!a || !R.cls || R.dash || /^(travel|over)$/.test(R.state) || R.ask || R.route || R.book || R.shop || R.talk || R.wheel || R.jobAsk || (R.swaps || []).length || menuOpen() || num(G.PlayerHP) <= 0) return false; var s = num(G.PlayerMoveMaps[0].h[user()]); return s < 3 && Math.abs(footY(a.behaviors.getBehavior("ActorEvents_20")._PlayerNode | 0) - pc().y) < 14; }
   function dashNow() {
     if (!mayDash()) return; if (num(R.sta) < DASHCOST) { R.weak = Date.now(); return; } var a = player(), P = a.behaviors.getBehavior("ActorEvents_20"), v = a.getXVelocity(), d = held.l && !held.r ? -1 : held.r && !held.l ? 1 : Math.abs(v) > 1 ? (v < 0 ? -1 : 1) : P._PlayerDirection ? 1 : -1, now = Date.now();
     R.sta -= DASHCOST; R.dash = { t: now, d: d, x: pc().x, node: P._PlayerNode | 0, old: [], puff: 0 }; P._PlayerDirection = d > 0 ? 1 : 0; R.safe = Math.max(R.safe, now + DASHTIME + 60); hatOn(0); body().forEach(function (b) { b.disableActorDrawing(); });
   }
   function hatOn(v) { var im = R.hatPic && player() && hatOf(player()); if (im && im.set_alpha) im.set_alpha(v); }
   function dashTick() {
-    var now = Date.now(), dt = clamp((now - num(R.staT || now)) / 1000, 0, .1), D = R.dash, a = player(); R.staT = now; if (R.sta === undefined) R.sta = staMax(); if (!D) { if (now - num(R.dashed) > 450) R.sta = Math.min(staMax(), R.sta + REGEN * dt); }
+    var now = Date.now(), dt = clamp((now - num(R.staT || now)) / 1000, 0, .1), D = R.dash, a = player(); R.staT = now; if (R.sta === undefined) R.sta = staMax(); if (!D) { if (now - num(R.dashed) > 450) R.sta = Math.min(staMax(), R.sta + REGEN * (1 + .1 * has_t("sta")) * (job("light") ? 1.5 : 1) * dt); }
     G.PlayerMP = Math.floor(R.sta); barTick(); if (!D) { gearPics(); return; } if (!a || R.state === "travel" || R.state === "over" || num(G.PlayerHP) <= 0) { endDash(); return; }
     var k = Math.min(1, (now - D.t) / DASHTIME), n = D.node, x = clamp(D.x + D.d * DASHWAY * (1 - Math.pow(1 - k, 1.7)), num(G.NodeX[n]) + 8, num(G.NodeLength[n]) - 8), M = G.PlayerMoveMaps, u = user(); D.now = x; D.k = k;
     M[0].h[u] = 1; M[1].h[u] = 0; M[2].h[u] = n; a.setXVelocity(0); a.setYVelocity(0); a.setX(x - 47); a.setY(footY(n) - 49); if (now - D.puff > 75 && k > .1 && k < .8) { D.puff = now; D.old.push([x, now, k]); } if (k >= 1) endDash();
@@ -879,12 +883,14 @@ function quiet() { (G.MapMonstersList || []).forEach(function (a) { try { var m 
     { who: "Giftmas_Blobulyte", t: "A present, in the middle of nowhere. It rattles a little.", o: function () { return [["Open it", "60%: a Rare item. 40%: an ambush", true, function () { if (Math.random() < .6) { give(2); return "Something nice! Who left this here?"; } ambush(); return "It was a trap!"; }]]; } },
     { who: "Mr_Pigibank", t: "Flurbos, my friend! I buy them, I sell them, I dream of them.", o: function () { var c = price(80), a = 6 + 3 * R.world, n = bleed(.3), b = 9 + 4 * R.world; function get(k) { R.earned = num(R.earned) + k; store().flurbo += k; keep(); return "+" + k + " Flurbos. Spend them wisely!"; }
       return [["Buy Flurbos", "$" + c + " for " + a + " Flurbos", cash() >= c, function () { money(-c); return get(a); }], ["Work for them", "Lose " + n + " HP for " + b + " Flurbos", hasHP(n), function () { G.PlayerHP -= n; return get(b); }]]; } },
-    { who: "Tiki_Chief", t: "Big power. Small body. Tiki magic always takes something back.", o: function () { return [["Take the power", "+25% damage, but 20% less max HP for this run", true, function () { var b = boon(); b.dmg *= 1.25; b.part *= .8; G.PlayerHP = Math.min(num(G.PlayerHP), maxHP()); return "Ooga! Hit hard. Don't get hit."; }], ["Take the shield", "+20% max HP, but 15% less damage for this run", true, function () { var b = boon(); b.dmg *= .85; b.part *= 1.2; return "Booga! Slow and safe."; }]]; } }
+    { who: "Tiki_Chief", t: "Big power. Small body. Tiki magic always takes something back.", o: function () { return [["Take the power", "+25% damage, but 20% less max HP for this run", true, function () { var b = boon(); b.dmg *= 1.25; b.part *= .8; G.PlayerHP = Math.min(num(G.PlayerHP), maxHP()); return "Ooga! Hit hard. Don't get hit."; }], ["Take the shield", "+20% max HP, but 15% less damage for this run", true, function () { var b = boon(); b.dmg *= .85; b.part *= 1.2; return "Booga! Slow and safe."; }]]; } },
+    { who: "Clown", need: "faces", t: "Three cups, one prize! Watch closely. Or don't, I cheat either way.", o: function () { var c = price(60), w = Math.floor(Math.random() * 3); return ["left", "middle", "right"].map(function (n, i) { return ["The " + n + " cup", "$" + c + ". One of them hides an Epic card", cash() >= c, function () { money(-c); if (i === w) { give(3); return "WHAT? You were not supposed to find that!"; } return "Empty! It was under the " + ["left", "middle", "right"][w] + " one. Honk honk!"; }]; }); } },
+    { who: "Cowbo_Jones", need: "faces", t: "Howdy. I'm after some real tough varmints. Fancy helping me out?", o: function () { var n = price(150), m = price(70); return [["Take the bounty", "Mobs in your next fight have 40% more HP. Beat them for $" + n, true, function () { R.bounty = n; return "Good luck out there, partner. You'll need it."; }], ["Arm wrestle him", "Win $" + m + ", but lose " + bleed(.25) + " HP. He is a cactus", hasHP(bleed(.25)), function () { G.PlayerHP -= bleed(.25); money(m); return "Ouch, sorry about the spikes. Here is your money."; }]]; } }
   ];
   /* the present was a trap: one big mob and its friends, and a real reward for beating them */
   function ambush() { R.talk = false; R.event = null; var k = pick(WORLDS[R.world].tough)[1]; R.way = { m: [R.at[0], k], kind: "tough", d: 2, prize: "weapon", twist: null }; R.at = [R.at[0], k]; R.kind = "tough"; R.state = "ready"; R.ways = null; R.safe = Date.now() + 1800; hardness(); banner = { text: "Ambush!", sub: title(k), t: Date.now() }; later(1200, fight); }
   function eventWay(ways, n) {  /* one of the three ways leads to an event, once in every world */
-    var E_ = R.evs || (R.evs = { seen: [], w: -1 }); if (E_.w !== n.w) { E_.w = n.w; E_.s = 1 + Math.floor(Math.random() * 3); E_.took = false; } if (E_.took || n.s < E_.s) return; var l = EVENTS.map(function (_, i) { return i; }).filter(function (i) { return E_.seen.indexOf(i) === -1; }), i = Math.floor(Math.random() * ways.length); if (!l.length) return;
+    var E_ = R.evs || (R.evs = { seen: [], w: -1 }); if (E_.w !== n.w) { E_.w = n.w; E_.s = 1 + Math.floor(Math.random() * 3); E_.took = false; } if (E_.took || n.s < E_.s) return; var l = EVENTS.map(function (_, i) { return i; }).filter(function (i) { return E_.seen.indexOf(i) === -1 && (!EVENTS[i].need || has_t(EVENTS[i].need)); }), i = Math.floor(Math.random() * ways.length); if (!l.length) return;
     var ev = pick(l); ways[i] = { m: [roomOf(ev)[0], ways[i].m[1]], kind: "event", d: 1, ev: ev, twist: null };
   }
   /* ---------- a character of IdleOn, with its own animation ---------- */
@@ -962,11 +968,11 @@ function quiet() { (G.MapMonstersList || []).forEach(function (a) { try { var m 
   }
   /* 75, and half of it more with every one you buy, whatever color: enough to choose, not enough to go through all of them */
   function relicCost(i) {  /* each of the three gets more expensive on its own */
-    return Math.round(75 * Math.pow(1.5, num((R.enh || {})[i])) * [1, 1.5, 2][R.world]); }
+    return Math.round(75 * Math.pow(1.5, num((R.enh || {})[i])) * [1, 1.5, 2][R.world] * (job("plunder") ? .7 : 1)); }
 
   /* ---------- what they do ---------- */
   function relicDmg() { return (rel("last") && num(G.PlayerHP) < maxHP() * .3 ? 1.5 : 1) * (rel("rich") ? 1 + Math.min(.4, .02 * Math.floor(cash() / 100)) : 1); }
-  function staMax() { return rel("third") ? STAMINA * 1.5 : STAMINA; }
+  function staMax() { return STAMINA * (1 + (rel("third") ? .5 : 0) + (has_t("dash") ? .5 : 0)); }
   function mobOf(a) { var f = null; Object.keys(R.mobs || {}).some(function (i) { if (R.mobs[i].a === a) { f = R.mobs[i]; return true; } }); return f; }
   function tap(q, much) { small++; try { strike(q, much); } finally { small--; } }  /* a hit by an enhancer */
   function hitHook(old) {
@@ -992,7 +998,7 @@ if (rel("quick") && R.dashed) { if (R.quickOf !== R.dashed && now - R.dashed < 2
   }
   function fell(q) {  /* a mob has died, whatever killed it */
     var p = at(q), x = p.x, y = p.y; if (rel("chain") && R.state === "fight") later(70, function () { burst(x, y - 24, 95); each(function (z) { if (z !== q && !z.toy && Math.hypot(at(z).x - x, at(z).y - y) < 105) tap(z, 1.5); }); });
-    if (Math.random() < .01) loot.push({ x: x, y: y, c: Math.floor(Math.random() * 3), t: Date.now(), room: R.room });
+    gone_(q, x, y); if (Math.random() < .01 * (has_t("loot") ? 2 : 1) * (job("coins") ? 2 : 1)) loot.push({ x: x, y: y, c: Math.floor(Math.random() * 3), t: Date.now(), room: R.room });
   }
   /* before a hit: true if it is blocked */
   function guarded() {
@@ -1000,17 +1006,17 @@ if (rel("quick") && R.dashed) { if (R.quickOf !== R.dashed && now - R.dashed < 2
   }
   function burstSmall(x, y) { play("263:Nuke", 0, 11, x, y, 1.5, { ms: 35 }); }
   function wounded(hp) {  /* after a hit: hp is what you had before */
-    if (num(G.PlayerHP) >= hp) return; var now = Date.now(); R.hitAt = now; if (rel("ghost")) R.safe = Math.max(R.safe, now + 1900);
-    if (num(G.PlayerHP) < .001 && rel("totem") && R.totem !== R.world) { R.totem = R.world; G.PlayerHP = maxHP() / 2; R.safe = Math.max(R.safe, now + 2500); var p = pc(); burst(p.x, p.y - 30, 120); banner = { text: "Not today!", sub: "The Totem saved you. It works again in the next world", t: now }; S.startShakingScreen(.015, .4); }
+    if (num(G.PlayerHP) >= hp) return; harmed(hp); var now = Date.now(); R.hitAt = now; if (rel("ghost")) R.safe = Math.max(R.safe, now + 1900);
+    if (num(G.PlayerHP) < .001 && rel("totem") && R.totem !== R.world) { R.totem = R.world; G.PlayerHP = maxHP() / 2; R.safe = Math.max(R.safe, now + 2500); var p = pc(); burst(p.x, p.y - 30, 120); banner = { text: "Not today!", sub: "The Totem saved you. It works again in the next world", t: now }; S.startShakingScreen(.015, .4); } saved();
   }
   function heal(n, tell) {  /* in full decimals: the number on the bar is the only thing that is rounded */
-    var max = maxHP(), had = num(G.PlayerHP); if (had <= 0 || had >= max) return 0; G.PlayerHP = Math.min(max, had + n); n = G.PlayerHP - had; if (tell) gains.push({ n: n, t: Date.now() }); return n;
+    var max = maxHP(), had = num(G.PlayerHP); if (had <= 0 || had >= max) return 0; if (job("hands")) n *= 1.5; G.PlayerHP = Math.min(max, had + n); n = G.PlayerHP - had; if (tell) gains.push({ n: n, t: Date.now() }); return n;
   }
   function relicTick() {
     var now = Date.now(), dt = clamp((now - num(R.relT || now)) / 1000, 0, .1), p = pc(); R.relT = now; if (R.sta > staMax()) R.sta = staMax();
     if (rel("patience") && R.state === "fight" && now - Math.max(num(R.hitAt), R.moved) > 8000) heal(maxHP() * .01 * dt);
     if (rel("shoulder") && R.dash) { var D = R.dash; D.hit = D.hit || []; each(function (q) { if (q.toy || D.hit.indexOf(q) !== -1 || Math.abs(at(q).x - p.x) > (q.big ? 70 : 40) || Math.abs(at(q).y - p.y) > 45) return; D.hit.push(q); puff(at(q).x, at(q).y - 22); tap(q, .33); if (!q.big) startOver(q); }); }
-    loot = loot.filter(function (l) { if (l.room !== R.room) return false; if (R.state !== "clear" && (now - l.t < 350 || Math.abs(l.x - p.x) > 30 || Math.abs(l.y - p.y) > 50)) return true; found(l.c); return false; });
+    loot = loot.filter(function (l) { if (l.room !== R.room) return false; if (R.state !== "clear" && (now - l.t < 350 || Math.abs(l.x - p.x) > 30 || Math.abs(l.y - p.y) > 50)) return true; if (l.c === 9) { heal(maxHP() * .1, true); return false; } found(l.c); return false; });
   }
   function startOver(q) {
     var now = Date.now(); if (q.leap) { q.a.setY(q.y0); q.leap = null; } q.cut = (q.cut | 0) + 1; q.run = null; q.mark = 0; R.acts = R.acts.filter(function (z) { return z.q !== q || now - z.t >= z.warn; }); q.still = Math.max(q.still || 0, now + 350); q.next = Math.max(q.next, now + between(1200, 2000));
@@ -1018,15 +1024,16 @@ if (rel("quick") && R.dashed) { if (R.quickOf !== R.dashed && now - R.dashed < 2
   function found(c) { R.drops = R.drops || []; R.drops.push(c); note = { text: "You found " + (c === 1 ? "an " : "a ") + RELIC[c].name + " Enhancer! " + (R.state === "clear" ? "" : "Open it after this map."), t: Date.now(), ms: 3000 }; if (R.state === "clear") openDrops(); }
   function openDrops() { (R.drops || []).forEach(function (c) { R.prizes.push({ c: c, get ids() { return this.got || (this.got = rollRelic(c)); }, text: "Open the " + RELIC[c].name + " Enhancer" }); }); R.drops = []; }
   function relicClear() {  /* a map is done */
+    if (job("friend")) friendGift();
     if (rel("grow")) { R.grown = Math.min(15, num(R.grown) + 1); G.PlayerHP = Math.min(maxHP(), num(G.PlayerHP) + 1); }
     if (rel("interest")) { var n = Math.floor(Math.min(cash() * .1, 60 * [1, 2.6, 4.5][R.world])); if (n > 0) { money(n); note = { text: "Interest: +$" + n, t: Date.now(), ms: 2600 }; } } openDrops();
   }
-  function paintLoot(g, now) { loot.forEach(function (l) { var c = gem(l.c); if (c) stamp(g, fitTo(c, 26), l.x, l.y - 4 - Math.abs(Math.sin(now / 300)) * 5, 1, { foot: true }); }); }
+  function paintLoot(g, now) { loot.forEach(function (l) { var c = l.c === 9 ? art("Heart_x1") : gem(l.c); if (c) stamp(g, fitTo(c, 26), l.x, l.y - 4 - Math.abs(Math.sin(now / 300)) * 5, 1, { foot: true }); }); }
   /* the three places at the top, next to your money */
   function relicBar(g, m) {
     var tip = null, L = R.rel || [null, null, null]; [0, 1, 2].forEach(function (c, i) { var x = 118 + i * 38, k = L[c], p = gem(c); g.fillStyle = "#17131f"; g.fillRect(x, 6, 36, 36); g.fillStyle = k ? RELIC[c].c : "#3a3a58"; g.fillRect(x + 2, 8, 32, 32); g.fillStyle = "#1c1b30"; g.fillRect(x + 4, 10, 28, 28); if (p) { g.globalAlpha = k ? 1 : .2; g.drawImage(fitTo(p, 28), x + 4, 10); g.globalAlpha = 1; }
       var wait = k === "shield" ? clamp(1 - (Date.now() - num(R.blocked)) / 20000, 0, 1) : k === "totem" && R.totem === R.world ? 1 : 0; if (wait) { g.fillStyle = "rgba(20,16,32,.78)"; g.fillRect(x + 4, 10, 28, Math.round(28 * wait)); } if (m.x > x && m.x < x + 38 && m.y > 6 && m.y < 42) tip = { x: x, c: c, k: k }; });
-    R.relTip = tip; return 3 * 38 + 6;
+    R.relTip = tip; R.jobTip = null; return jobBar(g, m, 3 * 38) + 6;
   }
   function relicTip(g, t) { var k = t.k, now_ = k === "grow" ? " Now +" + num(R.grown) + "." : k === "rich" ? " Now +" + Math.round((Math.min(.4, .02 * Math.floor(cash() / 100))) * 100) + "%." : k === "locked" && R.lock ? " Now +" + 5 * R.lock.n + "%." : k === "totem" ? R.totem === R.world ? " Used up in this world." : " Ready." : ""; g.font = "16px " + FONT; var l = wrapText(g, k ? about(t.c, k) + now_ : "Buy one in the shop, or find one. Mobs drop them with a 1% chance.", 250); plate(g, t.x, 46, 276, 36 + l.length * 18); word(g, k ? RELIC[t.c].all[k][0] : RELIC[t.c].name + " Enhancer", t.x + 12, 68, 18, RELIC[t.c].c, "left"); l.forEach(function (s, i) { word(g, s, t.x + 12, 87 + i * 18, 16, "#ffffff", "left"); }); }
 
@@ -1124,7 +1131,7 @@ if (rel("quick") && R.dashed) { if (R.quickOf !== R.dashed && now - R.dashed < 2
   /* ================= waves: easy maps have few big ones, hard maps many small ones ================= */
   var WAVEN = [2, 3, 4, 6], MOBN = [[7, 6, 5, 4], [9, 7, 6, 5], [9, 7, 6, 5]];
   function wavesOf(w, world, step) {  /* [how many waves, how many mobs in each] */
-    if (w.kind === "boss") return [1, 1]; var t = w.twist; if (w.kind === "tough") return [2, 3 + (t === "swarm" ? 2 : 0)]; return [WAVEN[w.d] + (t === "long" ? 1 : 0), MOBN[world][w.d] + (t === "swarm" ? 2 : 0) - (!world && !step ? 2 : 0)];
+    if (w.kind === "boss") return [1, 1]; var t = w.twist; if (w.kind === "tough") return [2, 3 + (t === "swarm" ? 2 : 0)]; return [WAVEN[w.d] + (t === "long" ? 1 : 0), MOBN[world][w.d] + (t === "swarm" ? 2 : 0) - (!world && !step ? 2 : 0)].map(function (v, i) { return i && t === "horde" ? Math.min(14, v * 2) : v; });
   }
   function wavesText(w, world, step) { var n = wavesOf(w, world, step); return w.kind === "tough" ? "2 waves, the big one comes twice" : n[0] + " waves of " + n[1] + " mobs"; }
   function waveMobs(i) {  /* who is (still) in this wave: [[mob, how many], ...] */
@@ -1142,7 +1149,7 @@ if (rel("quick") && R.dashed) { if (R.quickOf !== R.dashed && now - R.dashed < 2
   }
 
   /* ================= special rooms: event rooms are places of their own, and the town before a boss is only the shop ================= */
-  var PLACE_ = { Secretkeeper: [216, "#ff8a3d"], Picnic_Stowaway: [42, "#8fe36b"], Bandit_Bob: [73, "#ffcf5c"], Promotheus: [43, "#8fb4ff"], Giftmas_Blobulyte: [102, "#9fe6ff"], Mr_Pigibank: [43, "#ffd84d", 560], Tiki_Chief: [37, "#c98bff"] };
+  var PLACE_ = { Secretkeeper: [216, "#ff8a3d"], Picnic_Stowaway: [42, "#8fe36b"], Bandit_Bob: [73, "#ffcf5c"], Promotheus: [43, "#8fb4ff"], Giftmas_Blobulyte: [102, "#9fe6ff"], Mr_Pigibank: [43, "#ffd84d", 560], Tiki_Chief: [37, "#c98bff"], Clown: [43, "#ff6fd8", 560], Cowbo_Jones: [73, "#ffcf5c"] };
   function roomOf(i) { return PLACE_[EVENTS[i].who]; }
   function actorsOf(t, f) { (S.getActorsOfType(S.getActorType(t)) || []).forEach(function (a) { if (a && !a.dead && !a.recycled) f(a); }); }
   function cleanRoom() {  /* who lives there steps aside */
@@ -1165,45 +1172,42 @@ if (rel("quick") && R.dashed) { if (R.quickOf !== R.dashed && now - R.dashed < 2
     for (i = 0; i < 16; i++) { g.fillStyle = i % 3 ? col : "#ffffff"; g.globalAlpha = .7; g.fillRect(Math.round((i * 67 + 13) % W), Math.round((i * 41 + 9) % (H - 20)), 3, 3); } return c;
   }
 
-  /* ================= the first map of the first run explains itself ================= */
+  /* ================= the first run explains itself: not how IdleOn works, but how a run does ================= */
   var LESSON = [
-    ["Walk", "Click where you want to go, or use A and D."],
-    ["Fight", "Click the mob to attack it."],
-    ["Use your attack", "Press 1. You find more attacks as you go, for the keys 1 to 6."],
-    ["Dash", "Press Shift. Nothing can hit you while you dash, but it costs stamina."],
-    ["Dodge", "Red marks show where an attack will land. Get away from there!"],
-    ["Ready!", "Beat every wave, pick a reward and choose the next map. Have fun!"]
+    ["One life", "You start with almost nothing. Whatever you find is only for this run, and when you die, it's over.", "CompassUpg28"],
+    ["Get stronger", "Beat all waves of a map, then take one card: a new attack, an upgrade, a weapon, armor or an item. Or heal, or try the wheel.", "DungRNG3_x1"],
+    ["Choose your way", "You pick the next map yourself. Harder ones are more dangerous, but they give better cards and more cash.", "CaveSkull"],
+    ["Dodge!", "Red marks show where an attack will land. Press Shift to dash. Nothing can hit you while you do.", "CompassUpg35"],
+    ["Shop and boss", "After five maps comes a shop, then the boss of the world. Beat it, and your class becomes a better one. There are three worlds.", "Cash_x1"],
+    ["Flurbos stay", "Every map gives you Flurbos, even in a run you lose. Spend them on talents before you start. Good luck!", "DungCredits2_x1"]
   ];
-  function lessons() { return !store().tut && R.world === 0 && R.step === 0 && R.kind === "map"; }
-  function tutStart() { R.tut = { n: 0, t: Date.now(), x: pc().x }; R.waves = null; R.state = "fight"; }
-  function tutNext() {
-    var T = R.tut, now = Date.now(); T.n++; T.t = now; T.ok = 0; T.x = pc().x; T.dash = R.dashed; if (T.n === 1 || T.n === 2 && !Object.keys(R.mobs).some(function (i) { return alive(R.mobs[i]); })) tutMob(9e15); if (T.n === 4) { Object.keys(R.mobs).forEach(function (i) { R.mobs[i].next = now + 1200; }); if (!Object.keys(R.mobs).some(function (i) { return alive(R.mobs[i]); })) tutMob(now + 1500); T.acts = 0; }
-  }
-  function tutMob(next) { spawn(R.at[1], true); var q = R.mobs[R.count]; if (q) q.next = next; }
-  function tutEnd() { R.tut = null; store().tut = 1; keep(); G.PlayerHP = Math.max(num(G.PlayerHP), maxHP()); Object.keys(R.mobs).forEach(function (i) { R.mobs[i].next = Date.now() + 2500; }); banner = { text: "Here they come!", sub: wavesText(R.way, R.world, R.step), t: Date.now() }; R.safe = Date.now() + 1500; later(900, fight); }
-  function tutTick() {
-    var T = R.tut, now = Date.now(), e, done = false, any; if (!T || R.state !== "fight") return; e = now - T.t; if (T.ok) { if (now - T.ok > (T.n === 5 ? 0 : 750)) { if (T.n >= 5) tutEnd(); else tutNext(); } return; }
-    any = Object.keys(R.mobs).some(function (i) { return alive(R.mobs[i]); }); if (T.n === 0) done = Math.abs(pc().x - T.x) > 90; else if (T.n === 1) done = e > 600 && !any; else if (T.n === 2) { done = num(G.AttackCooldowns.h[talent(R.attacks[0])]) > 0; if (!any && !done && e > 900) tutMob(9e15); } else if (T.n === 3) done = !!R.dashed && R.dashed !== T.dash; else if (T.n === 4) { if (R.acts.length || R.shots.length) T.acts = now; done = T.acts && now - T.acts > 900 || e > 12000; if (!any && !T.acts && e > 900) tutMob(now + 700); } else done = e > 3400;
-    if (T.n < 4) R.safe = now + 400; if (done) T.ok = now;
-  }
-  function skipAt() { return { x: 636, y: 132, w: 84, h: 30 }; }
+  function lessons() { return !store().tut2 && R.world === 0 && R.step === 0 && R.kind === "map"; }
+  function tutStart() { R.tut = { n: 0, t: Date.now(), dash: R.dashed }; R.waves = null; R.state = "fight"; }
+  function tutEnd() { R.tut = null; store().tut2 = 1; keep(); banner = { text: "Here they come!", sub: wavesText(R.way, R.world, R.step), t: Date.now() }; R.safe = Date.now() + 1500; later(900, fight); }
+  function tutNext() { var T = R.tut; if (T.n >= LESSON.length - 1) { tutEnd(); return; } T.n++; T.t = Date.now(); T.dash = R.dashed; }
+  function tutTick() { var T = R.tut, now = Date.now(); if (!T || R.state !== "fight") return; R.safe = now + 400; if (T.n === 3 && R.dashed && R.dashed !== T.dash && now - T.t > 300) { if (!T.ok) T.ok = now; else if (now - T.ok > 700) { T.ok = 0; tutNext(); } } }
+  function skipAt() { return { x: 244, y: 176, w: 84, h: 32 }; }
+  function nextAt() { return { x: 622, y: 176, w: 96, h: 32 }; }
+  function tutClick(m) { if (inside(m, skipAt())) { note = null; tutEnd(); return true; } if (inside(m, nextAt())) { if (Date.now() - R.tut.t > 200) tutNext(); return true; } return false; }
   function paintTut(g, now) {
-    var T = R.tut; if (!T || R.state !== "fight") return; var L = LESSON[T.n], x = 230, y = 62, k = clamp((now - T.t) / 200, 0, 1), b = skipAt(), on = inside(mouse(), b); g.save(); g.globalAlpha = k; plate(g, x, y, 500, 108); word(g, L[0], x + 18, y + 32, 26, T.ok && T.n < 5 ? "#7dffa0" : "#ffe27a", "left"); word(g, T.ok && T.n < 5 ? "Nice!" : T.n < 5 ? T.n + 1 + " of 5" : "", x + 482, y + 30, 18, T.ok ? "#7dffa0" : "#aab8ea", "right");
-    g.font = "18px " + FONT; wrapText(g, L[1], 462).forEach(function (l, i) { word(g, l, x + 18, y + 57 + i * 20, 18, "#ffffff", "left"); }); for (var i = 0; i < 5; i++) { g.fillStyle = "#17131f"; g.fillRect(x + 18 + i * 30, y + 86, 26, 10); g.fillStyle = i < T.n || i === T.n && T.ok ? "#7dffa0" : i === T.n ? "#ffe27a" : "#4b5a96"; g.fillRect(x + 20 + i * 30, y + 88, 22, 6); }
-    if (T.n < 5) { if (!btnPics.skip) btnPics.skip = button(b.w, b.h, "Skip", null); g.imageSmoothingEnabled = false; g.drawImage(btnPics.skip, b.x, b.y - (on ? 2 : 0)); } g.restore();
+    var T = R.tut; if (!T || R.state !== "fight") return; var L = LESSON[T.n], x = 230, y = 62, k = clamp((now - T.t) / 200, 0, 1), last = T.n === LESSON.length - 1, m = mouse(), p = art(L[2]), i, n = LESSON.length; g.save(); plate(g, x, y, 500, 154); g.globalAlpha = k; g.imageSmoothingEnabled = false; g.fillStyle = "#1c1b30"; g.fillRect(x + 14, y + 14, 70, 70); if (p) g.drawImage(fitTo(p, 56), x + 21, y + 21); word(g, L[0], x + 98, y + 34, 26, T.ok ? "#7dffa0" : "#ffe27a", "left"); word(g, T.ok ? "Nice!" : T.n + 1 + " of " + n, x + 484, y + 30, 18, T.ok ? "#7dffa0" : "#aab8ea", "right");
+    g.font = "18px " + FONT; wrapText(g, L[1], 384).forEach(function (l, i) { word(g, l, x + 98, y + 56 + i * 19, 18, "#ffffff", "left"); }); g.globalAlpha = 1; for (i = 0; i < n; i++) { g.fillStyle = "#17131f"; g.fillRect(x + 250 - n * 12 + i * 24, y + 126, 20, 9); g.fillStyle = i < T.n ? "#7dffa0" : i === T.n ? "#ffe27a" : "#4b5a96"; g.fillRect(x + 252 - n * 12 + i * 24, y + 128, 16, 5); }
+    [["skip", "Skip", skipAt()], [last ? "go" : "next", last ? "Let's go" : "Next", nextAt()]].forEach(function (q) { if (last && q[0] === "skip") return; var b = q[2]; if (!btnPics[q[0]]) btnPics[q[0]] = button(b.w, b.h, q[1], null); g.drawImage(btnPics[q[0]], b.x, b.y - (inside(m, b) ? 2 : 0)); }); g.restore();
   }
 
   /* ================= after a map: the item, a full heal, or the wheel =================
      the wheel is IdleOn's own. Nothing is rigged: it stops anywhere, and the color under the pointer decides */
-  var COLORS = [["cyan", [27, 255, 252], 0], ["pink", [234, 110, 217], 1], ["red", [231, 80, 77], 2], ["orange", [242, 156, 29], 3], ["green", [175, 226, 76], 4], ["brown", [211, 178, 178], 5]], odds = null, board = null;
-  function wheelPic() { return art("Wheel"); }
+  var COLORS = [["cyan", [27, 255, 252], 0], ["pink", [234, 110, 217], 1], ["red", [231, 80, 77], 2], ["orange", [242, 156, 29], 3], ["green", [175, 226, 76], 4], ["brown", [211, 178, 178], 5]], GOLD = [["cyan", [27, 255, 252], 0], ["pink", [221, 79, 220], 1], ["red", [231, 80, 77], 2], ["purple", [123, 62, 230], 3]], odds = {}, board = null;
+  function wheelName() { return R.goldWheel ? "EventWheel_1" : "Wheel"; }
+  function wheelPic() { return art(wheelName()); }
   function colorAt(deg) {  /* the color at this angle of the wheel; null on the lines in between */
-    var p = wheelPic(); if (!colorAt.d) colorAt.d = p.getContext("2d").getImageData(0, 0, p.width, p.height).data; var a = deg * Math.PI / 180, x = Math.round(213 + 150 * Math.cos(a)), y = Math.round(213 + 150 * Math.sin(a)), i = (y * p.width + x) * 4, d = colorAt.d, got = null; COLORS.forEach(function (c) { if (Math.abs(d[i] - c[1][0]) + Math.abs(d[i + 1] - c[1][1]) + Math.abs(d[i + 2] - c[1][2]) < 12) got = c[2]; }); return got;
+    var p = wheelPic(), wn = wheelName(); if (!colorAt[wn]) colorAt[wn] = p.getContext("2d").getImageData(0, 0, p.width, p.height).data; var a = deg * Math.PI / 180, x = Math.round(213 + 150 * Math.cos(a)), y = Math.round(213 + 150 * Math.sin(a)), i = (y * p.width + x) * 4, d = colorAt[wn], got = null; (R.goldWheel ? GOLD : COLORS).forEach(function (c) { if (Math.abs(d[i] - c[1][0]) + Math.abs(d[i + 1] - c[1][1]) + Math.abs(d[i + 2] - c[1][2]) < 30) got = c[2]; }); return got;
   }
-  function chances() { if (odds) return odds; var n = [0, 0, 0, 0, 0, 0], t = 0; for (var i = 0; i < 7200; i++) { var c = colorAt(i / 20); if (c !== null) { n[c]++; t++; } } return (odds = n.map(function (v) { return v / t * 100; })); }
+  function chances() { if (odds[wheelName()]) return odds[wheelName()]; var n = [0, 0, 0, 0, 0, 0], t = 0; for (var i = 0; i < 7200; i++) { var c = colorAt(i / 20); if (c !== null) { n[c]++; t++; } } return (odds[wheelName()] = n.map(function (v) { return v / t * 100; })); }
   function coinsOf() { return price(120); }
   function prizes() {
-    var full = rel("breather"); return [["Pick a Legendary card", RARE[4], function () { won(4); }], ["$" + coinsOf(), "#ffe27a", function () { money(coinsOf()); }], ["Pick an Epic card", RARE[3], function () { won(3); }], full ? ["$" + coinsOf() * 2, "#ffe27a", function () { money(coinsOf() * 2); }] : ["Full heal", "#ff8d8d", function () { G.PlayerHP = maxHP(); }], ["Pick a Rare card", RARE[2], function () { won(2); }], ["Nothing", "#a5978f", function () { }]];
+    if (R.goldWheel) return [["A Legendary card", RARE[4], function () { won(4); }, "DungRNG4_x1"], ["Two Epic cards", RARE[3], function () { won(3); won(3); }, "DungRNG3_x1"], ["$" + coinsOf() * 2, "#ffe27a", function () { money(coinsOf() * 2); }, "Cash_x1"], ["An Epic card", RARE[3], function () { won(3); }, "DungRNG3_x1"]];
+    var full = rel("breather"); return [["A Legendary card", RARE[4], function () { won(4); }, "DungRNG4_x1"], ["$" + coinsOf(), "#ffe27a", function () { money(coinsOf()); }, "Cash_x1"], ["An Epic card", RARE[3], function () { won(3); }, "DungRNG3_x1"], full ? ["$" + coinsOf() * 2, "#ffe27a", function () { money(coinsOf() * 2); }, "Cash_x1"] : ["Heal to full", "#ff8d8d", function () { G.PlayerHP = maxHP(); }, "Heart_x1"], ["A Rare card", RARE[2], function () { won(2); }, "DungRNG2_x1"], ["Nothing, sorry", "#a5978f", function () { }, "CaveSkull"]];
   }
   function won(r) { R.prizes.push({ ids: offer({ d: 2, r: r, prize: pick(["weapon", "gear", "item", "attack"]) }), text: "Take your prize" }); }
   function mapPrize() { return R.prizes.filter(function (p) { return p.way; })[0]; }
@@ -1211,8 +1215,9 @@ if (rel("quick") && R.dashed) { if (R.quickOf !== R.dashed && now - R.dashed < 2
   function healInstead() { if (!mapPrize()) return; dropPrize(); G.PlayerHP = maxHP(); R.free = Date.now(); note = { text: "Healed to full HP", t: Date.now(), ms: 2200 }; }
   function best() { var b = 0, T = G.CustomMaps.h.DungItems.h; R.prizes[0].ids.forEach(function (i) { if (T[i]) b = Math.max(b, num(T[i][3])); }); return Math.min(4, b); }
   function openWheel() { chances(); R.wheel = { n: 0, a: Math.random() * 360, t: Date.now(), st: "wait", win: -1 }; }
-  function spinCost() { return R.wheel.n ? price(100) * R.wheel.n : 0; }
-  function canSpin() { var w = R.wheel; return w.n < 3 && w.st !== "spin" && (w.n ? cash() >= spinCost() : !!mapPrize()); }
+  function most() { return R.goldWheel ? 1 : 3; }  /* the golden one always wins, so it turns once */
+  function spinCost() { return R.wheel.n ? Math.round(price(100) * R.wheel.n * (job("plunder") ? .7 : 1)) : 0; }
+  function canSpin() { var w = R.wheel; return w.n < most() && w.st !== "spin" && (w.n ? cash() >= spinCost() : !!mapPrize()); }
   function spin() {
     var w = R.wheel, c = null, a; if (!canSpin()) return; if (w.n) money(-spinCost()); else dropPrize(); w.n++; do { a = Math.random() * 360; c = colorAt(270 - a); } while (c === null);  /* turned by a, the pointer on top shows what was at 270 - a */
     w.from = w.a % 360; w.to = a + 360 * 6; w.t = Date.now(); w.ms = 4600; w.st = "spin"; w.win = c;
@@ -1222,17 +1227,146 @@ if (rel("quick") && R.dashed) { if (R.quickOf !== R.dashed && now - R.dashed < 2
   function exitAt() { return { x: BX + 256, y: BY + 56, w: 64, h: 54 }; }
   function wheelClick(m) { var w = R.wheel; if (w.st === "spin" || Date.now() - w.t < 250) return; if (inside(m, exitAt())) { R.wheel = null; R.free = Date.now() - 300; return; } if (inside(m, spinAt())) spin(); }
   function boardPic() {  /* the prize board, with our prizes in its rows */
-    if (board) return board; var p = art("WheelPrizes"), c = cv(p.width, p.height), g = c.getContext("2d"); g.imageSmoothingEnabled = false; g.drawImage(p, 0, 0); g.drawImage(p, 70, 126, 1, 312, 70, 126, 160, 312); g.drawImage(p, 236, 90, 3, 12, 230, 126, 9, 312); g.drawImage(p, 70, 126, 1, 312, 229, 126, 1, 312); return (board = c);
+    if (board) return board; var p = art("WheelPrizes"), c = cv(p.width, p.height), g = c.getContext("2d"); g.imageSmoothingEnabled = false; g.drawImage(p, 0, 0); g.drawImage(p, 70, 126, 1, 312, 20, 126, 210, 312); g.drawImage(p, 236, 90, 3, 12, 230, 126, 9, 312); g.drawImage(p, 70, 126, 1, 312, 229, 126, 1, 312); return (board = c);
   }
   function paintWheel(g, now) {
     var w = R.wheel, W = wheelPic(), P = art("WheelPointer"), e = now - w.t, k, jig = 0, m = mouse(), i; if (!W) return; if (w.st === "spin") { k = Math.min(1, e / w.ms); var z = 1 - Math.pow(1 - k, 3.2), old = w.a; w.a = w.from + (w.to - w.from) * z; jig = Math.min(1, (w.a - old) / 5) * Math.abs(Math.sin(w.a / 7)) * .35; if (k >= 1) { w.a = w.to % 360; w.st = "won"; w.t = now; var L = prizes(); w.text = L[w.win]; L[w.win][2](); } }
     g.save(); g.fillStyle = "rgba(12,10,24,.88)"; g.fillRect(0, 0, 960, 474); g.imageSmoothingEnabled = false; g.save(); g.translate(WX + 213, WY + 213); g.rotate(w.a * Math.PI / 180); g.drawImage(W, -213, -213); g.restore(); if (P) { g.save(); g.translate(WX + 214, WY - 52 + 50); g.rotate(-jig); g.drawImage(P, -15, -50); g.restore(); }
-    g.drawImage(boardPic(), BX, BY); var C_ = chances(), L2 = prizes(); for (i = 0; i < 6; i++) { var y = BY + 134 + i * 50, hit = w.st === "won" && w.win === i; if (hit) { g.fillStyle = "rgba(255,226,122," + (.12 + .12 * Math.sin(now / 130)) + ")"; g.fillRect(BX + 19, y + 1, 211, 44); } fitWord(g, L2[i][0], BX + 72, y + 22, 19, L2[i][1], 154, "left"); word(g, (C_[i] < 10 ? C_[i].toFixed(1) : Math.round(C_[i])) + "%", BX + 72, y + 39, 14, "#b9a79c", "left"); if (hit) { var f = art("WheelWin"); if (f) g.drawImage(f, BX + 17, y - 2, 216, 50); } }
-    g.textAlign = "center"; fitWord(g, "Cards to pick from, coins or luck", BX + 125, BY + 106, 15, "#cdb9ad", 190); word(g, "Spin " + Math.min(3, w.st === "spin" || w.n === 3 ? w.n : w.n + 1) + " of 3", 93, 250, 24, "#ffe27a"); plate(g, 18, 264, 150, 118); var cs = spinCost(), c$ = art("Cash_x1"), end = w.n >= 3; word(g, end ? "No spins" : "Costs", 93, 290, 17, "#c3c9e2"); if (end) word(g, "left", 93, 312, 17, "#c3c9e2"); else if (!w.n && w.st !== "spin") { word(g, "the item", 93, 312, 19, "#ffffff"); word(g, "from this map", 93, 331, 16, "#ffffff"); } else { word(g, "$" + cs, 93, 320, 30, cash() >= cs ? "#ffe27a" : "#ff7070"); }
-    if (c$) g.drawImage(fitTo(c$, 20), 40, 350); fitWord(g, String(Math.floor(cash())), 66, 366, 18, "#ffe27a", 90, "left"); var b = spinAt(), ok = canSpin(), on = ok && inside(m, b); if (!btnPics.spin) btnPics.spin = button(b.w, b.h, "Spin", null); g.globalAlpha = ok ? 1 : .4; g.drawImage(btnPics.spin, b.x, b.y - (on ? 3 : 0)); g.globalAlpha = 1; if (inside(m, exitAt()) && w.st !== "spin") { g.globalCompositeOperation = "lighter"; g.fillStyle = "rgba(255,255,255,.14)"; var x_ = exitAt(); g.fillRect(x_.x + 3, x_.y + 2, 58, 49); g.globalCompositeOperation = "source-over"; }
-    if (w.st === "won") { var s = Math.min(1, (now - w.t) / 220), big = Math.round(44 * (1.5 - .5 * s)); g.globalAlpha = s; word(g, w.win === 5 ? "Nothing this time" : w.text[0] + "!", WX + 213, WY + 226, big, w.text[1]); if ([0, 2, 4].indexOf(w.win) !== -1) word(g, "It waits for you when you leave", WX + 213, WY + 256, 18, "#ffffff"); }
+    g.drawImage(boardPic(), BX, BY); var C_ = chances(), L2 = prizes(); for (i = L2.length; i < 6; i++) g.drawImage(art("WheelPrizes"), 70, 430, 1, 12, BX + 17, BY + 82 + i * 50, 215, 50); for (i = 0; i < L2.length; i++) { var y = BY + 134 + i * 50, hit = w.st === "won" && w.win === i; if (hit) { g.fillStyle = "rgba(255,226,122," + (.12 + .12 * Math.sin(now / 130)) + ")"; g.fillRect(BX + 19, y + 1, 211, 44); } var fr = (R.goldWheel ? GOLD : COLORS)[i][1], ip = art(L2[i][3]); g.fillStyle = "#17131f"; g.fillRect(BX + 24, y + 3, 40, 40); g.fillStyle = "rgb(" + fr + ")"; g.fillRect(BX + 26, y + 5, 36, 36); g.fillStyle = "#1f1613"; g.fillRect(BX + 29, y + 8, 30, 30); if (ip) g.drawImage(fitTo(ip, 28), BX + 30, y + 9); fitWord(g, L2[i][0], BX + 72, y + 22, 19, L2[i][1], 154, "left"); word(g, (C_[i] < 10 ? C_[i].toFixed(1) : Math.round(C_[i])) + "%", BX + 72, y + 39, 14, "#b9a79c", "left"); if (hit) { var f = art("WheelWin"); if (f) g.drawImage(f, BX + 17, y - 2, 216, 50); } }
+    g.textAlign = "center"; fitWord(g, R.goldWheel ? "Everything wins today!" : "What will it be?", BX + 125, BY + 106, 15, "#cdb9ad", 190); word(g, R.goldWheel && (!w.n || w.st === "spin") ? "Only one spin!" : w.n >= most() && w.st !== "spin" ? "That was it!" : ["First spin", "Second spin", "Last spin"][Math.min(2, w.st === "spin" ? w.n - 1 : w.n)], 93, 250, 24, "#ffe27a"); plate(g, 18, 264, 150, 118); var cs = spinCost(), c$ = art("Cash_x1"), end = w.n >= most() && w.st !== "spin"; word(g, end ? "You are out" : !w.n && w.st !== "spin" ? "You give up" : "Again for", 93, 290, 17, "#c3c9e2"); if (end) word(g, "of spins", 93, 312, 17, "#c3c9e2"); else if (!w.n && w.st !== "spin") { word(g, "your item", 93, 313, 20, "#ffffff"); word(g, "for this one", 93, 332, 16, "#ffffff"); } else { word(g, "$" + cs, 93, 320, 30, cash() >= cs ? "#ffe27a" : "#ff7070"); }
+    if (c$) g.drawImage(fitTo(c$, 20), 40, 350); fitWord(g, String(Math.floor(cash())), 66, 366, 18, "#ffe27a", 90, "left"); var b = spinAt(), ok = canSpin(), on = ok && inside(m, b); if (!btnPics.spin) btnPics.spin = button(b.w, b.h, "Spin it!", null); g.globalAlpha = ok ? 1 : .4; g.drawImage(btnPics.spin, b.x, b.y - (on ? 3 : 0)); g.globalAlpha = 1; if (inside(m, exitAt()) && w.st !== "spin") { g.globalCompositeOperation = "lighter"; g.fillStyle = "rgba(255,255,255,.14)"; var x_ = exitAt(); g.fillRect(x_.x + 3, x_.y + 2, 58, 49); g.globalCompositeOperation = "source-over"; }
+    if (w.st === "won") { var s = Math.min(1, (now - w.t) / 220), big = Math.round(44 * (1.5 - .5 * s)); g.globalAlpha = s; word(g, w.win === 5 ? "Unlucky!" : w.text[0] + "!", WX + 213, WY + 226, big, w.text[1]); if ((R.goldWheel ? w.win !== 2 : [0, 2, 4].indexOf(w.win) !== -1)) word(g, "Pick your card when you leave", WX + 213, WY + 256, 18, "#ffffff"); }
     g.restore();
   }
+
+  /* ================= better classes during a run: after the first boss you pick one, after the second it grows once more ================= */
+  function kin() { return R && R.base ? ROLES[R.base.name] : []; }
+  function job(k) { return !!(R && R.jobs && R.jobs.some(function (i) { return kin()[i].k === k; })); }
+  function nextJobs() { var l = R.jobs || []; return !l.length ? [1, 2] : l.length === 1 ? [l[0] + 2] : []; }
+  function takeJob(i) {
+    var q = kin()[i], max = maxHP(), got = []; R.jobs.push(i); R.choose = null; R.jobAsk = 0; R.cls = made(R.base, q); R.mine = (R.mine || []).concat(q.firsts); G.CharacterClass = q.id; if (q.k === "souls") R.soulFrom = R.kills; if (q.k === "sight") R.rerolls += 2; G.PlayerHP = Math.max(1, num(G.PlayerHP) + maxHP() - max); R.newJob = Date.now(); R.swaps = [];
+    q.firsts.forEach(function (k) { if (R.attacks.indexOf(k) === -1 && !spent(k)) { if (R.attacks.length < 6) { learn(k); got.push(nice(k).replace(/_/g, " ")); } else R.swaps.push(k); return; } bonus(k); });
+    note = null; banner = { text: "You are a " + q.name + " now!", sub: q.p[0] + ": " + q.p[1], t: Date.now() }; var p = pc(); burst(p.x, p.y - 30, 110); S.startShakingScreen(.01, .3); R.free = Date.now() + 1400;
+  }
+  function bonus(k) {  /* you know this one already: it gets better instead */
+    var h = k; if (spent(k)) Object.keys(R.combos).forEach(function (a) { if (R.combos[a].q.b === k) h = a; }); if (canGrow(h)) { (R.offers || {})[h] = null; learn(h); } else money(price(80));
+  }
+  function forget(k) { var t = String(talent(k)); R.attacks = R.attacks.filter(function (a) { return a !== k; }); delete R.lv[k]; delete R.perks[k]; G.SkillLevels[talent(k)] = 0; G.AttackLoadout.forEach(function (l) { for (var i = 0; i < l.length; i++) if (String(l[i]) === t) l[i] = "Null"; }); }
+  var JW = 330, JH = 356;
+  function jobSpots() { var l = R.choose || [], n = l.length, x = 480 - (n * JW + (n - 1) * 24) / 2; return l.map(function (i, k) { return { i: i, x: x + k * (JW + 24), y: 84, w: JW, h: JH }; }); }
+  function paintJobs(g, now) {
+    var e = now - R.jobAsk, m = mouse(), two = R.choose.length > 1; g.save(); g.globalAlpha = Math.min(1, e / 200); g.fillStyle = "rgba(12,10,24,.9)"; g.fillRect(0, 0, 960, 474); word(g, two ? "Choose your class" : "Your class grows", 480, 46, 40, "#ffe9a8"); word(g, two ? "You keep everything you have. This also decides what you become after the next boss." : "You keep everything you have.", 480, 70, 18, "#ffffff");
+    jobSpots().forEach(function (b, n) {
+      var q = kin()[b.i], k = clamp((e - n * 90) / 260, 0, 1), on = k === 1 && inside(m, b), y = b.y + Math.round((1 - k) * (1 - k) * 50) - (on ? 5 : 0), x = b.x, ic = art("ClassIcons" + q.id), u, sub = R.jobs.length ? kin()[R.jobs[0]] : null; g.globalAlpha = k; g.imageSmoothingEnabled = false; if (on) { g.fillStyle = "#ffe27a"; g.fillRect(x - 4, y - 4, b.w + 8, b.h + 8); } plate(g, x, y, b.w, b.h);
+      var gl = g.createRadialGradient(x + 62, y + 62, 4, x + 62, y + 62, 70); gl.addColorStop(0, "rgba(255,226,122,.45)"); gl.addColorStop(1, "rgba(255,226,122,0)"); g.fillStyle = gl; g.fillRect(x + 8, y + 8, 124, 124); if (ic) g.drawImage(ic, x + 24, y + 26, ic.width * 2, ic.height * 2); fitWord(g, q.name, x + 124, y + 56, 30, "#ffe27a", b.w - 138, "left"); word(g, "+" + (q.hp - (sub ? sub.hp : 0)) + " max HP", x + 124, y + 82, 19, "#ff8d8d", "left");
+      g.fillStyle = "#1c1b30"; g.fillRect(x + 14, y + 112, b.w - 28, 76); word(g, q.p[0], x + 26, y + 134, 20, "#7dffa0", "left"); g.font = "17px " + FONT; wrapText(g, q.p[1], b.w - 54).forEach(function (l, i) { word(g, l, x + 26, y + 155 + i * 18, 17, "#ffffff", "left"); });
+      word(g, "You learn", x + 18, y + 212, 17, "#aab8ea", "left"); u = y + 222; q.firsts.forEach(function (f) { var p = art("UISkillIcon" + talent(f)), has_ = R.attacks.indexOf(f) !== -1 || spent(f); if (p) g.drawImage(fitTo(p, 36), x + 18, u); fitWord(g, nice(f).replace(/_/g, " "), x + 62, u + 16, 19, "#ffffff", b.w - 80, "left"); fitWord(g, has_ ? "You know it already, so it gets better" : TELL[f], x + 62, u + 33, 15, has_ ? "#7dffa0" : "#c3c9e2", b.w - 78, "left"); u += 42; });
+      if (b.i < 3) { var z = kin()[b.i + 2], zi = art("ClassIcons" + z.id); g.fillStyle = "#4b5a96"; g.fillRect(x + 14, y + b.h - 74, b.w - 28, 2); if (zi) g.drawImage(fitTo(zi, 38), x + 17, y + b.h - 62); word(g, "Later: " + z.name, x + 64, y + b.h - 51, 18, "#ffe9a8", "left"); g.font = "15px " + FONT; wrapText(g, z.p[1], b.w - 80).slice(0, 2).forEach(function (l, i) { word(g, l, x + 64, y + b.h - 33 + i * 16, 15, "#c3c9e2", "left"); }); } });
+    g.restore();
+  }
+  function jobClick(m) { if (Date.now() - R.jobAsk < 500) return; var b = jobSpots().filter(function (b) { return inside(m, b); })[0]; if (b) takeJob(b.i); }
+  /* all six places are taken: swap one, or keep them and take the coins */
+  function swapSpots() { return R.attacks.map(function (k, i) { return { k: k, x: 200 + (i % 2) * 286, y: 176 + (i >> 1) * 66, w: 274, h: 58 }; }); }
+  function keepAt() { return { x: 360, y: 384, w: 240, h: 44 }; }
+  function paintSwap(g) {
+    var k = R.swaps[0], m = mouse(), p = art("UISkillIcon" + talent(k)); g.save(); g.fillStyle = "rgba(12,10,24,.9)"; g.fillRect(0, 0, 960, 474); word(g, "No room for a new attack", 480, 48, 36, "#ffe9a8"); g.imageSmoothingEnabled = false; plate(g, 250, 66, 460, 66); if (p) g.drawImage(fitTo(p, 46), 262, 76); word(g, nice(k).replace(/_/g, " "), 322, 96, 22, "#ffe27a", "left"); fitWord(g, TELL[k], 322, 117, 16, "#ffffff", 374, "left"); word(g, "Which one should it replace? Its upgrades are gone then.", 480, 158, 18, "#ffffff");
+    swapSpots().forEach(function (b) { var on = inside(m, b), q = combo(b.k), ic = q ? bothIcon(q.q) : art("UISkillIcon" + talent(b.k)); if (on) { g.fillStyle = "#ff8d8d"; g.fillRect(b.x - 2, b.y - 2, b.w + 4, b.h + 4); } plate(g, b.x, b.y, b.w, b.h); if (ic) g.drawImage(fitTo(ic, 40), b.x + 9, b.y + 9); fitWord(g, q ? q.q.n : nice(b.k).replace(/_/g, " "), b.x + 58, b.y + 26, 19, "#ffffff", b.w - 70, "left"); for (var i = 0; i < stars(b.k) - 1; i++) star(g, b.x + 64 + i * 15, b.y + 41, 6, q ? "#ff9a3d" : "#ffe27a"); });
+    var b = keepAt(), on = inside(m, b); if (!btnPics.keep) btnPics.keep = button(b.w, b.h, "Keep mine, take $" + price(80), null); g.drawImage(btnPics.keep, b.x, b.y - (on ? 3 : 0)); g.restore();
+  }
+  function swapClick(m) { var k = R.swaps[0], b = swapSpots().filter(function (b) { return inside(m, b); })[0]; if (b) { var c = combo(b.k); if (c) { var q = c.q.b; delete R.combos[b.k]; forget(q); } forget(b.k); learn(k); } else if (inside(m, keepAt())) money(price(80)); else return; btnPics.keep = null; R.swaps.shift(); R.free = Date.now(); }
+
+  /* ================= talents: what Flurbos buy. They stay for good ================= */
+  var BRANCH = [["Chaos", "#ff8a5c"], ["Discoveries", "#7dd3ff"], ["Moves", "#8fe36b"], ["Survival", "#ff8fb1"]];
+  /* column, row, [price of every level], picture, name, what it does. Small ones are round */
+  var TAL = {
+    horde: [0, 0, [15], "CompassUpg53", "Horde Maps", "Some maps turn into hordes: twice the mobs, twice the cash."], dmg: [0, 1, [10, 18, 28], "CompassUpg16", "Sharper", "+2% damage"], gold: [0, 2, [35], "CompassUpg31", "Golden Mobs", "Now and then a golden mob shows up. It bursts into coins."], bomb: [0, 3, [60], "CompassUpg27", "Bomb Mobs", "Some mobs glow red. Kill one, and it blows up everything around it."], ramp: [0, 4, [90], "CompassUpg20", "Rampage", "Every 30th kill sends out a shockwave that hits every mob on the screen."],
+    faces: [1, 0, [15], "CompassUpg59", "New Faces", "Two new characters show up in event rooms."], roll: [1, 1, [25], "CompassUpg44", "Fresh Cards", "One more card reroll in every world."], loot: [1, 2, [35], "CompassUpg7", "Lucky Finds", "Mobs drop enhancers twice as often."], wheel: [1, 3, [60], "Wheel", "Golden Wheel", "Sometimes a golden wheel shows up instead of the normal one. Every color on it wins something."], grand: [1, 4, [90], "CompassUpg46", "Grand Prize", "After every boss, one of the cards is always Legendary."],
+    speed: [2, 0, [10, 18, 28], "CompassUpg35", "Faster", "+3% movement speed"], fire: [2, 1, [30], "CompassUpg34", "Hot Feet", "Your dash leaves fire behind. Mobs that touch it get burned."], sta: [2, 2, [12, 20, 30], "CompassUpg39", "More Breath", "Stamina comes back 10% faster"], pet: [2, 3, [60], "pet", "Good Boy", "A dog runs with you and attacks mobs."], dash: [2, 4, [90], "CompassUpg37", "One More Dash", "50% more stamina. That is enough for a third dash in a row."],
+    hp: [3, 0, [10, 18, 28], "CompassUpg28", "Healthier", "+2 max HP"], bank: [3, 1, [25], "CompassUpg108", "Savings", "You start every run with $60."], heart: [3, 2, [35], "Heart_x1", "Heart Drops", "Mobs sometimes drop a heart. It heals 10% of your HP."], early: [3, 3, [50], "CompassUpg10", "Early Bird", "The cards after your first map are Rare or better."], chance: [3, 4, [90], "CompassUpg52", "Second Chance", "Once in every run you get up again with 30% HP instead of dying."],
+    head: [-1, 5, [150], "CompassUpg36", "Head Start", "Start a run with one of your better classes. The first boss then gives you the last one."]
+  };
+  var HEADNEED = 12, tree = 0, TX0 = [124, 348, 572, 796], ZIG = [0, -44, 14, -36, 20];
+  function has_t(k) { var t = store().tal; return t ? num(t[k]) : 0; }
+  function talSum() { return Object.keys(TAL).reduce(function (n, k) { return n + (k === "head" ? 0 : has_t(k)); }, 0); }
+  function talAt(k) { var q = TAL[k]; return k === "head" ? { x: 460, y: 74 } : { x: TX0[q[0]] + ZIG[q[1]] * (q[0] > 1 ? -1 : 1), y: 366 - q[1] * 66 }; }
+  function under(k) { var q = TAL[k]; return Object.keys(TAL).filter(function (z) { return q[0] >= 0 && TAL[z][0] === q[0] && TAL[z][1] === q[1] - 1; })[0]; }
+  function talOpen(k) { if (k === "head") return talSum() >= HEADNEED; var u = under(k); return !u || has_t(u) > 0; }
+  function talCost(k) { return TAL[k][2][has_t(k)]; }
+  function canTal(k) { return has_t(k) < TAL[k][2].length && talOpen(k) && store().flurbo >= talCost(k); }
+  function anyTal() { return Object.keys(TAL).some(canTal); }
+  function talPic(k) { var n = TAL[k][3]; return n === "pet" ? (person("Pet_Dog") || { f: [] }).f[0] : art(n); }
+  function grey(p) { if (!p) return p; var id = "grey" + (p.tid2 || (p.tid2 = ++grey.n)); if (kept[id]) return kept[id]; var c = cv(p.width, p.height), g = c.getContext("2d"); g.filter = "grayscale(1) brightness(.55)"; g.drawImage(p, 0, 0); return (kept[id] = c); } grey.n = 0;
+  function overTal(m) { return Object.keys(TAL).filter(function (k) { var a = talAt(k); return Math.abs(m.x - a.x) < 29 && Math.abs(m.y - a.y) < 29; })[0]; }
+  function closeTal() { return { x: 908, y: 12, w: 40, h: 40 }; }
+  function paintTree(g, now) {
+    var m = mouse(), s = store(), bg = art("CompassBG"), e = Math.min(1, (now - tree) / 220), on = overTal(m), i, x; g.save(); g.globalAlpha = e; g.imageSmoothingEnabled = true; g.fillStyle = "#0c0a18"; g.fillRect(0, 0, 960, 540); if (bg) g.drawImage(bg, 12, 40, bg.width - 24, bg.height - 54, 0, 0, 960, 540); g.fillStyle = "rgba(24,20,48,.62)"; g.fillRect(0, 0, 960, 540); g.imageSmoothingEnabled = false;
+    for (i = 0; i < 40; i++) { g.globalAlpha = e * (.25 + .25 * Math.sin(now / 700 + i * 1.7)); g.fillStyle = i % 5 ? "#8089ad" : "#ffe27a"; g.fillRect((i * 211 + 37) % 952, (i * 97 + 23) % 440, 2, 2); } g.globalAlpha = e;
+    function line(a, b, c, lit) { g.lineCap = "square"; [["#17131f", 10], [lit ? c : "#34344f", 5]].forEach(function (q) { g.strokeStyle = q[0]; g.lineWidth = q[1]; g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke(); }); if (lit) { var k = now / 1300 % 1; g.fillStyle = "#ffffff"; g.globalAlpha = e * Math.sin(k * Math.PI); g.fillRect(a.x + (b.x - a.x) * k - 2, a.y + (b.y - a.y) * k - 2, 4, 4); g.globalAlpha = e; } }
+    var root = { x: 460, y: 424 }; BRANCH.forEach(function (b, n) { var f = Object.keys(TAL).filter(function (k) { return TAL[k][0] === n && TAL[k][1] === 0; })[0], t = Object.keys(TAL).filter(function (k) { return TAL[k][0] === n && TAL[k][1] === 4; })[0]; var fa = talAt(f), co = { x: fa.x, y: root.y }; line(root, co, b[1], has_t(f) > 0); line(co, fa, b[1], has_t(f) > 0); if (n === 1 || n === 2) line(talAt(t), talAt("head"), "#ffe27a", has_t("head") > 0); });
+    Object.keys(TAL).forEach(function (k) { var u = under(k); if (u) line(talAt(u), talAt(k), BRANCH[TAL[k][0]][1], has_t(k) > 0); }); var fl = art("DungCredits2_x1"); g.drawImage(fitTo(art("CompassSq"), 56), root.x - 28, root.y - 28); if (fl) g.drawImage(fitTo(fl, 38), root.x - 19, root.y - 19);
+    BRANCH.forEach(function (b, n) { x = TX0[n]; word(g, b[0], x + (n < 2 ? -72 : 72), 372, 20, b[1]); });
+    Object.keys(TAL).forEach(function (k) {
+      var q = TAL[k], a = talAt(k), lv = has_t(k), max = q[2].length, full = lv >= max, open = talOpen(k), can = canTal(k), big = max === 1, over = on === k, p = talPic(k), z = big ? 56 : 46, fr = art(big ? full ? "CompassSqMax" : "CompassSq" : "CompassCir"), c = q[0] < 0 ? "#ffe27a" : BRANCH[q[0]][1], in_ = Math.round(z * (big ? .72 : .66));
+      if (can) { var r = z / 2 + 5 + Math.sin(now / 260) * 2; g.globalAlpha = e * .5; g.fillStyle = c; if (big) g.fillRect(a.x - r, a.y - r, r * 2, r * 2); else { g.beginPath(); g.arc(a.x, a.y, r, 0, 7); g.fill(); } g.globalAlpha = e; } if (fr) g.drawImage(fr, a.x - z / 2, a.y - z / 2, z, z); g.globalAlpha = e * (lv || open ? 1 : .5); if (p) g.drawImage(fitTo(lv || open ? p : grey(p), in_), a.x - in_ / 2, a.y - in_ / 2); g.globalAlpha = e;
+      if (talBuy.k === k && now - talBuy.t < 500) { var w = (now - talBuy.t) / 500; g.globalAlpha = e * (1 - w); g.strokeStyle = "#ffffff"; g.lineWidth = 4; g.beginPath(); g.arc(a.x, a.y, z / 2 + w * 46, 0, 7); g.stroke(); g.globalAlpha = e; }
+      if (!big) for (i = 0; i < max; i++) { g.fillStyle = "#17131f"; g.fillRect(a.x - max * 6 + i * 12, a.y + z / 2 - 4, 11, 9); g.fillStyle = i < lv ? c : "#4a4a68"; g.fillRect(a.x - max * 6 + i * 12 + 2, a.y + z / 2 - 2, 7, 5); }
+      if (over) { var sl = art(big ? "CompassSqSel" : "CompassCirSel"); if (sl) g.drawImage(sl, a.x - z / 2, a.y - z / 2, z, z); } });
+    word(g, "Talents", 20, 42, 38, "#ffe9a8", "left"); word(g, "They stay for every run.", 22, 64, 17, "#aab8ea", "left"); flurbos(g, s.flurbo, 22, 96); var cx = art("DungRNGclose"); if (cx) g.drawImage(cx, 912, 14);
+    plate(g, 12, 462, 936, 70); if (on) { var q = TAL[on], lv = has_t(on), full = lv >= q[2].length, c = q[0] < 0 ? "#ffe27a" : BRANCH[q[0]][1]; word(g, q[4], 30, 490, 25, c, "left"); fitWord(g, q[5] + (q[2].length > 1 ? " per level. You have " + lv + " of " + q[2].length + "." : ""), 30, 516, 18, "#ffffff", 640, "left");
+      if (full) word(g, "Done!", 926, 503, 24, "#7dffa0", "right"); else if (!talOpen(on)) fitWord(g, on === "head" ? "Needs " + HEADNEED + " talent levels. You have " + talSum() + "." : "First: " + TAL[under(on)][4], 926, 503, 19, "#ff9d8a", 240, "right"); else { var can = s.flurbo >= talCost(on); word(g, can ? "Click to buy" : "You need " + (talCost(on) - s.flurbo) + " more", 926, 519, 16, can ? "#7dffa0" : "#ff9d8a", "right"); flurbos(g, talCost(on), 860, 496); } }
+    else { word(g, "Point at a talent to see what it does.", 480, 494, 20, "#ffffff"); word(g, "Every map you beat gives Flurbos, even in a run you lose.", 480, 516, 17, "#aab8ea"); } g.restore();
+  }
+  function talBuy(k) { var s = store(); if (!canTal(k)) return; s.flurbo -= talCost(k); s.tal = s.tal || {}; s.tal[k] = has_t(k) + 1; talBuy.k = k; talBuy.t = Date.now(); keep(); }
+  function treeClick(m) { if (inside(m, closeTal())) { tree = 0; treeClick.t = Date.now(); return; } var k = overTal(m); if (k) talBuy(k); }
+
+  /* ---------- what talents and classes do in a run ---------- */
+  var coins_ = [], trail = [];
+  function rolls() { return 1 + has_t("roll") + (job("sight") ? 2 : 0); }
+  function swift() { var now = Date.now(); if (!R.adr) return 3 * has_t("speed"); R.adr = R.adr.filter(function (t) { return now - t < 4000; }); return 3 * has_t("speed") + Math.min(30, 5 * R.adr.length); }
+  function souls() { return job("souls") ? Math.floor((R.kills - num(R.soulFrom)) / 20) : 0; }
+  function special(q) {  /* a mob comes: is it something special? */
+    if (q.big || R.tut || R.kind !== "map" && R.kind !== "tough") return; var r = Math.random(); if (has_t("gold") && r < .035) q.gold = true; else if (has_t("bomb") && r > .92) q.bomb = true;
+  }
+  function spray(x, y, n) { for (var i = 0; i < n && coins_.length < 90; i++) coins_.push({ x: x, y: y - 20, vx: (Math.random() - .5) * 260, vy: -160 - Math.random() * 190, t: Date.now(), g: y }); }
+  function gone_(q, x, y) {  /* a mob is dead */
+    if (job("rush")) { R.adr = R.adr || []; R.adr.push(Date.now()); } if (q.gold) { var n = price(30); money(n); spray(x, y, 16); gains.push({ s: "+$" + n, c: "#ffe27a", t: Date.now() }); }
+    if (q.bomb) later(120, function () { burst(x, y - 24, 130); S.startShakingScreen(.008, .2); each(function (z) { if (z !== q && !z.toy && Math.hypot(at(z).x - x, at(z).y - y) < 140) tap(z, 2.5); }); });
+    if (has_t("heart") && Math.random() < .035) loot.push({ x: x, y: y, c: 9, t: Date.now(), room: R.room });
+    if (job("souls") && (R.kills - num(R.soulFrom)) % 20 === 0) { G.PlayerHP = num(G.PlayerHP) + 1; gains.push({ s: "+1 max HP", c: "#c98bff", t: Date.now() }); }
+    if (has_t("ramp") && R.kills % 30 === 0 && R.state === "fight") later(150, function () { var p = pc(); R.wave_ = { t: Date.now(), x: p.x, y: p.y - 30 }; banner = { text: "Rampage!", sub: "", t: Date.now() }; S.startShakingScreen(.014, .4); each(function (z) { var d = Math.hypot(at(z).x - p.x, at(z).y - p.y); if (!z.toy && d < 620) later(d * .8, function () { if (alive(z)) { puff(at(z).x, at(z).y - 24); tap(z, 1.5); } }); }); });
+  }
+  function harmed(hp) {  /* something hit you: hp is what you had before */
+    var now = Date.now(), max = maxHP(), p = pc(); if (job("thick") && hp - num(G.PlayerHP) > max * .4) G.PlayerHP = hp - max * .4;
+    if (job("ice") && now - num(R.iced) > 6000) { R.iced = now; play("8:30", 6, 13, p.x, p.y + 4, 3, { foot: true, ms: 60 }); each(function (q) { if (!q.toy && Math.hypot(at(q).x - p.x, at(q).y - p.y) < 230) { freeze(q, .8); play("8:30", 6, 13, at(q).x, at(q).y + 4, 2, { foot: true, ms: 70 }); } }); }
+  }
+  function saved() {  /* after everything else that could save you */
+    var now = Date.now(), max = maxHP(), p = pc(); if (num(G.PlayerHP) < .001 && has_t("chance") && !R.chance) { R.chance = true; G.PlayerHP = max * .3; R.safe = Math.max(R.safe, now + 2500); burst(p.x, p.y - 30, 120); banner = { text: "Second chance!", sub: "Use it well. There is only one in every run", t: now }; S.startShakingScreen(.015, .4); }
+    if (job("wind") && num(G.PlayerHP) > 0 && num(G.PlayerHP) < max * .3 && R.wind !== R.room) { R.wind = R.room; gains.push({ s: "Second Wind", c: "#7dffa0", t: now }); heal(max * .25, true); }
+  }
+  function friendGift() { var r = Math.random(), n, s; if (r < .45) { n = price(40); money(n); s = "Your dog found $" + n + "!"; } else if (r < .8) { heal(maxHP() * .15, true); s = "Your dog found a snack. +15% HP!"; } else { R.rerolls++; s = "Your dog found a card reroll!"; } note = { text: s, t: Date.now(), ms: 3000 }; }
+  function dogs() { return R && R.cls && (has_t("pet") || job("friend")); }
+  function talTick() {
+    var now = Date.now(), p = pc(), dt = clamp((now - num(R.talT || now)) / 1000, 0, .05), D = R.dash; R.talT = now; if (!player() || R.state === "travel" || R.state === "over") { trail = []; return; }
+    if (has_t("fire") && D && D.now !== undefined && now - num(D.fire) > 40) { D.fire = now; trail.push({ x: D.now, y: footY(D.node), t: now }); } trail = trail.filter(function (f) { return now - f.t < 1700; });
+    if (trail.length) each(function (q) { if (q.toy || now < num(q.sing)) return; if (trail.some(function (f) { return Math.abs(f.x - at(q).x) < (q.big ? 80 : 26) && Math.abs(f.y - at(q).y) < 30; })) { q.sing = now + 400; ember(q); tap(q, .25); } });
+    if (job("holy") && R.state === "fight") { if (!R.holy || Math.abs(R.holy.x - p.x) > 3 || Math.abs(R.holy.y - p.y) > 4) R.holy = { x: p.x, y: p.y, t: now }; else if (now - R.holy.t > 1500) heal(maxHP() * .015 * dt); } else R.holy = null;
+    if (dogs()) { var d = R.dog, side = G.OtherPlayers && player().behaviors.getBehavior("ActorEvents_20")._PlayerDirection ? -1 : 1, goal = p.x + side * 52; if (!d || d.room !== R.room || Math.abs(d.x - p.x) > 420) d = R.dog = { x: goal, y: p.y, room: R.room, hit: now + 1500, f: 1 }; var go_ = goal - d.x; if (Math.abs(go_) > 8) { d.x += clamp(go_, -330 * dt, 330 * dt); d.f = go_ < 0 ? -1 : 1; d.run = now; } d.y += (p.y - d.y) * Math.min(1, dt * 9);
+      if (has_t("pet") && R.state === "fight" && now > d.hit) { var q = near(d.x, d.y, 300)[0]; if (q) { d.hit = now + 2300; d.f = at(q).x < d.x ? -1 : 1; d.jump = { t: now, q: q, x: d.x, y: d.y }; later(220, function () { if (alive(q)) { puff(at(q).x, at(q).y - 20); play("576:2", 0, 9, at(q).x, at(q).y - 24, 2, { ms: 30, flip: d.f < 0 }); tap(q, .6); } }); } } }
+  }
+  function halo(g, x, y, r, c, a) { var q = g.createRadialGradient(x, y, 2, x, y, r); q.addColorStop(0, c); q.addColorStop(1, "rgba(0,0,0,0)"); g.save(); g.globalCompositeOperation = "lighter"; g.globalAlpha = a; g.fillStyle = q; g.fillRect(x - r, y - r, 2 * r, 2 * r); g.restore(); }
+  function paintTalents(g, now) {
+    var F = piece("199:10", 11, 18), p = pc(), co = art("Coins3"); trail.forEach(function (f, i) { var e = now - f.t; stamp(g, F[2 + Math.floor((e / 80 + i * 1.7)) % 3], f.x, f.y + 2, .62, { foot: true, a: clamp(Math.min(e / 90, (1700 - e) / 400), 0, 1) }); });
+    each(function (q) { if (!q.gold && !q.bomb) return; var a = at(q), h = tall(q), i; if (q.gold) { halo(g, a.x, a.y - h / 2, h * .9 + 14, "#ffc93d", .55 + .15 * Math.sin(now / 200)); for (i = 0; i < 4; i++) { var u = (now / 900 + i * .25) % 1; g.fillStyle = i % 2 ? "#fff6c9" : "#ffe27a"; g.globalAlpha = Math.sin(u * 3.14); g.fillRect(Math.round(a.x + Math.sin(i * 2.1 + now / 900) * (h / 2 + 6)), Math.round(a.y - u * h * 1.3), 3, 3); } g.globalAlpha = 1; if (co) stamp(g, co, a.x, a.y - h - 14 - Math.abs(Math.sin(now / 260)) * 4, 1); } else { halo(g, a.x, a.y - h / 2, h * .9 + 12, "#ff3a20", .45 + .35 * Math.abs(Math.sin(now / 180))); stamp(g, art("FireBomb"), a.x, a.y - h - 14, .8, { turn: Math.sin(now / 160) * .25 }); } });
+    coins_ = coins_.filter(function (c) { var e = (now - c.t) / 1000, y = c.y + c.vy * e + 430 * e * e; if (e > 1.3) return false; stamp(g, co, c.x + c.vx * e, Math.min(y, c.g - 6), 1, { a: clamp((1.3 - e) * 4, 0, 1) }); return true; });
+    if (R.wave_) { var e = (now - R.wave_.t) / 620; if (e > 1) R.wave_ = null; else { g.save(); g.globalAlpha = 1 - e; [["#ff8a5c", 16], ["#fff0c9", 5]].forEach(function (q) { g.strokeStyle = q[0]; g.lineWidth = q[1]; g.beginPath(); g.ellipse(R.wave_.x, R.wave_.y, 620 * e, 300 * e, 0, 0, 7); g.stroke(); }); g.restore(); } }
+    if (R.holy && now - R.holy.t > 1500) { halo(g, p.x, p.y - 20, 80, "#ffe9a8", .4 + .1 * Math.sin(now / 300)); for (var i = 0; i < 6; i++) { var u = (now / 1200 + i / 6) % 1; g.globalAlpha = Math.sin(u * 3.14) * .9; g.fillStyle = "#fff6c9"; g.fillRect(Math.round(p.x + Math.sin(i * 2.3) * 30), Math.round(p.y - u * 76), 3, 3); } g.globalAlpha = 1; }
+    if (dogs() && R.dog && R.state !== "travel") { var d = R.dog, q = person("Pet_Dog"); if (q) { var x = d.x, y = d.y, k = DOGK, j = d.jump, z = j ? (now - j.t) / 440 : 2; if (z < 1 && alive(j.q)) { var b = at(j.q), w = Math.sin(z * Math.PI); x = j.x + (b.x - j.x) * w; y = j.y + (b.y - j.y) * w - w * 26; } else if (now - num(d.run) < 90) y -= Math.abs(Math.sin(now / 75)) * 6; stamp(g, frameOf(q, now), x, y + 2, k, { foot: true, flip: d.f < 0 }); } }
+  }
+  var DOGK = 1;
+  function jobBar(g, m, off) {  /* your classes, next to the enhancers */
+    (R.jobs || []).forEach(function (i, n) { var q = kin()[i], x = 118 + off, ic = art("ClassIcons" + q.id); off += 38; g.fillStyle = "#17131f"; g.fillRect(x, 6, 36, 36); g.fillStyle = "#ffe27a"; g.fillRect(x + 2, 8, 32, 32); g.fillStyle = "#1c1b30"; g.fillRect(x + 4, 10, 28, 28); if (ic) g.drawImage(fitTo(ic, 28), x + 4, 10); if (m.x > x && m.x < x + 38 && m.y > 6 && m.y < 42) R.jobTip = { x: x, q: q }; }); return off;
+  }
+  function jobTip(g, t) { var s = t.q.p[1] + (t.q.k === "souls" ? " Now +" + souls() + "." : ""); g.font = "16px " + FONT; var l = wrapText(g, s, 250); plate(g, t.x, 46, 276, 54 + l.length * 18); word(g, t.q.name, t.x + 12, 68, 18, "#ffe27a", "left"); word(g, t.q.p[0], t.x + 12, 87, 16, "#7dffa0", "left"); l.forEach(function (s, i) { word(g, s, t.x + 12, 105 + i * 18, 16, "#ffffff", "left"); }); }
 
 
   /* ================= IdleOn's own effect sprites: "set:animation" ================= */
@@ -1448,15 +1582,15 @@ function dropOf(key) { return "item:" + { carrotO: "Jungle3", poopBig: "Sewers1b
     plays = plays.filter(function (q) { var n = Math.floor((now - q.t) / q.ms); if (n < 0) return true; if (n >= q.f.length) return false; if (q.on && alive(q.on)) { q.x = at(q.on).x; q.y = at(q.on).y + 2; } stamp(g, q.f[n], q.x, q.y, q.k, { foot: q.foot, flip: q.flip }); return true; });
     each(function (q) { if (q.toy) paintFroge(g, q, now); if (q.run && now > (q.run.pf || 0)) { q.run.pf = now + 140; puff(at(q).x - q.run.d * 16, at(q).y - 10); } if (q.stun > now) { var S_ = piece("479:4", 0, 3); stamp(g, S_[Math.floor(now / 110) % 4], at(q).x, at(q).y - (q.big ? 205 : 58), 1); } });
     Object.keys(R.mobs).forEach(function (i) { var q = R.mobs[i]; if (alive(q) && q.mark > now && !q.hidden) { var h = q.big ? 215 : Math.max(46, num(G.MonsterDefinitionsGET.h[q.key].h.HeightOfMonster) * 2); stamp(g, fx("199:8").f[0], at(q).x, at(q).y - h - 16 - Math.abs(Math.sin(now / 70)) * 5, 2); } });
-    paintLoot(g, now); paintCombos(g, now); if (R.event) paintEvent(g, now); else if (R.kind === "shop" && R.stall && R.state === "clear") glow(g, R.stall.x, R.stall.y, "#ffcf5c", now, .7); paintDash(g, now);
+    paintLoot(g, now); paintCombos(g, now); paintTalents(g, now); if (R.event) paintEvent(g, now); else if (R.kind === "shop" && R.stall && R.state === "clear") glow(g, R.stall.x, R.stall.y, "#ffcf5c", now, .7); paintDash(g, now);
     gains = gains.filter(function (h) { var e = (now - h.t) / 900, p = pc(); if (e >= 1) return false; g.globalAlpha = Math.min(1, 2 - 2 * e); word(g, h.s || "+" + (h.n < 10 && Math.round(h.n * 10) % 10 ? h.n.toFixed(1) : Math.round(h.n)), p.x + 26, p.y - 62 - 30 * e, 22, h.c || "#6dff94"); g.globalAlpha = 1; return true; });
     puffs = puffs.filter(function (s) { var n = Math.floor((now - s.t) / 60), l = fx("199:4").f; if (n >= l.length) return false; stamp(g, l[n], s.x, s.y, 1.5); return true; }); g.restore();
     var q = R.boss; if (q && (alive(q) || now < R.coming)) { R.show = R.show === undefined ? health(q) : R.show + (health(q) - R.show) * .15; g.fillStyle = "#17131f"; g.fillRect(257, 68, 446, 22); g.fillStyle = "#8d90a0"; g.fillRect(259, 70, 442, 18); g.fillStyle = "#2a2533"; g.fillRect(261, 72, 438, 14); g.fillStyle = q.mad ? "#e0602a" : "#d8404e"; var bw = Math.round(438 * clamp(R.show / q.max, 0, 1)); g.fillRect(261, 72, bw, 14); g.fillStyle = q.mad ? "#ffb14a" : "#ff7a7a"; g.fillRect(261, 72, bw, 6); word(g, title(q.key), 480, 66, 22, "#ffffff"); }
     if (R.state !== "over") topBar(g);
     if (R.state === "over") {
       var e = now - R.over; g.fillStyle = "rgba(12,8,22," + Math.min(.8, e / 900) + ")"; g.fillRect(0, 0, 960, 540); g.imageSmoothingEnabled = false; var L = fx(R.won ? "263:Victory" : "263:Defeat").f, n = Math.min(L.length - 1 - (R.won ? 0 : 5), Math.floor(Math.max(0, e - 500) / 90)); stamp(g, L[n], 480, 200, 3);
-      if (e > 1800) { word(g, (R.won ? "All three worlds are beaten! " : "You got to " + WORLDS[R.world].name + ", map " + (R.step + 1) + ". ") + R.kills + " mobs in " + Math.floor((R.over - R.t0) / 60000) + ":" + ("0" + Math.floor((R.over - R.t0) / 1000) % 60).slice(-2) + " minutes.", 480, 300, 26, "#ffffff"); word(g, "+" + num(R.earned) + " Flurbos. You have " + store().flurbo + " to spend on better classes.", 480, 366, 22, "#ffe27a"); word(g, "This was run " + num(R.stats && R.stats.runs) + ". Choose your next class in a moment.", 480, 334, 20, "#c3c7d4"); } return; }
-    say(g, now); if (R.book) paintBook(g); else if (R.talk && R.event) paintTalk(g, now); else if (R.route) paintRoute(g); else if (R.wheel) paintWheel(g, now); else { paintTut(g, now); paintButtons(g); }
+      if (e > 1800) { word(g, (R.won ? "All three worlds are beaten! " : "You got to " + WORLDS[R.world].name + ", map " + (R.step + 1) + ". ") + R.kills + " mobs in " + Math.floor((R.over - R.t0) / 60000) + ":" + ("0" + Math.floor((R.over - R.t0) / 1000) % 60).slice(-2) + " minutes.", 480, 300, 26, "#ffffff"); word(g, "+" + num(R.earned) + " Flurbos. You have " + store().flurbo + " to spend on talents.", 480, 366, 22, "#ffe27a"); word(g, "This was run " + num(R.stats && R.stats.runs) + ". Choose your next class in a moment.", 480, 334, 20, "#c3c7d4"); } return; }
+    say(g, now); if (R.book) paintBook(g); else if (R.talk && R.event) paintTalk(g, now); else if (R.route) paintRoute(g); else if (R.wheel) paintWheel(g, now); else if (R.jobAsk && R.choose) paintJobs(g, now); else if ((R.swaps || []).length && now > R.free) paintSwap(g); else { paintTut(g, now); paintButtons(g); }
   }
   function say(g, now) {
     if (banner) { var e = now - banner.t; if (e < 0) e = 0; if (e > 2600) banner = null; else { g.globalAlpha = clamp(Math.min(e / 200, (2600 - e) / 400), 0, 1); word(g, banner.text, 480, 196, 44, "#ffffff"); if (banner.sub) word(g, banner.sub, 480, 228, 22, "#ffe27a"); g.globalAlpha = 1; } }
@@ -1497,8 +1631,8 @@ function dropOf(key) { return "item:" + { carrotO: "Jungle3", poopBig: "Sewers1b
   var vals = null;
   function wrap() {
     A345._customBlock_Dungon = (function (old) { return function () { if (!R || R.gone) return old.apply(this, arguments); var h = G.DNSM.h; if (!h.dmgCritSpdUVAL) { vals = vals || { dmgCritSpdUVAL: smap({}), blockStackVAL: 0, sneakCRVAL: 0, skillingDmgVAL: 0 }; Object.keys(vals).forEach(function (k) { if (h[k] === undefined) h[k] = vals[k]; }); } return 1.5; }; })(A345._customBlock_Dungon);  /* 1.5: dungeon rules, but none of the real dungeons */
-    A345._customBlock_DungeonStat = (function (old) { return function (n) { if (R) A345._customBlock_Dungon(); var v = old.apply(this, arguments); return R && R.cls ? n === "HP" ? Math.max(5, Math.round((v + R.cls.hp + 5 * R.world + (R.boon ? R.boon.hp : 0) + (rel("grow") ? num(R.grown) : 0)) * (R.boon ? R.boon.part : 1))) : n === "MP" ? staMax() : n === "CRITCHANCE" ? v + own("LUCK") : n === "DMG" ? v * R.cls.might * (R.boon ? R.boon.dmg : 1) * relicDmg() : n === "cash" ? v * (1 + own("CASH") / 100) : v : v; }; })(A345._customBlock_DungeonStat);
-    A345._customBlock_DungeonCalc = (function (old) { return function (n) { return R && n === "TraitBonus" ? 0 : R && n === "NpcShopCost" ? num(arguments[1]) > 2 && num(arguments[1]) < 6 ? relicCost(num(arguments[1])) : Math.round(old.apply(this, arguments) * PRICE[arguments[1]] * [1, 2.6, 4.5][R.world]) : old.apply(this, arguments); }; })(A345._customBlock_DungeonCalc);
+    A345._customBlock_DungeonStat = (function (old) { return function (n) { if (R) A345._customBlock_Dungon(); var v = old.apply(this, arguments); return R && R.cls ? n === "HP" ? Math.max(5, Math.round((v + R.cls.hp + 5 * R.world + (R.boon ? R.boon.hp : 0) + (rel("grow") ? num(R.grown) : 0) + 2 * has_t("hp") + souls()) * (R.boon ? R.boon.part : 1))) : n === "MP" ? staMax() : n === "CRITCHANCE" ? v + own("LUCK") : n === "DMG" ? v * R.cls.might * (1 + .02 * has_t("dmg")) * (R.boon ? R.boon.dmg : 1) * relicDmg() : n === "cash" ? v * (1 + own("CASH") / 100) * (job("coins") ? 1.25 : 1) : v : v; }; })(A345._customBlock_DungeonStat);
+    A345._customBlock_DungeonCalc = (function (old) { return function (n) { return R && n === "TraitBonus" ? 0 : R && n === "NpcShopCost" ? num(arguments[1]) > 2 && num(arguments[1]) < 6 ? relicCost(num(arguments[1])) : Math.round(old.apply(this, arguments) * PRICE[arguments[1]] * [1, 2.6, 4.5][R.world] * (job("plunder") ? .7 : 1)) : old.apply(this, arguments); }; })(A345._customBlock_DungeonCalc);
     A266._customBlock_CardBonusREAL = (function (old) { return function (n) { return R && (n >= 61 && n <= 74 || n === 86) ? 0 : old.apply(this, arguments); }; })(A266._customBlock_CardBonusREAL);
     A266._customBlock_EtcBonuses = (function (old) { return function (n) { return R && num(n) >= 31 && num(n) <= 41 ? 0 : old.apply(this, arguments); }; })(A266._customBlock_EtcBonuses);
     A12._customBlock_TotalStats = (function (old) { return function (n) { if (!R || R.gone || !(n in COUNTED)) return old.apply(this, arguments); return own(n); }; })(A12._customBlock_TotalStats);
@@ -1539,7 +1673,7 @@ function dropOf(key) { return "item:" + { carrotO: "Jungle3", poopBig: "Sewers1b
   function own(n) {
     var t = 0, key = /Power/.test(n) ? "Weapon_Power" : n; if (n === "Drop_Rarity") return 1 + num(G.DNSM.h.DungeonStats && G.DNSM.h.DungeonStats.h.DropRarity) / 100;
     for (var i = 0; i < 8; i++) { var k = G.EquipmentOrder[0][i], d = G.ItemDefinitionsGET.h[k], m = G.EquipmentMap[0][i]; if (!d || String(k).indexOf("Dung") !== 0 || key === "Weapon_Power" && i !== 1) continue; t += num(d.h[key]) + num(m && m.h && m.h[key]); }
-    return n === "Defence" ? t + num(A345._customBlock_DungeonStat("DEF")) : t;
+    if (n === "AGI") t += swift(); return n === "Defence" ? t + num(A345._customBlock_DungeonStat("DEF")) : t;
   }
 
   /* the portals of a map lead nowhere in a run: they are gone, with the little arrows above them, and clicks there do nothing */
@@ -1554,7 +1688,7 @@ function dropOf(key) { return "item:" + { carrotO: "Jungle3", poopBig: "Sewers1b
     if (R.state === "travel") { try { hideTop(); } catch (e) {} if (!hopping && player() && !(E.isTransitioning && E.isTransitioning()) && scene === S.getIDForScene(G.CustomLists.h.MapName[R.at[0]]) && G.PixelHelperActor[9] && num(S.getValueForScene(G.SceneEvents_n, "_NumberOfNodes")) >= 0 && Date.now() - R.moved > 1700) arrive(); }
     else if (R.state !== "over") { for (var x = 0; x < G.Exp0.length; x++) G.Exp0[x] = 0;  /* nobody levels up in a run */
       if (R.kind === "shop" && (num(G.MenuType) > 6 || num(G.MenuType) < 1 && num(G.MenuType2) !== 0 || num(G.MenuType) === 1 && num(G.MenuType2) !== 0)) { G.MenuType = 0; G.MenuType2 = 0; }  /* the chest, the forge and the rest of a town stay shut: only the shop is open */
-      if (R.state === "ready" || R.state === "fight" || R.kind === "event") quiet(); if (!R.sweep || Date.now() - R.sweep > 700) { R.sweep = Date.now(); noGifts(); } if (G.PlayerHP <= 0 && R.cls && Date.now() - R.moved > 3000) { finish(false); } else { if (R.cls && num(G.CharacterClass) !== R.cls.id) G.CharacterClass = R.cls.id; swingTurn(); hideTop(); askTick(); shopTick(); dashTick(); relicTick(); comboTick(); tutTick(); director(); } }
+      if (R.state === "ready" || R.state === "fight" || R.kind === "event") quiet(); if (!R.sweep || Date.now() - R.sweep > 700) { R.sweep = Date.now(); noGifts(); } if (G.PlayerHP <= 0 && R.cls && Date.now() - R.moved > 3000) { finish(false); } else { if (R.cls && num(G.CharacterClass) !== R.cls.id) G.CharacterClass = R.cls.id; swingTurn(); hideTop(); askTick(); shopTick(); dashTick(); relicTick(); comboTick(); talTick(); tutTick(); director(); } }
     draw();
   }
 

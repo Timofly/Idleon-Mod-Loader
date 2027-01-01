@@ -101,7 +101,7 @@
 
   /* ---------- upgrades: which one a card offers, and what it says ---------- */
   function pool(r) { var c = R.cls; return Object.keys(c.a).filter(function (k) { if (!IDS[k] || spent(k) || !canGrow(k)) return false; var L = stars(k); return L ? L < ULT : R.attacks.length < 6 && c.a[k] <= r; }); }
-  function pickAttack(l) { var c = R.cls, neu = l.filter(function (k) { return !stars(k); }).sort(function (a, b) { return c.a[b] - c.a[a]; }).slice(0, 3), old = l.filter(function (k) { return stars(k); }); return pick(neu.length && (!old.length || Math.random() < (R.attacks.length < 3 ? .65 : .4)) ? neu : old); }
+  function pickAttack(l) { var c = R.cls, ours = l.filter(function (k) { return (R.mine || []).indexOf(k) !== -1; }); if (ours.length && Math.random() < .35) return pick(ours); var neu = l.filter(function (k) { return !stars(k); }).sort(function (a, b) { return c.a[b] - c.a[a]; }).slice(0, 3), old = l.filter(function (k) { return stars(k); }); return pick(neu.length && (!old.length || Math.random() < (R.attacks.length < 3 ? .65 : .4)) ? neu : old); }
   function nextPerk(k) { var l = ATK[k].p.filter(function (p) { return has(k, p) < ((ATK[k].cap || {})[p] || CAP[p]); }), fresh_ = l.filter(function (p) { return !has(k, p); }); return pick(fresh_.length && Math.random() < .7 ? fresh_ : l); }
   function lines(k, L, p) {  /* the text on a card: [words, colour] */
     var o = [], pt = part(k), d = Math.round(pct(k) * 100), good = "#7dffa0", grey = "#c3c9e2";

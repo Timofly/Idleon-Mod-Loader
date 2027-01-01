@@ -44,11 +44,11 @@
   }
   /* 75, and half of it more with every one you buy, whatever color: enough to choose, not enough to go through all of them */
   function relicCost(i) {  /* each of the three gets more expensive on its own */
-    return Math.round(75 * Math.pow(1.5, num((R.enh || {})[i])) * [1, 1.5, 2][R.world]); }
+    return Math.round(75 * Math.pow(1.5, num((R.enh || {})[i])) * [1, 1.5, 2][R.world] * (job("plunder") ? .7 : 1)); }
 
   /* ---------- what they do ---------- */
   function relicDmg() { return (rel("last") && num(G.PlayerHP) < maxHP() * .3 ? 1.5 : 1) * (rel("rich") ? 1 + Math.min(.4, .02 * Math.floor(cash() / 100)) : 1); }
-  function staMax() { return rel("third") ? STAMINA * 1.5 : STAMINA; }
+  function staMax() { return STAMINA * (1 + (rel("third") ? .5 : 0) + (has_t("dash") ? .5 : 0)); }
   function mobOf(a) { var f = null; Object.keys(R.mobs || {}).some(function (i) { if (R.mobs[i].a === a) { f = R.mobs[i]; return true; } }); return f; }
   function tap(q, much) { small++; try { strike(q, much); } finally { small--; } }  /* a hit by an enhancer */
   function hitHook(old) {
@@ -74,7 +74,7 @@ if (rel("quick") && R.dashed) { if (R.quickOf !== R.dashed && now - R.dashed < 2
   }
   function fell(q) {  /* a mob has died, whatever killed it */
     var p = at(q), x = p.x, y = p.y; if (rel("chain") && R.state === "fight") later(70, function () { burst(x, y - 24, 95); each(function (z) { if (z !== q && !z.toy && Math.hypot(at(z).x - x, at(z).y - y) < 105) tap(z, 1.5); }); });
-    if (Math.random() < .01) loot.push({ x: x, y: y, c: Math.floor(Math.random() * 3), t: Date.now(), room: R.room });
+    gone_(q, x, y); if (Math.random() < .01 * (has_t("loot") ? 2 : 1) * (job("coins") ? 2 : 1)) loot.push({ x: x, y: y, c: Math.floor(Math.random() * 3), t: Date.now(), room: R.room });
   }
   /* before a hit: true if it is blocked */
   function guarded() {
@@ -82,17 +82,17 @@ if (rel("quick") && R.dashed) { if (R.quickOf !== R.dashed && now - R.dashed < 2
   }
   function burstSmall(x, y) { play("263:Nuke", 0, 11, x, y, 1.5, { ms: 35 }); }
   function wounded(hp) {  /* after a hit: hp is what you had before */
-    if (num(G.PlayerHP) >= hp) return; var now = Date.now(); R.hitAt = now; if (rel("ghost")) R.safe = Math.max(R.safe, now + 1900);
-    if (num(G.PlayerHP) < .001 && rel("totem") && R.totem !== R.world) { R.totem = R.world; G.PlayerHP = maxHP() / 2; R.safe = Math.max(R.safe, now + 2500); var p = pc(); burst(p.x, p.y - 30, 120); banner = { text: "Not today!", sub: "The Totem saved you. It works again in the next world", t: now }; S.startShakingScreen(.015, .4); }
+    if (num(G.PlayerHP) >= hp) return; harmed(hp); var now = Date.now(); R.hitAt = now; if (rel("ghost")) R.safe = Math.max(R.safe, now + 1900);
+    if (num(G.PlayerHP) < .001 && rel("totem") && R.totem !== R.world) { R.totem = R.world; G.PlayerHP = maxHP() / 2; R.safe = Math.max(R.safe, now + 2500); var p = pc(); burst(p.x, p.y - 30, 120); banner = { text: "Not today!", sub: "The Totem saved you. It works again in the next world", t: now }; S.startShakingScreen(.015, .4); } saved();
   }
   function heal(n, tell) {  /* in full decimals: the number on the bar is the only thing that is rounded */
-    var max = maxHP(), had = num(G.PlayerHP); if (had <= 0 || had >= max) return 0; G.PlayerHP = Math.min(max, had + n); n = G.PlayerHP - had; if (tell) gains.push({ n: n, t: Date.now() }); return n;
+    var max = maxHP(), had = num(G.PlayerHP); if (had <= 0 || had >= max) return 0; if (job("hands")) n *= 1.5; G.PlayerHP = Math.min(max, had + n); n = G.PlayerHP - had; if (tell) gains.push({ n: n, t: Date.now() }); return n;
   }
   function relicTick() {
     var now = Date.now(), dt = clamp((now - num(R.relT || now)) / 1000, 0, .1), p = pc(); R.relT = now; if (R.sta > staMax()) R.sta = staMax();
     if (rel("patience") && R.state === "fight" && now - Math.max(num(R.hitAt), R.moved) > 8000) heal(maxHP() * .01 * dt);
     if (rel("shoulder") && R.dash) { var D = R.dash; D.hit = D.hit || []; each(function (q) { if (q.toy || D.hit.indexOf(q) !== -1 || Math.abs(at(q).x - p.x) > (q.big ? 70 : 40) || Math.abs(at(q).y - p.y) > 45) return; D.hit.push(q); puff(at(q).x, at(q).y - 22); tap(q, .33); if (!q.big) startOver(q); }); }
-    loot = loot.filter(function (l) { if (l.room !== R.room) return false; if (R.state !== "clear" && (now - l.t < 350 || Math.abs(l.x - p.x) > 30 || Math.abs(l.y - p.y) > 50)) return true; found(l.c); return false; });
+    loot = loot.filter(function (l) { if (l.room !== R.room) return false; if (R.state !== "clear" && (now - l.t < 350 || Math.abs(l.x - p.x) > 30 || Math.abs(l.y - p.y) > 50)) return true; if (l.c === 9) { heal(maxHP() * .1, true); return false; } found(l.c); return false; });
   }
   function startOver(q) {
     var now = Date.now(); if (q.leap) { q.a.setY(q.y0); q.leap = null; } q.cut = (q.cut | 0) + 1; q.run = null; q.mark = 0; R.acts = R.acts.filter(function (z) { return z.q !== q || now - z.t >= z.warn; }); q.still = Math.max(q.still || 0, now + 350); q.next = Math.max(q.next, now + between(1200, 2000));
@@ -100,14 +100,15 @@ if (rel("quick") && R.dashed) { if (R.quickOf !== R.dashed && now - R.dashed < 2
   function found(c) { R.drops = R.drops || []; R.drops.push(c); note = { text: "You found " + (c === 1 ? "an " : "a ") + RELIC[c].name + " Enhancer! " + (R.state === "clear" ? "" : "Open it after this map."), t: Date.now(), ms: 3000 }; if (R.state === "clear") openDrops(); }
   function openDrops() { (R.drops || []).forEach(function (c) { R.prizes.push({ c: c, get ids() { return this.got || (this.got = rollRelic(c)); }, text: "Open the " + RELIC[c].name + " Enhancer" }); }); R.drops = []; }
   function relicClear() {  /* a map is done */
+    if (job("friend")) friendGift();
     if (rel("grow")) { R.grown = Math.min(15, num(R.grown) + 1); G.PlayerHP = Math.min(maxHP(), num(G.PlayerHP) + 1); }
     if (rel("interest")) { var n = Math.floor(Math.min(cash() * .1, 60 * [1, 2.6, 4.5][R.world])); if (n > 0) { money(n); note = { text: "Interest: +$" + n, t: Date.now(), ms: 2600 }; } } openDrops();
   }
-  function paintLoot(g, now) { loot.forEach(function (l) { var c = gem(l.c); if (c) stamp(g, fitTo(c, 26), l.x, l.y - 4 - Math.abs(Math.sin(now / 300)) * 5, 1, { foot: true }); }); }
+  function paintLoot(g, now) { loot.forEach(function (l) { var c = l.c === 9 ? art("Heart_x1") : gem(l.c); if (c) stamp(g, fitTo(c, 26), l.x, l.y - 4 - Math.abs(Math.sin(now / 300)) * 5, 1, { foot: true }); }); }
   /* the three places at the top, next to your money */
   function relicBar(g, m) {
     var tip = null, L = R.rel || [null, null, null]; [0, 1, 2].forEach(function (c, i) { var x = 118 + i * 38, k = L[c], p = gem(c); g.fillStyle = "#17131f"; g.fillRect(x, 6, 36, 36); g.fillStyle = k ? RELIC[c].c : "#3a3a58"; g.fillRect(x + 2, 8, 32, 32); g.fillStyle = "#1c1b30"; g.fillRect(x + 4, 10, 28, 28); if (p) { g.globalAlpha = k ? 1 : .2; g.drawImage(fitTo(p, 28), x + 4, 10); g.globalAlpha = 1; }
       var wait = k === "shield" ? clamp(1 - (Date.now() - num(R.blocked)) / 20000, 0, 1) : k === "totem" && R.totem === R.world ? 1 : 0; if (wait) { g.fillStyle = "rgba(20,16,32,.78)"; g.fillRect(x + 4, 10, 28, Math.round(28 * wait)); } if (m.x > x && m.x < x + 38 && m.y > 6 && m.y < 42) tip = { x: x, c: c, k: k }; });
-    R.relTip = tip; return 3 * 38 + 6;
+    R.relTip = tip; R.jobTip = null; return jobBar(g, m, 3 * 38) + 6;
   }
   function relicTip(g, t) { var k = t.k, now_ = k === "grow" ? " Now +" + num(R.grown) + "." : k === "rich" ? " Now +" + Math.round((Math.min(.4, .02 * Math.floor(cash() / 100))) * 100) + "%." : k === "locked" && R.lock ? " Now +" + 5 * R.lock.n + "%." : k === "totem" ? R.totem === R.world ? " Used up in this world." : " Ready." : ""; g.font = "16px " + FONT; var l = wrapText(g, k ? about(t.c, k) + now_ : "Buy one in the shop, or find one. Mobs drop them with a 1% chance.", 250); plate(g, t.x, 46, 276, 36 + l.length * 18); word(g, k ? RELIC[t.c].all[k][0] : RELIC[t.c].name + " Enhancer", t.x + 12, 68, 18, RELIC[t.c].c, "left"); l.forEach(function (s, i) { word(g, s, t.x + 12, 87 + i * 18, 16, "#ffffff", "left"); }); }
