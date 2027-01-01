@@ -84,7 +84,7 @@
   function swift() { var now = Date.now(); if (!R.adr) return 3 * has_t("speed"); R.adr = R.adr.filter(function (t) { return now - t < 4000; }); return 3 * has_t("speed") + Math.min(30, 5 * R.adr.length); }
   function souls() { return job("souls") ? Math.floor((R.kills - num(R.soulFrom)) / 20) : 0; }
   function special(q) {  /* a mob comes: is it something special? */
-    if (q.big || R.tut || R.kind !== "map" && R.kind !== "tough") return; var r = Math.random(); if (has_t("gold") && r < .035) q.gold = true; else if (has_t("bomb") && r > .92) q.bomb = true;
+    if (q.big || ELITE[q.key] || R.tut || R.kind !== "map" && R.kind !== "tough") return; var r = Math.random(); if (has_t("gold") && r < .035) q.gold = true; else if (has_t("bomb") && r > .92) q.bomb = true;
   }
   function spray(x, y, n) { for (var i = 0; i < n && coins_.length < 90; i++) coins_.push({ x: x, y: y - 20, vx: (Math.random() - .5) * 260, vy: -160 - Math.random() * 190, t: Date.now(), g: y }); }
   function gone_(q, x, y) {  /* a mob is dead */

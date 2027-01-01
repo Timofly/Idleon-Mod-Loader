@@ -43,8 +43,8 @@ function dropOf(key) { return "item:" + { carrotO: "Jungle3", poopBig: "Sewers1b
   function lo(q) { return num(G.NodeX[q.node]) + 20; } function hi(q) { return num(G.NodeLength[q.node]) - 30; }
   function side(q) { return pc().x < at(q).x ? -1 : 1; }
   /* the verbs every pattern is made of */
-  function tell(q, ms, f) { ms *= 1.25; q.mark = Date.now() + ms; q.still = Math.max(q.still || 0, q.mark); q.a.setXVelocity(0); delay(q, ms, f); var far = LANE[q.key]; if (far && (!/pincermin|iceknight/.test(q.key) || (q.key === "pincermin") === !!(q.n % 2))) { var x = at(q).x, d = side(q), to = clamp(x + d * far, lo(q), hi(q)); if (Math.abs(to - x) > 50) area(q, (x + to) / 2, at(q).y, Math.abs(to - x), 20, { warn: ms, len: 1, soft: true, lane: d }); } }
-  var LANE = { beanG: 230, mimicA: 400, steak: 390, pincermin: 230, sheep: 270, penguin: 600, iceknight: 330 };  /* how far the ones that run will run */
+  function tell(q, ms, f) { ms *= 1.25; q.mark = Date.now() + ms; q.still = Math.max(q.still || 0, q.mark); q.a.setXVelocity(0); delay(q, ms, f); var far = q.lane || LANE[q.key]; if (far) { var x = at(q).x, d = side(q), to = clamp(x + d * far, lo(q), hi(q)); if (Math.abs(to - x) > 50) area(q, (x + to) / 2, at(q).y, Math.abs(to - x), 20, { warn: ms, len: 1, soft: true, lane: d }); } }
+  var LANE = { beanG: 230, mimicA: 400, steak: 390, sheep: 270, penguin: 600 };  /* how far the ones that run will run */
   function dash(q, v, ms, f, trail) { v *= .85; ms /= .85; q.run = { d: side(q), v: v, end: Date.now() + ms, lo: lo(q), hi: hi(q), f: f, trail: trail }; }
   /* a jump: you can walk through under it, only the landing hurts. A circle shows where that will be */
   function hop(q, reach, h, ms, f) { var a = at(q), to = clamp(a.x + clamp(pc().x - a.x, -reach, reach), lo(q), hi(q)); ms = (ms || 600) * 1.35; h = Math.max(125, h * 1.1); q.leap = { t: Date.now(), ms: ms, x0: q.a.getX(), dx: to - a.x, h: h, then: f }; circle(q, to, a.y, q.big ? 170 : 76, ms); }
@@ -67,6 +67,23 @@ function dropOf(key) { return "item:" + { carrotO: "Jungle3", poopBig: "Sewers1b
     z.at.forEach(function (s) { var w = Math.min(54, s.b - s.a), k = w / ring.width, up = Math.abs(Math.sin(now / 160)) * 6, mid = (s.a + s.b) / 2; g.globalAlpha = fade * (.75 + .25 * Math.sin(now / 130)); g.drawImage(ring, Math.round(mid - w / 2), Math.round(s.y + 2 - ring.height * k / 2), Math.round(w), ring.height * k); g.globalAlpha = 1; if (s.near && (s.n !== on || Math.abs(p.y - s.y) > 30)) stamp(g, arrow, mid, s.y - 24 - up, 1, { turn: Math.PI, a: fade }); });
   }
   function times(q, n, gap, f) { for (var i = 0; i < n; i++) (function (k) { delay(q, k * gap, function () { f(k); }); })(i); }
+  /* ---------- for the elites ---------- */
+  var ELITE = { frogBIG: 1, poopBig: 1, pincermin: 1, cactus: 1, mamoth: 1, iceknight: 1 };
+  function charge(q, far, ms, f) { q.lane = far; tell(q, ms, f); q.lane = 0; }  /* a warning that shows which way it will run */
+  function needles(q, n, v, from, k, look) { var a = at(q); for (var i = 0; i < n; i++) { var w = (i + (k % 2) * .5) / n * 6.283; shot(q, a.x + Math.cos(w) * from, a.y - 36 + Math.sin(w) * from, Math.cos(w) * v, Math.sin(w) * v, look || MINE, { r: 9, life: 3200 }); } }
+  function lobTo(q, look, x, T, o) { var a = at(q), p = pc(), y = a.y - 44; return shot(q, a.x, y, (x - a.x) / T, (p.y - 14 - y - 450 * T * T) / T, look, Object.assign({ g: 900, r: 8, floor: p.y, spin: 5 }, o)); }
+  function stink(q, ms) { q.mark = Date.now() + ms; q.still = Date.now() + ms + 1500; q.a.setXVelocity(0); [-1, 0, 1].forEach(function (k) { if (floorAt(at(q).x + k * 92, at(q).y)) area(q, at(q).x + k * 92, at(q).y, 96, 78, { warn: ms, len: 1000, look: CLOUD, loop: true }); }); delay(q, ms, function () { S.startShakingScreen(.006, .15); }); }
+  function dive(q, n, ms, w, look) {  /* into the ground, and up again under your feet */
+    tell(q, 450, function () { q.hideUntil = Date.now() + n * (ms + 350) + 500; q.still = q.hideUntil; q.a.fadeTo(0, .25); q.hidden = true; play(look, 0, 9, at(q).x, at(q).y + 3, 2.4, { foot: true, ms: 45 }); times(q, n, ms + 350, function (k) { var x = clamp(pc().x, lo(q) + 20, hi(q) - 20); area(q, x, at(q).y, w, 96, { warn: ms, look: look, k: 2.6, then: function () { boomQuake(); q.a.setX(q.a.getX() + x - at(q).x); if (k === n - 1) { surface(q); hopUp(q); } } }); }); });
+  }
+  function surface(q) { q.a.fadeTo(1, .12); q.hidden = false; q.hideUntil = 0; q.still = Date.now() + 1100; }
+  function hopUp(q) { q.push = { x0: q.a.getXCenter(), dx: 0, drop: 0, h: 62, t: Date.now(), ms: 420 }; }
+  function grand(q) {  /* an elite makes an entrance: it falls out of the sky */
+    var now = Date.now(); q.elite = true; q.turn = Math.floor(Math.random() * 4); q.push = { x0: q.a.getXCenter(), dx: 0, drop: 330, h: 0, t: now, ms: 620 }; q.a.setY(q.y0 - 330); q.still = now + 1500; q.next = now + 2300; circle(q, at(q).x, at(q).y, 90, 620); delay(q, 620, function () { boomQuake(); [-30, 30].forEach(function (x) { play("199:9", 0, 9, at(q).x + x, at(q).y + 3, 1.6, { foot: true, ms: 45, flip: x > 0 }); }); banner = { text: title(q.key), sub: R.wave ? "Once more, and alone!" : "An elite, and its friends", t: Date.now() }; });
+  }
+  function plateOf(g, q, now) {  /* name, health and a glow */
+    var a = at(q), k = clamp(health(q) / Math.max(1, num(q.full)), 0, 1), w = 116, x = Math.round(a.x - w / 2), y = Math.round(a.y + 9), c = q.mad ? "#ff8a3d" : "#e5484d"; if (q.hidden) return; q.seen = q.seen === undefined ? k : q.seen + (k - q.seen) * .12; g.fillStyle = "#17131f"; g.fillRect(x - 2, y - 2, w + 4, 11); g.fillStyle = "#3a2530"; g.fillRect(x, y, w, 7); g.fillStyle = "#ffe9c9"; g.fillRect(x, y, Math.round(w * q.seen), 7); g.fillStyle = c; g.fillRect(x, y, Math.round(w * k), 7); g.fillStyle = "rgba(255,255,255,.35)"; g.fillRect(x, y, Math.round(w * k), 2); word(g, title(q.key), a.x, y + 25, 16, q.mad ? "#ffb14a" : "#ffe9a8");
+  }
   function boomQuake() { S.startShakingScreen(.012, .25); }
 
   var ROCK = "199:1", FIREBALL = "199:2", DUST = "199:9", FLAME = "199:10", MINE = "199:12", FROST = "199:13", ICE = "199:14", ICICLE = "199:15", BOULDER = "199:16", SABRE = "199:17", CLOUD = "479:6", STAR = "8:1", SPORE = "8:2", SHARD = "8:30", GEYSER = "479:2", EYE = "479:5", TWISTER = "8:31", DARKORB = "8:16", GHOSTSKULL = "8:22", NUT = "8:33", STONE = "479:0", STARS = "479:4", WAVES = "8:25", EXPLODE = "263:Nuke", COLD = "8:24";
@@ -82,8 +99,17 @@ function dropOf(key) { return "item:" + { carrotO: "Jungle3", poopBig: "Sewers1b
     acorn: [4.2, function (q) { tell(q, 500, function () { var x = pc().x; times(q, 3, 260, function (k) { fall(q, dropOf("acorn"), x + (k - 1) * 90); }); }); }],  /* acorns from above, one after the other */
     plank: [4.2, function (q) { tell(q, 600, function () { var d = side(q), x = at(q).x; times(q, 5, 150, function (k) { rise(q, ROCK, x + d * (70 + k * 74), 420, { y: at(q).y }); }); }); }],  /* stakes run through the ground towards you */
     poopSmall: [3.6, function (q) { tell(q, 600, function () { lob(q, dropOf("poopBig"), 0); }); }],
-    frogBIG: [3.2, function (q) { tell(q, 700, function () { hop(q, 330, 200, 780, function () { boomQuake(); [-1, 1].forEach(function (d) { roll(q, DUST, d); }); }); }); }],  /* the ground shakes */
-    poopBig: [3, function (q) { tell(q, 650, function () { var x = pc().x; times(q, 5, 120, function (k) { mortar(q, dropOf("poopBig"), x + (k - 2) * 125, { k: 3 }); }); }); }],  /* a whole salvo around where you stood: the gaps stay the same when you move */
+    /* elites: one of each comes with its friends, the other one alone. Four moves each, and a rest after every one. What hits right next to them warns for longer */
+    frogBIG: [3, [
+      function (q) { tell(q, 700, function () { (function jump(n) { hop(q, 330, 200, 780, function () { boomQuake(); [-1, 1].forEach(function (d) { roll(q, DUST, d); }); if (n) delay(q, 500, function () { jump(n - 1); }); }); })(q.mad ? 1 : 0); }); },  /* the ground shakes */
+      function (q) { tell(q, 600, function () { var x = pc().x; (q.mad ? [-150, 0, 150] : [-75, 75]).forEach(function (o) { mortar(q, SPORE, x + o, { k: 3, r: 11 }); delay(q, 1330, function () { if (floorAt(x + o, pc().y)) area(q, x + o, at(q).y, 104, 44, { warn: 60, len: 2300, look: CLOUD, loop: true, k: 2 }); }); }); }); },  /* spits puddles that stay for a while */
+      function (q) { tell(q, 450, function () { (function small(n) { hop(q, 170, 90, 430, function () { puff(at(q).x - 20, at(q).y - 8); puff(at(q).x + 20, at(q).y - 8); if (n) delay(q, 160, function () { small(n - 1); }); }); })(q.mad ? 3 : 2); }); },  /* hops after you */
+      function (q) { tell(q, 700, function () { times(q, q.mad ? 4 : 3, 430, function () { [-1, 1].forEach(function (d) { roll(q, WAVES, d, { k: 1.8, life: 1700 }); }); }); }); }]],  /* croaks: jump over every wave */
+    poopBig: [3, [
+      function (q) { tell(q, 650, function () { var x = pc().x, n = q.mad ? 7 : 5; times(q, n, 120, function (k) { mortar(q, dropOf("poopBig"), x + (k - (n - 1) / 2) * 125, { k: 3 }); }); }); },  /* a whole salvo around where you stood: the gaps stay the same when you move */
+      function (q) { charge(q, 380, 650, function () { dash(q, 470, 700, function () { if (q.mad) delay(q, 350, function () { dash(q, 470, 700); }); }, function (x) { area(q, x, at(q).y, 46, 40, { warn: 260, len: 1300, look: CLOUD, loop: true }); }); }); },  /* runs and leaves a bad smell */
+      function (q) { stink(q, 1150); if (q.mad) delay(q, 2300, function () { stink(q, 900); }); },  /* get away from him, now */
+      function (q) { tell(q, 500, function () { times(q, q.mad ? 8 : 6, 330, function (k) { fall(q, dropOf("poopBig"), pc().x + (k % 2 ? between(-150, 150) : 0), { k: 2.4, spin: 4 }); }); }); }]],  /* it comes from above: keep walking */
     /* YumYum Desert */
     jarSand: [3.8, function (q) { tell(q, 600, function () { roll(q, DUST, side(q)); }); }],  /* a wave of sand */
     mimicA: [3.6, function (q) { q.a.setXVelocity(0); q.still = Date.now() + 1300; delay(q, 700, function () { tell(q, 420, function () { dash(q, 640, 650); }); }); }],  /* sits still, then bites very fast */
@@ -94,8 +120,16 @@ function dropOf(key) { return "item:" + { carrotO: "Jungle3", poopBig: "Sewers1b
     steak: [3.8, function (q) { tell(q, 650, function () { dash(q, 500, 800, null, function (x) { area(q, x, at(q).y, 40, 60, { warn: 1, len: 1500, look: FLAME, loop: true }); }); }); }],  /* leaves the floor burning */
     moonman: [3.6, function (q) { tell(q, 600, function () { aim(q, STARS, 220, 0, { home: 1.6, life: 3600, r: 12 }); }); }],  /* stars that follow you */
     sandgiant: [4.4, function (q) { tell(q, 750, function () { hop(q, 200, 150, 760, function () { boomQuake(); times(q, 4, 160, function (k) { fall(q, STONE, pc().x + between(-200, 200), { spin: 5 }); }); }); }); }],  /* rocks come down */
-    pincermin: [2.6, function (q) { if ((q.n = (q.n || 0) + 1) % 2) tell(q, 500, function () { times(q, 3, 620, function () { dash(q, 720, 330); }); }); else tell(q, 550, function () { aim(q, SABRE, 460, 0, { back: 700, spin: 14, r: 20, life: 2100 }); }); }],  /* three stabs, then a thrown blade */
-    cactus: [3, function (q) { tell(q, 700, function () { ring(q, MINE, 12, 210, { r: 10 }); if ((q.n = (q.n || 0) + 1) % 2) delay(q, 380, function () { ring(q, MINE, 12, 160, { r: 10 }); }); }); }],
+    pincermin: [2.9, [
+      function (q) { charge(q, 230, 560, function () { times(q, q.mad ? 4 : 3, 720, function () { dash(q, 720, 330); }); }); },  /* stab, stab, stab */
+      function (q) { tell(q, 550, function () { (q.mad ? [-.34, 0, .34] : [0]).forEach(function (a) { aim(q, SABRE, 440, a, { back: 720, spin: 14, r: 18, life: 2100 }); }); }); },  /* a thrown blade that comes back */
+      function (q) { dive(q, q.mad ? 2 : 1, 1050, 130, DUST); },  /* digs itself in and comes up under you */
+      function (q) { var p = pc(), y = p.y; [-1, 1].forEach(function (d) { area(q, p.x + d * 190, y, 300, 20, { warn: 950, len: 1, soft: true, lane: -d }); }); q.still = Date.now() + 1500; q.mark = Date.now() + 950; delay(q, 950, function () { times(q, q.mad ? 2 : 1, 620, function () { [-1, 1].forEach(function (d) { shot(q, p.x + d * 350, y - 20, -d * 300, 0, SABRE, { spin: 14, r: 15, life: 2100, k: 1.8 }); }); }); }); }]],  /* a pincer from both sides: jump, or get out of it */
+    cactus: [3, [
+      function (q) { tell(q, 700, function () { times(q, q.mad ? 3 : 2, 620, function (k) { needles(q, 12, 175, 74, k); }); }); },  /* the needles start outside: right next to it nothing can hit you */
+      function (q) { tell(q, 650, function () { times(q, q.mad ? 3 : 2, 700, function () { [-.44, -.15, .15, .44].forEach(function (a) { aim(q, MINE, 330, a, { r: 9 }); }); }); }); },  /* a fan with a gap in the middle */
+      function (q) { tell(q, 600, function () { (q.mad ? [-130, 0, 130] : [-70, 70]).forEach(function (o) { var x = pc().x + o, y = pc().y; lobTo(q, MINE, x, 1.15, { k: 2.6 }); delay(q, 1750, function () { burstSmall(x, y - 14); for (var i = 0; i < 6; i++) { var a = Math.PI + i / 5 * Math.PI; shot(q, x, y - 20, Math.cos(a) * 190, Math.sin(a) * 190, MINE, { r: 8, life: 1100 }); } }); area(q, x, y, 70, 20, { warn: 1750, len: 1, soft: true }); }); }); },  /* balls that burst a moment after they land */
+      function (q) { tell(q, 900, function () { var x = at(q).x; [-1, 1].forEach(function (d) { times(q, q.mad ? 8 : 6, 130, function (k) { rise(q, ROCK, x + d * (96 + k * 78), 520, { y: at(q).y }); }); }); }); }]],  /* spikes run away from it to both sides: stay close or jump */
     /* Frostbite Tundra */
     sheep: [3.6, function (q) { tell(q, 600, function () { dash(q, 560, 500, function () { dash(q, 560, 500, function () { dash(q, 560, 500); }); }); }); }],  /* back and forth */
     flake: [3.4, function (q) { tell(q, 600, function () { [-.32, 0, .32].forEach(function (a) { aim(q, SHARD, 300, a, { r: 10 }); }); }); }],
@@ -107,8 +141,16 @@ function dropOf(key) { return "item:" + { carrotO: "Jungle3", poopBig: "Sewers1b
     glass: [3.6, function (q) { tell(q, 550, function () { hop(q, 200, 140, 640, function () { [-150, -50, 50, 150].forEach(function (v) { shot(q, at(q).x, at(q).y - 20, v, -430, SHARD, { g: 900, floor: at(q).y, r: 9 }); }); }); }); }],
     snakeB: [3.8, function (q) { tell(q, 600, function () { times(q, 4, 170, function (k) { lob(q, COLD, (k - 1.5) * 110, { k: 1.6 }); }); }); }],
     speaker: [3.8, function (q) { tell(q, 650, function () { times(q, 3, 330, function () { [-1, 1].forEach(function (d) { roll(q, WAVES, d, { k: 1.6, life: 1500 }); }); }); }); }],  /* three beats */
-    mamoth: [3.2, function (q) { tell(q, 750, function () { hop(q, 300, 170, 800, function () { boomQuake(); [-1, 1].forEach(function (d) { roll(q, FROST, d); }); times(q, 4, 170, function () { fall(q, ICICLE, pc().x + between(-220, 220)); }); }); }); }],
-    iceknight: [2.8, function (q) { if ((q.n = (q.n || 0) + 1) % 2) tell(q, 600, function () { var d = side(q), x = at(q).x; times(q, 7, 100, function (k) { rise(q, ICE, x + d * (60 + k * 72), 380, { y: at(q).y }); }); }); else tell(q, 500, function () { dash(q, 760, 450, function () { aim(q, COLD, 420, 0, { spin: 12, r: 18 }); }); }); }],
+    mamoth: [3.1, [
+      function (q) { tell(q, 750, function () { hop(q, 300, 170, 800, function () { boomQuake(); [-1, 1].forEach(function (d) { roll(q, FROST, d); }); times(q, q.mad ? 6 : 4, 190, function () { fall(q, ICICLE, pc().x + between(-220, 220)); }); }); }); },
+      function (q) { charge(q, 620, 900, function () { dash(q, 620, 1000, function () { boomQuake(); times(q, q.mad ? 6 : 4, 150, function (k) { fall(q, ICICLE, pc().x + (k % 2 ? -1 : 1) * between(20, 200)); }); }, function (x) { area(q, x, at(q).y, 46, 26, { warn: 1, len: 600, look: FROST }); }); }); },  /* runs through everything until it hits the end */
+      function (q) { tell(q, 650, function () { times(q, q.mad ? 3 : 2, 800, function () { var d = side(q); roll(q, "item:SnowB5", d, { spin: 8, k: 3.2, r: 26, vx: d * 300, life: 2600 }); }); }); },  /* big snowballs: jump */
+      function (q) { var d = side(q), x = at(q).x, y = at(q).y; q.still = Date.now() + 2300; area(q, x + d * 250, y, 340, 20, { warn: 1150, len: 1, soft: true }); tell(q, 920, function () { times(q, 5, 90, function (k) { if (floorAt(x + d * (100 + k * 72), y)) area(q, x + d * (100 + k * 72), y, 76, 54, { warn: 60, len: 900, look: FROST }); }); }); }]],  /* icy breath to one side: go behind it */
+    iceknight: [2.8, [
+      function (q) { tell(q, 600, function () { var x = at(q).x, l = q.mad ? [-1, 1] : [side(q)]; l.forEach(function (d) { times(q, 7, 110, function (k) { rise(q, ICE, x + d * (78 + k * 74), 430, { y: at(q).y }); }); }); }); },
+      function (q) { charge(q, 330, 580, function () { dash(q, 740, 450, function () { (q.mad ? [-.3, 0, .3] : [0]).forEach(function (a) { aim(q, COLD, 400, a, { spin: 12, r: 16 }); }); }); }); },
+      function (q) { tell(q, 600, function () { (function leap(n) { hop(q, 280, 190, 700, function () { boomQuake(); var x = at(q).x; [-150, -85, 85, 150].forEach(function (o) { rise(q, ICE, x + o, 420, { y: at(q).y }); }); if (n) delay(q, 750, function () { leap(n - 1); }); }); })(q.mad ? 1 : 0); }); },  /* a leap, and ice breaks out next to it */
+      function (q) { tell(q, 700, function () { times(q, q.mad ? 3 : 2, 640, function (k) { needles(q, 10, 190, 74, k, SHARD); }); }); }]],  /* ice flies out in a ring. It starts outside: close to him you are safe */
     /* bosses: a round of moves, faster and meaner below half health */
     frogGR: [4.2, [  /* slow and heavy. Whoever stands on a tree is safe from his jump: they light up green */
       function (q) { safeSpots(q, 875); tell(q, 700, function () { (function jump(n) { safeSpots(q, 0); hop(q, 420, 220, 800, function () { boomQuake(); [-1, 1].forEach(function (d) { roll(q, DUST, d, { k: 2.4 }); }); if (n) { safeSpots(q, 750); delay(q, 750, function () { jump(n - 1); }); } }); })(q.mad ? 2 : 0); }); },
@@ -173,13 +215,15 @@ function dropOf(key) { return "item:" + { carrotO: "Jungle3", poopBig: "Sewers1b
       if (q.run) { if (now > q.run.end || q.a.getXCenter() < q.run.lo && q.run.d < 0 || q.a.getXCenter() > q.run.hi && q.run.d > 0) { var rf = q.run.f; q.run = null; q.a.setXVelocity(0); q.still = now + 350; if (rf) rf(); } else { if (q.run.trail && now > (q.run.tt || 0)) { q.run.tt = now + 110; q.run.trail(at(q).x); } q.a.setX(q.a.getX() + q.run.d * q.run.v * dt); q.a.setXVelocity(q.run.d * .01); face(q, q.run.d); if (Math.abs(q.a.getXCenter() - p.x) < 34 && Math.abs(footY(q.node) - p.y) < 40) hurt(power(q)); } }
       if (q.leap) { var k = (now - q.leap.t) / q.leap.ms; if (k >= 1) { q.a.setX(q.leap.x0 + q.leap.dx); q.a.setY(q.y0); var f = q.leap.then; q.leap = null; q.still = now + 350; if (f) f(); } else { q.a.setX(q.leap.x0 + q.leap.dx * k); q.a.setY(q.y0 - q.leap.h * 4 * k * (1 - k)); face(q, q.leap.dx < 0 ? -1 : 1); if (k > .55 && high(q) < (q.big ? 60 : 36) && Math.abs(q.a.getXCenter() - p.x) < (q.big ? 80 : 32) && Math.abs(footY(q.node) - p.y) < 40) hurt(power(q)); } }
       if (q.push) { var z = (now - q.push.t) / q.push.ms, ez = 1 - (1 - Math.min(1, z)) * (1 - Math.min(1, z)); q.a.setX(q.a.getX() + q.push.x0 + q.push.dx * ez - q.a.getXCenter()); q.a.setXVelocity(0); if (z >= 1) { q.a.setY(q.y0); q.push = null; } else { q.a.setY(q.y0 - q.push.drop * (1 - z * z) - q.push.h * 4 * z * (1 - z)); return; } }
+      if (q.hideUntil && now > q.hideUntil) surface(q); if (q.elite && !q.leap && !q.push && Math.abs(q.a.getY() - q.y0) > 4) q.a.setY(q.y0);
       if (q.stun > now && !q.leap) { q.a.setXVelocity(0); return; }
       if (!q.toy && !q.run && !q.leap && !(q.mark > now)) { var lost = Math.abs(q.a.getXCenter() - p.x) > 560 || Math.abs(footY(q.node) - p.y) > 230; if (left > 2 || q.node === (player().behaviors.getBehavior("ActorEvents_20")._PlayerNode | 0) || !q.apart) q.apart = now; else if (now - q.apart > 14000 && !q.big) { q.apart = now; fetch_(q, p); }  /* the last ones do not hide on another platform forever */
         if (!lost) q.lost = now; else if (now - (q.lost || now) > (left > 2 ? 9000 : 4500)) fetch_(q, p); }
       if (now < q.still && !q.run && !q.leap) q.a.setXVelocity(0); if (q.big && !q.leap && !q.run && now > q.still) { var d = p.x - at(q).x; if (Math.abs(d) > 130 && same(q)) { q.a.setXVelocity(d < 0 ? -5 : 5); face(q, d); } else q.a.setXVelocity(0); }
+      if (q.elite && !q.mad && health(q) < q.full / 2) { q.mad = true; banner = { text: title(q.key) + " is angry!", sub: "", t: now }; S.startShakingScreen(.01, .35); q.next = Math.max(q.next, now + 900); }
       if (q.big && !q.mad && health(q) < q.max / 2) { q.mad = true; banner = { text: title(q.key) + " is angry!", sub: "", t: now }; S.startShakingScreen(.015, .5); }
       if (now > q.next && now > R.safe && Math.abs(at(q).x - p.x) < 620 && !q.run && !q.leap) {
-        var w = WAYS[q.key] || WAYS.beanG, gap = w[0] * 1000 * between(1, 1.5) * R.f.gap, act = w[1]; if (act.length && typeof act !== "function") { q.turn = ((q.turn === undefined ? -1 : q.turn) + 1) % act.length; act = act[q.turn]; if (q.mad) gap *= q.key === "frogGR" ? .85 : .72; }
+        var w = WAYS[q.key] || WAYS.beanG, gap = w[0] * 1000 * between(1, 1.5) * R.f.gap, act = w[1]; if (act.length && typeof act !== "function") { q.turn = ((q.turn === undefined ? -1 : q.turn) + 1) % act.length; act = act[q.turn]; if (q.mad) gap *= q.key === "frogGR" ? .85 : q.elite ? .84 : .72; }
         var busy = 0; Object.keys(R.mobs).forEach(function (i) { if (R.mobs[i].mark > now) busy++; }); if (!q.big && (busy >= 2 + R.world || Math.abs(footY(q.node) - p.y) > 260)) { q.next = now + 600; return; }
         q.next = now + gap; try { act(q); } catch (e) { fail(e); }
       }
@@ -217,6 +261,7 @@ function dropOf(key) { return "item:" + { carrotO: "Jungle3", poopBig: "Sewers1b
       if (floor_ && s.spin) y = s.y + 22 - c.height * s.k / 2; s.tr = s.tr || []; if (!s.tl || now - s.tl > 45) { s.tl = now; s.tr.push([s.x, y]); if (s.tr.length > 3) s.tr.shift(); }
       s.tr.forEach(function (q, i) { o.a = .13 * (i + 1) * fade; stamp(g, c, q[0], q[1], s.k, o); }); o.a = fade; stamp(g, c, s.x, y, s.k * Math.min(1, .5 + t / 160), o); });
     plays = plays.filter(function (q) { var n = Math.floor((now - q.t) / q.ms); if (n < 0) return true; if (n >= q.f.length) return false; if (q.on && alive(q.on)) { q.x = at(q.on).x; q.y = at(q.on).y + 2; } stamp(g, q.f[n], q.x, q.y, q.k, { foot: q.foot, flip: q.flip }); return true; });
+    each(function (q) { if (q.elite) { if (!q.hidden) halo(g, at(q).x, at(q).y - tall(q) / 2 - high(q) % 99, tall(q) * .95 + 16, q.mad ? "#ff5a20" : "#b06bff", .3 + .1 * Math.sin(now / 230)); plateOf(g, q, now); } });
     each(function (q) { if (q.toy) paintFroge(g, q, now); if (q.run && now > (q.run.pf || 0)) { q.run.pf = now + 140; puff(at(q).x - q.run.d * 16, at(q).y - 10); } if (q.stun > now) { var S_ = piece("479:4", 0, 3); stamp(g, S_[Math.floor(now / 110) % 4], at(q).x, at(q).y - (q.big ? 205 : 58), 1); } });
     Object.keys(R.mobs).forEach(function (i) { var q = R.mobs[i]; if (alive(q) && q.mark > now && !q.hidden) { var h = q.big ? 215 : Math.max(46, num(G.MonsterDefinitionsGET.h[q.key].h.HeightOfMonster) * 2); stamp(g, fx("199:8").f[0], at(q).x, at(q).y - h - 16 - Math.abs(Math.sin(now / 70)) * 5, 2); } });
     paintLoot(g, now); paintCombos(g, now); paintTalents(g, now); if (R.event) paintEvent(g, now); else if (R.kind === "shop" && R.stall && R.state === "clear") glow(g, R.stall.x, R.stall.y, "#ffcf5c", now, .7); paintDash(g, now);
@@ -281,7 +326,7 @@ function dropOf(key) { return "item:" + { carrotO: "Jungle3", poopBig: "Sewers1b
       if (R && R.cls && mine) { if (guarded()) return ""; var was = num(G.PlayerHP), v_ = old.apply(this, arguments); wounded(was); return v_; } if (!R || R.gone || mine || !(num(n) > 0)) return old.apply(this, arguments);
       var now = Date.now(), p = pc(), rush = R.mobs && Object.keys(R.mobs).some(function (k) { var q = R.mobs[k]; return q && q.a && (q.run || q.leap) && alive(q) && Math.abs(at(q).x - p.x) < 90; });
       var close = Object.keys(R.mobs || {}).map(function (k) { return R.mobs[k]; }).filter(function (q) { return q && q.a && alive(q) && Math.abs(at(q).x - p.x) < 75 && Math.abs(at(q).y - p.y) < 60; }); if (close.length && close.every(function (q) { return high(q) > 36; })) return "";  /* it flies over your head */
-      var real = close.filter(function (q) { return !(q.big && !q.run && !q.leap) && high(q) <= 36; }); if (close.length && !real.length) return "";  /* a boss only hurts with what he does, not by standing there */
+      var real = close.filter(function (q) { return !((q.big || q.elite) && !q.run && !q.leap) && high(q) <= 36; }); if (close.length && !real.length) return "";  /* a boss only hurts with what he does, not by standing there */
       if (close.length && real.length < close.length) arguments[0] = Math.min(num(n), Math.max.apply(null, real.map(power)));
       if (R.state !== "fight" || now < R.safe || now - touched < (rush ? 1300 : 2600)) return "";
       if (guarded()) { touched = now; return ""; } var hp = num(G.PlayerHP), r = old.apply(this, arguments); if (num(G.PlayerHP) < hp) { touched = now; wounded(hp); } return r;

@@ -25,8 +25,8 @@
   var CID = 136, fly = [], arcs = [], split = {};
   function combo(k) { return R && R.combos && R.combos[k] || null; }
   function spent(k) { return !!(R && R.combos && Object.keys(R.combos).some(function (a) { return R.combos[a].q.b === k; })); }
-  function ready2() {  /* both learned, both upgraded twice, and neither is part of another one */
-    return COMBO.filter(function (q) { return [q.a, q.b].every(function (k) { return R.attacks.indexOf(k) !== -1 && stars(k) > 2 && stars(k) < ULT && !combo(k); }); });
+  function ready2() {  /* both learned, both upgraded once, and neither is part of another one */
+    return COMBO.filter(function (q) { return [q.a, q.b].every(function (k) { return R.attacks.indexOf(k) !== -1 && stars(k) > 1 && stars(k) < ULT && !combo(k); }); });
   }
   function bothIcon(q) {  /* the two icons in one. What splits them is the frame of the icon itself: black, metal, black, with the same shine, and it grows out of the corners */
     var id = q.a + q.b; if (split[id]) return split[id]; var A = asset("UISkillIcon" + talent(q.a)), B = asset("UISkillIcon" + talent(q.b)); if (!A || !B) return A || B; var n = A.width, c = cv(n, n), g = c.getContext("2d"); g.drawImage(A, 0, 0); var im = g.getImageData(0, 0, n, n), a = im.data, metal = [], b = B.getContext("2d").getImageData(0, 0, n, n).data, x, y, k, d, i; for (y = 0; y < n; y++) metal.push(a[(clamp(y, 3, n - 10) * n + 1) * 4]);

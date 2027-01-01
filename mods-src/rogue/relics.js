@@ -66,7 +66,7 @@ if (rel("quick") && R.dashed) { if (R.quickOf !== R.dashed && now - R.dashed < 2
     };
   }
   function knock(q) {
-    if (q.big || q.push || q.leap || q.run) return; var x = q.a.getXCenter(), d = x < pc().x ? -1 : 1, goal = clamp(x + d * 70, Math.min(x, lo(q)), Math.max(x, hi(q))), now = Date.now(); q.push = { x0: x, dx: goal - x, drop: 0, h: 14, t: now, ms: 260 }; q.still = Math.max(q.still || 0, now + 420);
+    if (q.big || q.hidden || q.push || q.leap || q.run) return; var x = q.a.getXCenter(), d = x < pc().x ? -1 : 1, goal = clamp(x + d * 70, Math.min(x, lo(q)), Math.max(x, hi(q))), now = Date.now(); q.push = { x0: x, dx: goal - x, drop: 0, h: 14, t: now, ms: 260 }; q.still = Math.max(q.still || 0, now + 420);
   }
   function ignite(q) {
     var now = Date.now(); if (!alive(q) || now < num(q.burnt)) return; q.burnt = now + 6500; for (var i = 1; i <= 6; i++) later(i * 500, function () {

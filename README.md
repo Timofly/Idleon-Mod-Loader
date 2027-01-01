@@ -36,7 +36,7 @@ IdleOn as a roguelike. Start with nothing, get stronger after every map, and los
 - **Shift** to dash: slide out of danger without taking damage. It costs stamina, which comes back over time.
 - **Tutorial:** the first map explains how a run works. You can skip it, or switch it on again on the class screen.
 - **After every map:** take your item, heal to full, or try the wheel.
-- **Attack combos:** upgrade two attacks of the same class twice, and a card can turn them into one new attack. There are 18 of them.
+- **Attack combos:** upgrade two attacks of the same class once, and a card can turn them into one new attack. There are 18 of them.
 - **Enhancers** from the shop give you one of 21 powers: red for the weapon, blue for the armor, pink for the jewelry. Mobs drop them too, with a 1% chance.
 - Event rooms, where characters from IdleOn make you an offer
 - Some weapons have Lifesteal and heal you with every kill
