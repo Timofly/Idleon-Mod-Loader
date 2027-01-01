@@ -1,6 +1,6 @@
 // @name        IdleOn Roguelike
 // @description IdleOn as a roguelike: pick a class, start with nothing, clear real maps with your real character, choose your way between easy and extreme maps, take an item after each, spend your cash in the shop, beat three bosses. The character screen shows the three classes: choose one and press PLAY.
-// @version     0.11.0
+// @version     0.11.1
 // @author      Timofly & Claude lol
 /* Runs inside IdleOn on IdleOn's own dungeon rules (own health, damage, item cards). Everything on screen is read from your running game.
    Your own characters are never loaded: the game only gets three fresh ones, and nothing they do is saved. Untick the mod to play your own. Font: Jersey 15, SIL Open Font License. */
@@ -1083,7 +1083,9 @@ if (rel("quick") && R.dashed) { if (R.quickOf !== R.dashed && now - R.dashed < 2
     var q = cards[id] && cards[id].combo; if (!q || id < CID || id >= CID + COMBO.length) return false; if (combo(q.a) || R.attacks.indexOf(q.b) === -1) return true; R.combos = R.combos || {}; R.combos[q.a] = { q: q, lv: 0 }; R.attacks = R.attacks.filter(function (k) { return k !== q.b; });
     var t = String(talent(q.b)); G.AttackLoadout.forEach(function (l) { for (var i = 0; i < l.length; i++) if (String(l[i]) === t) l[i] = "Null"; }); delete G.AttackCooldowns.h[t]; setCosts(); newIcons(); note = { text: q.n + "! You have a free attack slot again.", t: Date.now(), ms: 3600 }; return true;
   }
-  function newIcons() { if (num(G.MenuType) === 6) { G.MenuType = 0; later(250, function () { if (num(G.MenuType) === 0) G.MenuType = 6; }); } }  /* the bar is drawn again */
+  function newIcons() {  /* the game draws a place on the bar again when the attack in it changes. A combo keeps its place, so here the bar forgets what it has drawn */
+    try { var B = G.PixelHelperActor[1].behaviors.getBehavior("ActorEvents_116"), l = B._GeneralINFO[15]; if (l && l.length) for (var i = 0; i < 6; i++) l[i] = ""; } catch (e) { /* it is not there yet: then it gets drawn fresh anyway */ }
+  }
   function comboUp(k) {  /* a combo gets better as a whole */
     var z = combo(k); card(IDS[k], z.q.n.replace(/ /g, "_"), 3, "_", bothIcon(z.q)); cards[IDS[k]].text = [["Upgrade " + (z.lv + 1) + " of 3", "#c3c9e2"], ["+25% damage", "#7dffa0"], ["Cooldown " + cdOf(k) + " \u2192 " + cdOf(k, 1) + " sec", "#7dffa0"]]; cards[IDS[k]].rows = null; return IDS[k];
   }
