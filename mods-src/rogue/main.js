@@ -1,7 +1,7 @@
 // @name        IdleOn Roguelike
 // @description IdleOn as a roguelike: pick a class, start with nothing, clear real maps with your real character, choose your way between easy and extreme maps, take an item after each, spend your cash in the shop, beat three bosses. The character screen shows the three classes: choose one and press PLAY.
-// @version     0.6.0
-// @author      Timo & Claude
+// @version     0.6.1
+// @author      Timofly & Claude lol
 /* Runs inside IdleOn on IdleOn's own dungeon rules (own health, damage, item cards). Everything on screen is read from your running game.
    Your own characters are never loaded: the game only gets three fresh ones, and nothing they do is saved. Untick the mod to play your own. Font: Jersey 15, SIL Open Font License. */
 (function () {
@@ -139,8 +139,23 @@
   function go(w) {
     var m = w.m; R.way = w; R.log.push({ w: R.world, i: w.kind === "boss" ? ROOMS : R.step, m: m, d: w.d, kind: w.kind }); R.prizes = []; R.ways = null; R.route = null;
     R.room++; R.at = m; R.kind = w.kind; R.state = "travel"; R.waves = null; R.acts = []; R.shots = []; R.ask = null; R.mobs = {}; R.left = 0; R.extra = []; R.show = undefined; R.moved = Date.now(); R.boss = null; R.event = null; R.talk = false; if (R.dash) endDash();
-    var name = G.CustomLists.h.MapName[m[0]], id = S.getIDForScene(name); G.CurrentMap = m[0]; if (R.inside) R.cash = cash(); R.shop = null; hopping = true; S.switchScene(id, S.createFadeOut(.3, 0), S.createFadeIn(.3, 0)); setTimeout(function () { hopping = false; }, 1200);
+    var name = G.CustomLists.h.MapName[m[0]], id = S.getIDForScene(name); R.goal = m[0]; if (R.inside) R.cash = cash(); R.shop = null; hopping = true; S.switchScene(id, S.createFadeOut(.3, 0), S.createFadeIn(.3, 0)); setTimeout(function () { hopping = false; }, 1200);
   }
+  /* From one map to the next. An error in the middle of it would leave the game standing still for good: the picture stays half dark.
+     So the old map keeps its number until it is gone, and whatever goes wrong on the way, the next map still opens */
+  function safeTravel() {
+    var enter = E.enterScene, clean = E.cleanup;
+    E.cleanup = function () { try { return clean.apply(this, arguments); } catch (e) { if (!R) throw e; trouble("leaving the map", e); this.scene = null; this.world = null; } };
+    E.enterScene = function () {
+      if (R && R.goal !== undefined) { G.CurrentMap = R.goal; R.goal = undefined; } var me = this, args = arguments; try { return enter.apply(me, args); } catch (e) {
+if (!R) throw e; trouble("opening the map", e);
+        /* as good as there already: just go on with it. Otherwise once more, right now */
+        if (!(me.scene && me.allActors && me.layers)) me.loadScene(me.sceneToEnter); me.sceneInitialized = true; }
+    };
+    setInterval(function () { if (!R || R.state !== "travel" || Date.now() - R.moved < 4000 || !E.leave || !E.leave.isActive() || document.hidden) return; trouble("the fade", "it stopped"); E.leave.stop(); R.moved = Date.now(); }, 500);
+    window.addEventListener("error", function (e) { if (R && R.state === "travel" && !R.told) { R.told = R.room; trouble("travelling", e.error || e.message); } });
+  }
+  function trouble(where, e) { fail(where + " (to map " + R.at[0] + ", " + R.kind + "): " + (e && e.stack || e)); }
   function arrive() {  /* the new map is there: its own mobs leave, ours come */
     hardness(); R.state = "ready"; R.inside = true; G.NONdummies[12] = num(R.cash); hud()._CashDisp = num(R.cash);  /* the game empties the pockets on every map */
     R.safe = Date.now() + 2500; quiet(); if (R.kind === "boss") arena(); else if (R.kind !== "shop") roomy(); var max = A345._customBlock_DungeonStat("HP"); if (!R.cls) G.PlayerHP = max; G.PlayerHP = clamp(num(G.PlayerHP), 1, max); G.PlayerMP = 1 * A345._customBlock_DungeonStat("MP");

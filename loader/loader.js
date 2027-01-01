@@ -148,9 +148,39 @@
         Object.defineProperty(window, "__idleonEngine", { value: engine, configurable: true });
         disarm();
         log("engine found, extension registered");
+        return guarded(bound, engine);
       }
     } catch (e) { console.error("[ModLoader] hook failed", e); }
     return bound;
+  }
+  /* IdleOn asks for its next frame at the very end of the last one. Without this, a single error in between would
+     leave the game standing still for good. Now that one frame is lost, and the game goes on. */
+  function guarded(frame, e) {
+    return function () {
+      try { return frame.apply(this, arguments); } catch (error) { e.acc = 0; gameError(error, e); }
+    };
+  }
+  /* the same for an error while drawing: the stage would believe for ever that it is still at it */
+  var nextFrame = window.requestAnimationFrame;
+  window.requestAnimationFrame = function (f) {
+    return nextFrame.call(window, function (t) {
+      try { f(t); } catch (error) {
+        var stage = engine && engine.root && engine.root.stage;
+        if (!stage || !stage.__rendering) throw error;
+        stage.__rendering = false; gameError(error, engine); window.requestAnimationFrame(f);
+      }
+    });
+  };
+  var gameErrors = {}, gameErrorCount = 0;
+  function gameError(error, e) {
+    var text = String(error && (error.stack || error.message) || error), key = text.slice(0, 400);
+    if (gameErrors[key] || gameErrorCount >= 20) return;
+    gameErrors[key] = true; gameErrorCount++;
+    console.error("[ModLoader] error in the game, going on", error);
+    report(fileOf(text), "While running", error);
+    fetch("/launcher/action", { method: "POST", headers: { "X-IdleOn-Offline": "1", "Content-Type": "application/json" },
+      body: JSON.stringify({ do: "game-error", text: "Scene " + (e.scene ? e.scene.ID + " " + e.scene.name : "none") +
+        (e.leave ? ", on the way to " + e.sceneToEnter : "") + "\n" + text }) }).catch(function () { /* the game goes on */ });
   }
   function arm() {
     if (Function.prototype.bind === watcher) return;

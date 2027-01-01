@@ -10,6 +10,7 @@ portraits/
 settings.json
 running.json
 before-update/
+game-errors.txt
 update.partial/
 fullscreen.on
 webview-data/

@@ -50,7 +50,7 @@
   /* [picture, from when on, how far the weapon on the back leans]: ["8", 7] is picture 7 of IdleOn's animation 8 */
   var FILM = [["1", 1, 0, 0], ["8", 7, .11, -.2], ["a", 0, .23, -.75], ["b", 0, .45, -.75], ["a", 0, .64, -.75], ["Za", 0, .83, 0], ["Za", 1, .92, 0]], FW = 76, FH = 56;
   var TINT = { Warrior: [[255, 250, 250], [255, 189, 183]], Archer: [[247, 255, 247], [150, 233, 154]], Mage: [[254, 251, 255], [233, 195, 255]] };
-  var STAMINA = 100, DASHCOST = 40, REGEN = 13, DASHTIME = 460, DASHWAY = 190, figs = {}, held = {};  /* stamina per dash and per second, how long and how far a dash is */
+  var STAMINA = 100, DASHCOST = 50, REGEN = 16, DASHTIME = 460, DASHWAY = 190, figs = {}, held = {};  /* stamina per dash and per second, how long and how far a dash is */
   /* the hat and the weapon come from the character itself, so they are always the ones you wear */
   function bmp(i) { var b = i.img || i; return b.get_bitmapData ? b.get_bitmapData() : b.bitmapData; }
   function hatOf(a) { return (a.attachedImages || []).filter(function (i) { try { var b = bmp(i); return b && b.width === 30 && b.height === 50; } catch (e) { return false; } })[0]; }
@@ -83,7 +83,7 @@
   function hatOn(v) { var im = R.hatPic && player() && hatOf(player()); if (im && im.set_alpha) im.set_alpha(v); }
   function dashTick() {
     var now = Date.now(), dt = clamp((now - num(R.staT || now)) / 1000, 0, .1), D = R.dash, a = player(); R.staT = now; if (R.sta === undefined) R.sta = STAMINA; if (!D) { if (now - num(R.dashed) > 450) R.sta = Math.min(STAMINA, R.sta + REGEN * dt); }
-    G.PlayerMP = Math.floor(R.sta / STAMINA * num(A345._customBlock_DungeonStat("MP"))); if (!D) { gearPics(); return; } if (!a || R.state === "travel" || R.state === "over" || num(G.PlayerHP) <= 0) { endDash(); return; }
+    G.PlayerMP = Math.floor(R.sta); barTick(); if (!D) { gearPics(); return; } if (!a || R.state === "travel" || R.state === "over" || num(G.PlayerHP) <= 0) { endDash(); return; }
     var k = Math.min(1, (now - D.t) / DASHTIME), n = D.node, x = clamp(D.x + D.d * DASHWAY * (1 - Math.pow(1 - k, 1.7)), num(G.NodeX[n]) + 8, num(G.NodeLength[n]) - 8), M = G.PlayerMoveMaps, u = user(); D.now = x; D.k = k;
     M[0].h[u] = 1; M[1].h[u] = 0; M[2].h[u] = n; a.setXVelocity(0); a.setYVelocity(0); a.setX(x - 47); a.setY(footY(n) - 49); if (now - D.puff > 75 && k > .1 && k < .8) { D.puff = now; D.old.push([x, now, k]); } if (k >= 1) endDash();
   }
@@ -94,10 +94,6 @@
     D.old.slice(-2).forEach(function (o) { var e = (now - o[1]) / 220; if (e < 1 && Math.abs(o[0] - D.now) > 14) stamp(g, fig(o[2], true), o[0], y + 2, 2, { flip: f.flip, foot: true, a: .32 * (1 - e) }); });
     g.fillStyle = "#ffffff"; [[10, 34, 30], [20, 26, 46], [30, 32, 24]].forEach(function (l) { g.globalAlpha = .55 * fast; var w = Math.round(l[2] * fast), x = D.now - D.d * l[1]; g.fillRect(Math.round(D.d > 0 ? x - w : x), Math.round(y - l[0]), w, 2); }); g.globalAlpha = 1;
     stamp(g, fig(D.k), D.now, y + 2, 2, f);
-  }
-  function paintStamina(g) {  /* the blue bar was mana, which nothing in a run needs */
-    var s = num(R.sta), low = s < DASHCOST, now = Date.now(), red = now - num(R.weak) < 350; fitWord(g, "Stamina", 149, 511, 13, "#ffffff", 38); g.fillStyle = "#17131f"; g.fillRect(168, 498, 224, 15); g.fillStyle = "#34344f"; g.fillRect(170, 500, 220, 11); g.fillStyle = red ? "#ff7070" : low ? "#b58a2c" : "#ffc93d"; g.fillRect(170, 500, Math.round(220 * s / STAMINA), 11); g.fillStyle = "rgba(255,255,255,.3)"; g.fillRect(170, 500, Math.round(220 * s / STAMINA), 3);
-    g.fillStyle = "#17131f"; for (var c = DASHCOST; c < STAMINA; c += DASHCOST) g.fillRect(170 + Math.round(220 * c / STAMINA) - 1, 500, 2, 11);
   }
   function dashKeys() {
     function key(e, on) { if (e.keyCode === 65 || e.keyCode === 37) held.l = on; if (e.keyCode === 68 || e.keyCode === 39) held.r = on; if (on && e.keyCode === 16 && !e.repeat && ready && R && !/^(INPUT|TEXTAREA)$/.test((document.activeElement || {}).tagName || "")) try { dashNow(); } catch (x) { fail(x); } }

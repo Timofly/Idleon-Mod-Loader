@@ -131,7 +131,7 @@
     window.addEventListener("keydown", function (e) { try { if (ready && R && R.cls && R.state === "fight" && (e.keyCode === 17 || e.keyCode === num(G.OptionsListAccount[145])) && hitting()) e.stopImmediatePropagation(); } catch (x) { fail(x); } }, true);
     function eat(e) { e.stopImmediatePropagation(); return e.type === "mousedown"; }
     function on(e) {
-      if (!ready) return; var m = spot(e), hit = null; if (!R) { if (choosing() && startClick(m, e.type)) eat(e); return; } if (!R.cls || menuOpen() || R.state === "over") return;
+      if (!ready) return; if (R && R.cls && R.state === "travel") { eat(e); return; } var m = spot(e), hit = null; if (!R) { if (choosing() && startClick(m, e.type)) eat(e); return; } if (!R.cls || menuOpen() || R.state === "over") return;
       try {
         if (R.book) { if (m.y > 474) return; if (eat(e)) R.book = false; return; }
         if (m.x > 6 && m.x < 110 && m.y > 44 && m.y < 76 && !R.route) { if (eat(e)) R.book = true; return; }

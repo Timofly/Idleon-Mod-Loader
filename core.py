@@ -1035,6 +1035,14 @@ class Launcher:
                 problem["name"] = known.get(problem["file"])
                 if self.current and problem["name"] and problem not in list_ and len(list_) < 20:
                     list_.append(problem)
+            elif what == "game-error":  # from loader/loader.js: kept for finding out later what it was
+                path = os.path.join(self.root, "game-errors.txt")
+                old = ""
+                if os.path.isfile(path):
+                    with open(path, encoding="utf-8", errors="replace") as f:
+                        old = f.read()[-60000:]
+                with open(path, "w", encoding="utf-8") as f:
+                    f.write(old + time.strftime("%Y-%m-%d %H:%M:%S ") + str(self.current) + "\n" + str(data["text"])[:3000] + "\n\n")
             elif what == "portraits":  # from loader/ingame.js
                 self.keep_portraits(data["pictures"])
             elif what == "backup":

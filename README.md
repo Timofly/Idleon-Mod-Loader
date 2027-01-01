@@ -131,7 +131,7 @@ IdleonMods.register({
 
 ## Problems?
 
-Open an [issue](../../issues) and write what you did, what happened, and which mods were on.
+Open an [issue](../../issues) and write what you did, what happened, and which mods were on. If there is a `game-errors.txt` in the mod loader's folder, add it.
 
 ## Credits
 

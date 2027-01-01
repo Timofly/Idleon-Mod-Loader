@@ -1,7 +1,7 @@
 // @name        IdleOn Roguelike
 // @description IdleOn as a roguelike: pick a class, start with nothing, clear real maps with your real character, choose your way between easy and extreme maps, take an item after each, spend your cash in the shop, beat three bosses. The character screen shows the three classes: choose one and press PLAY.
-// @version     0.6.0
-// @author      Timo & Claude
+// @version     0.6.1
+// @author      Timofly & Claude lol
 /* Runs inside IdleOn on IdleOn's own dungeon rules (own health, damage, item cards). Everything on screen is read from your running game.
    Your own characters are never loaded: the game only gets three fresh ones, and nothing they do is saved. Untick the mod to play your own. Font: Jersey 15, SIL Open Font License. */
 (function () {
@@ -139,8 +139,23 @@
   function go(w) {
     var m = w.m; R.way = w; R.log.push({ w: R.world, i: w.kind === "boss" ? ROOMS : R.step, m: m, d: w.d, kind: w.kind }); R.prizes = []; R.ways = null; R.route = null;
     R.room++; R.at = m; R.kind = w.kind; R.state = "travel"; R.waves = null; R.acts = []; R.shots = []; R.ask = null; R.mobs = {}; R.left = 0; R.extra = []; R.show = undefined; R.moved = Date.now(); R.boss = null; R.event = null; R.talk = false; if (R.dash) endDash();
-    var name = G.CustomLists.h.MapName[m[0]], id = S.getIDForScene(name); G.CurrentMap = m[0]; if (R.inside) R.cash = cash(); R.shop = null; hopping = true; S.switchScene(id, S.createFadeOut(.3, 0), S.createFadeIn(.3, 0)); setTimeout(function () { hopping = false; }, 1200);
+    var name = G.CustomLists.h.MapName[m[0]], id = S.getIDForScene(name); R.goal = m[0]; if (R.inside) R.cash = cash(); R.shop = null; hopping = true; S.switchScene(id, S.createFadeOut(.3, 0), S.createFadeIn(.3, 0)); setTimeout(function () { hopping = false; }, 1200);
   }
+  /* From one map to the next. An error in the middle of it would leave the game standing still for good: the picture stays half dark.
+     So the old map keeps its number until it is gone, and whatever goes wrong on the way, the next map still opens */
+  function safeTravel() {
+    var enter = E.enterScene, clean = E.cleanup;
+    E.cleanup = function () { try { return clean.apply(this, arguments); } catch (e) { if (!R) throw e; trouble("leaving the map", e); this.scene = null; this.world = null; } };
+    E.enterScene = function () {
+      if (R && R.goal !== undefined) { G.CurrentMap = R.goal; R.goal = undefined; } var me = this, args = arguments; try { return enter.apply(me, args); } catch (e) {
+if (!R) throw e; trouble("opening the map", e);
+        /* as good as there already: just go on with it. Otherwise once more, right now */
+        if (!(me.scene && me.allActors && me.layers)) me.loadScene(me.sceneToEnter); me.sceneInitialized = true; }
+    };
+    setInterval(function () { if (!R || R.state !== "travel" || Date.now() - R.moved < 4000 || !E.leave || !E.leave.isActive() || document.hidden) return; trouble("the fade", "it stopped"); E.leave.stop(); R.moved = Date.now(); }, 500);
+    window.addEventListener("error", function (e) { if (R && R.state === "travel" && !R.told) { R.told = R.room; trouble("travelling", e.error || e.message); } });
+  }
+  function trouble(where, e) { fail(where + " (to map " + R.at[0] + ", " + R.kind + "): " + (e && e.stack || e)); }
   function arrive() {  /* the new map is there: its own mobs leave, ours come */
     hardness(); R.state = "ready"; R.inside = true; G.NONdummies[12] = num(R.cash); hud()._CashDisp = num(R.cash);  /* the game empties the pockets on every map */
     R.safe = Date.now() + 2500; quiet(); if (R.kind === "boss") arena(); else if (R.kind !== "shop") roomy(); var max = A345._customBlock_DungeonStat("HP"); if (!R.cls) G.PlayerHP = max; G.PlayerHP = clamp(num(G.PlayerHP), 1, max); G.PlayerMP = 1 * A345._customBlock_DungeonStat("MP");
@@ -430,7 +445,7 @@ function quiet() { (G.MapMonstersList || []).forEach(function (a) { try { var m 
     window.addEventListener("keydown", function (e) { try { if (ready && R && R.cls && R.state === "fight" && (e.keyCode === 17 || e.keyCode === num(G.OptionsListAccount[145])) && hitting()) e.stopImmediatePropagation(); } catch (x) { fail(x); } }, true);
     function eat(e) { e.stopImmediatePropagation(); return e.type === "mousedown"; }
     function on(e) {
-      if (!ready) return; var m = spot(e), hit = null; if (!R) { if (choosing() && startClick(m, e.type)) eat(e); return; } if (!R.cls || menuOpen() || R.state === "over") return;
+      if (!ready) return; if (R && R.cls && R.state === "travel") { eat(e); return; } var m = spot(e), hit = null; if (!R) { if (choosing() && startClick(m, e.type)) eat(e); return; } if (!R.cls || menuOpen() || R.state === "over") return;
       try {
         if (R.book) { if (m.y > 474) return; if (eat(e)) R.book = false; return; }
         if (m.x > 6 && m.x < 110 && m.y > 44 && m.y < 76 && !R.route) { if (eat(e)) R.book = true; return; }
@@ -670,7 +685,45 @@ function quiet() { (G.MapMonstersList || []).forEach(function (a) { try { var m 
 
   /* ================= the top of the screen: what the real dungeon shows there goes, what a run needs comes ================= */
   function hideTop() { if (!R.cls && R.state === "travel") return; var U = hud()._UIinventory10; [0, 1, 2, 3, 7, 8].forEach(function (i) { if (U[i] && U[i].set_alpha) U[i].set_alpha(0); }); U[4].forEach(function (p) { if (p && p.set_alpha) p.set_alpha(0); }); }
-  function gone(s, x, y) { return R && R.cls && R.state !== "over" && (y < 80 && x < 660 && !menuOpen() || Math.abs(y - 521) < 2 && x < 400 && /^\d+\/\d+$/.test(s)); }
+  function gone(s, x, y) { return R && R.cls && R.state !== "over" && y < 80 && x < 660 && !menuOpen(); }
+  /* ================= the bars at the bottom: IdleOn's own mana bar is the stamina, its XP bar is the way through this world =================
+     the game draws, moves and numbers them as always. Only their pictures, their names on the panel and what they show are new */
+  var LETTERS = { S: [".WWWWW.", "WWWWWWW", "WW...WW", "WW.....", "WWWWWW.", ".WWWWWW", ".....WW", ".....WW", "WW...WW", "WWWWWWW", ".ccccc."], T: ["WWWWWW", "WWWWWW", "..WW..", "..WW..", "..WW..", "..WW..", "..WW..", "..WW..", "..WW..", "..WW..", "..cc.."],
+    A: [".WWWWW.", "WWWWWWW", "WW...WW", "WW...WW", "WW...WW", "WWWWWWW", "WWWWWWW", "WW...WW", "WW...WW", "WW...WW", "cc...cc"], M: ["WW....WW", "WWW..WWW", "WWWWWWWW", "WWWWWWWW", "WW.WW.WW", "WW....WW", "WW....WW", "WW....WW", "WW....WW", "WW....WW", "cc....cc"], P: ["WWWWWW.", "WWWWWWW", "WW...WW", "WW...WW", "WW...WW", "WWWWWWW", "WWWWWW.", "WW.....", "WW.....", "WW.....", "cc....."] };
+  var BAR = { sta: ["#ffc93d", "#fff0a6", "#d07a00"], low: ["#b58a2c", "#d8b766", "#7d5410"], weak: ["#ff5d5d", "#ffb0a0", "#b01c3a"], map: ["#6fd257", "#c2f7a4", "#2f8a3f"] }, barPics = {}, panels = {};
+  function bd(c) { return BD.fromCanvas(c, true); }
+  function barPic(k) {  /* the same three stripes as IdleOn's red and blue bar */
+    if (!barPics[k]) { var c = cv(1, 14), g = c.getContext("2d"), q = BAR[k]; g.fillStyle = q[0]; g.fillRect(0, 0, 1, 14); g.fillStyle = q[1]; g.fillRect(0, 1, 1, 4); g.fillStyle = q[2]; g.fillRect(0, 9, 1, 5); barPics[k] = bd(c); } return barPics[k];
+  }
+  function ticks(k) {  /* thin lines: one dash each, one map each */
+    if (!barPics["t" + k]) { var c = cv(218, 14), g = c.getContext("2d"), i, n = k === "map" ? ROOMS + 1 : STAMINA / DASHCOST; g.fillStyle = "rgba(20,14,26,.75)"; for (i = 1; i < n; i++) g.fillRect(Math.round(218 * i / n) - 1, 0, 2, 14); barPics["t" + k] = bd(c); } var im = A124._customBlock_addImgInst("Blank.png"); show(im, barPics["t" + k]); return im;
+  }
+  function panel(n) {  /* MP and XP on the panel become STA and MAP, in the same letters */
+    if (!panels[n]) { var c = asset(n), g; if (!c) return null; g = c.getContext("2d"); rename(g, 28, "STA"); rename(g, 47, "MAP"); panels[n] = bd(c); } return panels[n];
+  }
+  function rename(g, y0, text) {
+    var x, y, im = g.getImageData(0, y0 - 1, 170, 13), d = im.data, set = {}, at = 138; function px(x, y) { return (y * 170 + x) * 4; } function put(x, y, q) { var i = px(x, y); d[i] = q[0]; d[i + 1] = q[1]; d[i + 2] = q[2]; d[i + 3] = 255; }
+    for (y = 0; y < 13; y++) { var clean = [139, 140, 141, 142].map(function (x) { var i = px(x, y); return [d[i], d[i + 1], d[i + 2]]; }); for (x = 143; x < 164; x++) put(x, y, clean[(x - 143) % 4]); }
+    text.split("").forEach(function (l) { LETTERS[l].forEach(function (s, r) { for (var i = 0; i < s.length; i++) if (s[i] !== ".") set[at + i + "," + (r + 1)] = s[i] === "W" ? [255, 255, 255] : [150, 226, 235]; }); at += LETTERS[l][0].length + 1; });
+    Object.keys(set).forEach(function (k) { var q = k.split(","), a = +q[0], b = +q[1]; [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(function (o) { if (!set[a + o[0] + "," + (b + o[1])] && b + o[1] >= 0 && b + o[1] < 13) put(a + o[0], b + o[1], [22, 20, 30]); }); });
+    Object.keys(set).forEach(function (k) { var q = k.split(","); put(+q[0], +q[1], set[k]); }); g.putImageData(im, 0, y0 - 1);
+  }
+  function wrapBars() {
+    var add = A124._customBlock_addImgInst, grow = A124._customBlock_GrowImgInstREAL, attach = S.attachImageToActor, front = S.bringImageToFront;
+    A124._customBlock_addImgInst = function (n) {
+      var im = add.apply(this, arguments), p; if (!R || !im) return im;
+      if (n === "BarB2.png") { show(im, barPic("sta")); im.__rl = "sta"; R.staBar = im; R.staPic = "sta"; } else if (n === "BarY2.png") { show(im, barPic("map")); im.__rl = "map"; } else if (/^UImain(_\w)?\.png$/.test(n) && (p = panel(n.slice(0, -4)))) show(im, p); return im;
+    };
+    A124._customBlock_GrowImgInstREAL = function (im) { if (R && im && im.__rl === "map") arguments[1] = 100 * Math.round(218 * mapDone()); return grow.apply(this, arguments); };
+    S.attachImageToActor = function (im, a) { var v = attach.apply(this, arguments); if (R && im && im.__rl) attach.call(this, ticks(im.__rl), a, 169, im.__rl === "map" ? 519 : 500, 1); return v; };
+    S.bringImageToFront = function (im) { if (R && im && im.__rl) return; return front.apply(this, arguments); };  /* the lines stay above their bar */
+  }
+  function mapDone() {  /* every wave brings you a little further */
+    var H = R.here; if (!H) return 0; var part = R.state === "clear" || R.state === "travel" ? 1 : R.waves && R.waves.length ? clamp(num(R.wave) / R.waves.length, 0, 1) : 0; return clamp((H.stop - 1 + part) / (ROOMS + 1), 0, 1);
+  }
+  function barTick() {  /* too little for a dash: dark. Tried it anyway: red for a moment */
+    var k = Date.now() - num(R.weak) < 350 ? "weak" : num(R.sta) < DASHCOST ? "low" : "sta"; if (R.staBar && k !== R.staPic) { R.staPic = k; show(R.staBar, barPic(k)); }
+  }
   /* IdleOn's own dungeon panel, in any size: its corners stay, the rest is stretched */
   function plate(g, x, y, w, h) {
     var p = art("DungShopBG"), c = 8, i, j; if (!p) return; var X = [0, c, p.width - c], Y = [0, c, p.height - c], W = [c, p.width - 2 * c, c], H = [c, p.height - 2 * c, c], DX = [x, x + c, x + w - c], DY = [y, y + c, y + h - c], DW = [c, w - 2 * c, c], DH = [c, h - 2 * c, c]; g.save(); g.imageSmoothingEnabled = false; for (i = 0; i < 3; i++) for (j = 0; j < 3; j++) g.drawImage(p, X[i], Y[j], W[i], H[j], DX[i], DY[j], DW[i], DH[j]); g.restore();
@@ -687,7 +740,6 @@ function quiet() { (G.MapMonstersList || []).forEach(function (a) { try { var m 
     var H = R.here, D = DIFF[H.d], boss = H.kind === "boss", shopNow = H.kind === "shop", evNow = H.kind === "event", stop = H.stop, tag = shopNow ? "Shop" : evNow ? "Event" : boss ? H.d === 3 ? "Extreme boss" : "Boss" : D.name; fitWord(g, WORLDS[H.w].name + "  " + stop + "/" + (ROOMS + 1), 712, 27, 18, "#ffffff", 150, "left"); fitWord(g, tag, 944, 27, 18, shopNow || evNow ? "#ffe27a" : D.c, 80, "right");
     fitWord(g, R.state === "clear" ? shopNow || evNow ? "Take your time" : "Cleared!" : boss ? "Good luck!" : R.waves ? "Wave " + Math.max(1, R.wave + 1) + " of " + R.waves.length + "   Mobs left: " + num(R.left) : "Get ready", 712, 45, 16, "#c9cfe4", 232, "left");
     if (!menuOpen()) {  /* the third bar at the bottom: how far through this world */
-      paintStamina(g); word(g, "Map", 153, 530, 14, "#ffffff"); g.fillStyle = "#17131f"; g.fillRect(168, 517, 224, 15); var part_ = 220 / (ROOMS + 1); for (i = 0; i <= ROOMS; i++) { g.fillStyle = i < stop - 1 || i === stop - 1 && (R.state === "clear" || H.at !== R.at[0]) ? "#7ddc5c" : i === stop - 1 ? "#ffe27a" : "#34344f"; g.fillRect(Math.round(170 + i * part_), 519, Math.round(part_) - 2, 11); }
       if (num(G.MenuType) === 6) { var L = G.AttackLoadout[num(G.OptionsList[1]) | 0] || []; for (i = 0; i < 6; i++) { var k = (R.names || {})[L[i]], n = k ? stars(k) : 0; if (n >= ULT) star(g, 582 + i * 61, 525, 9, "#ff9a3d"); else for (var s = 0; s < n - 1; s++) star(g, 582 + i * 61 + (s - (n - 2) / 2) * 11, 527, 5, "#ffe27a"); if (k && m.x > 554 + i * 61 && m.x < 610 + i * 61 && m.y > 476) over = k; } }
     }
     if (over) sheet(g, over, 500, 342, 440);
@@ -747,7 +799,7 @@ function quiet() { (G.MapMonstersList || []).forEach(function (a) { try { var m 
   /* [picture, from when on, how far the weapon on the back leans]: ["8", 7] is picture 7 of IdleOn's animation 8 */
   var FILM = [["1", 1, 0, 0], ["8", 7, .11, -.2], ["a", 0, .23, -.75], ["b", 0, .45, -.75], ["a", 0, .64, -.75], ["Za", 0, .83, 0], ["Za", 1, .92, 0]], FW = 76, FH = 56;
   var TINT = { Warrior: [[255, 250, 250], [255, 189, 183]], Archer: [[247, 255, 247], [150, 233, 154]], Mage: [[254, 251, 255], [233, 195, 255]] };
-  var STAMINA = 100, DASHCOST = 40, REGEN = 13, DASHTIME = 460, DASHWAY = 190, figs = {}, held = {};  /* stamina per dash and per second, how long and how far a dash is */
+  var STAMINA = 100, DASHCOST = 50, REGEN = 16, DASHTIME = 460, DASHWAY = 190, figs = {}, held = {};  /* stamina per dash and per second, how long and how far a dash is */
   /* the hat and the weapon come from the character itself, so they are always the ones you wear */
   function bmp(i) { var b = i.img || i; return b.get_bitmapData ? b.get_bitmapData() : b.bitmapData; }
   function hatOf(a) { return (a.attachedImages || []).filter(function (i) { try { var b = bmp(i); return b && b.width === 30 && b.height === 50; } catch (e) { return false; } })[0]; }
@@ -780,7 +832,7 @@ function quiet() { (G.MapMonstersList || []).forEach(function (a) { try { var m 
   function hatOn(v) { var im = R.hatPic && player() && hatOf(player()); if (im && im.set_alpha) im.set_alpha(v); }
   function dashTick() {
     var now = Date.now(), dt = clamp((now - num(R.staT || now)) / 1000, 0, .1), D = R.dash, a = player(); R.staT = now; if (R.sta === undefined) R.sta = STAMINA; if (!D) { if (now - num(R.dashed) > 450) R.sta = Math.min(STAMINA, R.sta + REGEN * dt); }
-    G.PlayerMP = Math.floor(R.sta / STAMINA * num(A345._customBlock_DungeonStat("MP"))); if (!D) { gearPics(); return; } if (!a || R.state === "travel" || R.state === "over" || num(G.PlayerHP) <= 0) { endDash(); return; }
+    G.PlayerMP = Math.floor(R.sta); barTick(); if (!D) { gearPics(); return; } if (!a || R.state === "travel" || R.state === "over" || num(G.PlayerHP) <= 0) { endDash(); return; }
     var k = Math.min(1, (now - D.t) / DASHTIME), n = D.node, x = clamp(D.x + D.d * DASHWAY * (1 - Math.pow(1 - k, 1.7)), num(G.NodeX[n]) + 8, num(G.NodeLength[n]) - 8), M = G.PlayerMoveMaps, u = user(); D.now = x; D.k = k;
     M[0].h[u] = 1; M[1].h[u] = 0; M[2].h[u] = n; a.setXVelocity(0); a.setYVelocity(0); a.setX(x - 47); a.setY(footY(n) - 49); if (now - D.puff > 75 && k > .1 && k < .8) { D.puff = now; D.old.push([x, now, k]); } if (k >= 1) endDash();
   }
@@ -791,10 +843,6 @@ function quiet() { (G.MapMonstersList || []).forEach(function (a) { try { var m 
     D.old.slice(-2).forEach(function (o) { var e = (now - o[1]) / 220; if (e < 1 && Math.abs(o[0] - D.now) > 14) stamp(g, fig(o[2], true), o[0], y + 2, 2, { flip: f.flip, foot: true, a: .32 * (1 - e) }); });
     g.fillStyle = "#ffffff"; [[10, 34, 30], [20, 26, 46], [30, 32, 24]].forEach(function (l) { g.globalAlpha = .55 * fast; var w = Math.round(l[2] * fast), x = D.now - D.d * l[1]; g.fillRect(Math.round(D.d > 0 ? x - w : x), Math.round(y - l[0]), w, 2); }); g.globalAlpha = 1;
     stamp(g, fig(D.k), D.now, y + 2, 2, f);
-  }
-  function paintStamina(g) {  /* the blue bar was mana, which nothing in a run needs */
-    var s = num(R.sta), low = s < DASHCOST, now = Date.now(), red = now - num(R.weak) < 350; fitWord(g, "Stamina", 149, 511, 13, "#ffffff", 38); g.fillStyle = "#17131f"; g.fillRect(168, 498, 224, 15); g.fillStyle = "#34344f"; g.fillRect(170, 500, 220, 11); g.fillStyle = red ? "#ff7070" : low ? "#b58a2c" : "#ffc93d"; g.fillRect(170, 500, Math.round(220 * s / STAMINA), 11); g.fillStyle = "rgba(255,255,255,.3)"; g.fillRect(170, 500, Math.round(220 * s / STAMINA), 3);
-    g.fillStyle = "#17131f"; for (var c = DASHCOST; c < STAMINA; c += DASHCOST) g.fillRect(170 + Math.round(220 * c / STAMINA) - 1, 500, 2, 11);
   }
   function dashKeys() {
     function key(e, on) { if (e.keyCode === 65 || e.keyCode === 37) held.l = on; if (e.keyCode === 68 || e.keyCode === 39) held.r = on; if (on && e.keyCode === 16 && !e.repeat && ready && R && !/^(INPUT|TEXTAREA)$/.test((document.activeElement || {}).tagName || "")) try { dashNow(); } catch (x) { fail(x); } }
@@ -1107,7 +1155,7 @@ function dropOf(key) { return "item:" + { carrotO: "Jungle3", poopBig: "Sewers1b
   var vals = null;
   function wrap() {
     A345._customBlock_Dungon = (function (old) { return function () { if (!R || R.gone) return old.apply(this, arguments); var h = G.DNSM.h; if (!h.dmgCritSpdUVAL) { vals = vals || { dmgCritSpdUVAL: smap({}), blockStackVAL: 0, sneakCRVAL: 0, skillingDmgVAL: 0 }; Object.keys(vals).forEach(function (k) { if (h[k] === undefined) h[k] = vals[k]; }); } return 1.5; }; })(A345._customBlock_Dungon);  /* 1.5: dungeon rules, but none of the real dungeons */
-    A345._customBlock_DungeonStat = (function (old) { return function (n) { if (R) A345._customBlock_Dungon(); var v = old.apply(this, arguments); return R && R.cls ? n === "HP" ? Math.max(5, Math.round((v + R.cls.hp + 5 * R.world + (R.boon ? R.boon.hp : 0)) * (R.boon ? R.boon.part : 1))) : n === "CRITCHANCE" ? v + own("LUCK") : n === "DMG" ? v * R.cls.might * (R.boon ? R.boon.dmg : 1) : n === "cash" ? v * (1 + own("CASH") / 100) : v : v; }; })(A345._customBlock_DungeonStat);
+    A345._customBlock_DungeonStat = (function (old) { return function (n) { if (R) A345._customBlock_Dungon(); var v = old.apply(this, arguments); return R && R.cls ? n === "HP" ? Math.max(5, Math.round((v + R.cls.hp + 5 * R.world + (R.boon ? R.boon.hp : 0)) * (R.boon ? R.boon.part : 1))) : n === "MP" ? STAMINA : n === "CRITCHANCE" ? v + own("LUCK") : n === "DMG" ? v * R.cls.might * (R.boon ? R.boon.dmg : 1) : n === "cash" ? v * (1 + own("CASH") / 100) : v : v; }; })(A345._customBlock_DungeonStat);
     A345._customBlock_DungeonCalc = (function (old) { return function (n) { return R && n === "TraitBonus" ? 0 : R && n === "NpcShopCost" ? Math.round(old.apply(this, arguments) * PRICE[arguments[1]] * [1, 2.6, 4.5][R.world]) : old.apply(this, arguments); }; })(A345._customBlock_DungeonCalc);
     A266._customBlock_CardBonusREAL = (function (old) { return function (n) { return R && (n >= 61 && n <= 74 || n === 86) ? 0 : old.apply(this, arguments); }; })(A266._customBlock_CardBonusREAL);
     A266._customBlock_EtcBonuses = (function (old) { return function (n) { return R && num(n) >= 31 && num(n) <= 41 ? 0 : old.apply(this, arguments); }; })(A266._customBlock_EtcBonuses);
@@ -1132,7 +1180,7 @@ function dropOf(key) { return "item:" + { carrotO: "Jungle3", poopBig: "Sewers1b
     var drop = owner("_customBlock_DropSomething"), P = C["scripts.ActorEvents_498"].prototype; drop._customBlock_DropSomething = (function (old) { return function (n) { if (R && !R.gone && (R.shop && /^Dung(Enhancer|RNG)/.test(n) || !/^(Dung(?!eon|Enhancer)|Cash|FoodHealth\dd)/.test(n))) return "";  /* and no statues, potions or gems: they are worth nothing in a run */
       return old.apply(this, arguments); }; })(drop._customBlock_DropSomething);
     P._customEvent_DungeonStuffs2 = (function (old) { return function () { if (R && R.shop && /^fg/.test(this._TRIGGEREDtext)) return; return old.apply(this, arguments); }; })(P._customEvent_DungeonStuffs2);
-    var paper = C["com.stencyl.graphics.G"].prototype; paper.drawString = (function (old) { return function (s, x, y) { if (R && this.x === 0 && this.y === 0 && gone(s, x, y)) return; return old.apply(this, arguments); }; })(paper.drawString);
+    var paper = C["com.stencyl.graphics.G"].prototype; paper.drawString = (function (old) { return function (s, x, y) { if (R && this.x === 0 && this.y === 0 && gone(s, x, y)) return; if (R && R.here && this.x === 0 && this.y === 0 && Math.abs(y - 521) < 2 && x < 400 && /^[\d.,A-Z]+\/[\d.,A-Z]+$/i.test(s)) { arguments[1] = x + (this.font.getTextWidth(s) - this.font.getTextWidth(s = R.here.stop + "/" + (ROOMS + 1))) / 2 / num(C["com.stencyl.Engine"].SCALE || 1); arguments[0] = s; } return old.apply(this, arguments); }; })(paper.drawString);
     var tal = owner("_customBlock_GetTalentNumber"); tal._customBlock_GetTalentNumber = (function (old) { return function (n, t) { var v = old.apply(this, arguments); return R && R.lv ? grown(num(n), num(t) | 0, v) : v; }; })(tal._customBlock_GetTalentNumber);
     var cast = owner("_customBlock_CastAttackofID1"); cast._customBlock_CastAttackofID1 = castHook(cast._customBlock_CastAttackofID1);
     /* Combustion and Serrated Swipe only work for somebody who is on fire: whoever casts them here is */
@@ -1141,6 +1189,7 @@ function dropOf(key) { return "item:" + { carrotO: "Jungle3", poopBig: "Sewers1b
     var act = owner("_customBlock_ActionBlock"); act._customBlock_ActionBlock = (function (old) { return function (n) { if (R && n === "anyBasicAttack") R.swing = Date.now(); return old.apply(this, arguments); }; })(act._customBlock_ActionBlock);
     Object.keys(C).forEach(function (k) { var p = C[k] && C[k].prototype; if (p && Object.prototype.hasOwnProperty.call(p, "_customEvent_TalkToNPC")) p._customEvent_TalkToNPC = (function (old) { return function () { if (R) return; return old.apply(this, arguments); }; })(p._customEvent_TalkToNPC); });  /* nobody in a map sells you another class */
     wrapImages();
+    wrapBars(); safeTravel();
   }
   function stay() { var a = player(), M = G.PlayerMoveMaps, u = user(); if (!a) return; M[0].h[u] = 0; M[1].h[u] = 0; }
   /* only what was found in this run counts */
