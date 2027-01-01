@@ -1,6 +1,6 @@
 // @name        IdleOn Roguelike
 // @description IdleOn as a roguelike: pick a class, start with nothing, clear real maps with your real character, choose your way between easy and extreme maps, take an item after each, spend your cash in the shop, beat three bosses. The character screen shows the three classes: choose one and press PLAY.
-// @version     0.10.2
+// @version     0.10.3
 // @author      Timofly & Claude lol
 /* Runs inside IdleOn on IdleOn's own dungeon rules (own health, damage, item cards). Everything on screen is read from your running game.
    Your own characters are never loaded: the game only gets three fresh ones, and nothing they do is saved. Untick the mod to play your own. Font: Jersey 15, SIL Open Font License. */
@@ -249,7 +249,7 @@ function quiet() { (G.MapMonstersList || []).forEach(function (a) { try { var m 
   function cleared() {
     var last = R.kind === "boss" && R.world === 2; R.state = "clear"; R.acts = []; R.shots = []; R.safe = Date.now() + 9e7; banner = { text: "Map cleared!", sub: last ? "" : "Choose your reward", t: Date.now() };
     if (last) { pay((R.way.d === 3 ? 13 : 8) * 3 + 30); later(1800, function () { R.step++; finish(true); }); return; }
-    rest(); var w = R.way; if (has_t("early") && !R.first) w = R.way = Object.assign({}, w, { r: 2 }); R.first = true; if (R.bounty) { money(R.bounty); spray(pc().x, pc().y, 14); note = { text: "Bounty paid: +$" + R.bounty, t: Date.now(), ms: 3000 }; R.bounty = 0; } R.goldWheel = has_t("wheel") > 0 && Math.random() < .25; if (R.kind === "boss") { var nj = nextJobs(); if (nj.length) R.choose = nj; } var got = pay(R.kind === "boss" ? (w.d === 3 ? 13 : 8) * (R.world + 1) : [1, 2, 3, 5][w.d] + R.world); R.prizes = [{ ids: offer(w), text: "Take your item", way: w }]; relicClear(); banner.sub = "+" + got + (got === 1 ? " Flurbo" : " Flurbos"); R.free = Date.now() + 300; makeWays();
+    rest(); var w = R.way; if (has_t("early") && !R.first) w = R.way = Object.assign({}, w, { r: 2 }); R.first = true; if (R.bounty) { money(R.bounty); spray(pc().x, pc().y, 14); note = { text: "Bounty paid: +$" + R.bounty, t: Date.now(), ms: 3000 }; R.bounty = 0; } R.goldWheel = has_t("wheel") > 0 && Math.random() < .25; if (R.kind === "boss") { var nj = nextJobs(); if (nj.length) R.choose = nj; } var got = pay(R.kind === "boss" ? (w.d === 3 ? 13 : 8) * (R.world + 1) : [1, 2, 3, 5][w.d] + R.world); if (R.dog) R.dog.joy = Date.now(); R.prizes = [{ ids: offer(w), text: "Take your item", way: w }]; relicClear(); banner.sub = "+" + got + (got === 1 ? " Flurbo" : " Flurbos"); R.free = Date.now() + 300; makeWays();
   }
   /* the harder the way, the rarer the reward: common, uncommon, rare, epic, legendary */
   var CHANCE = [[[70, 25, 5, 0, 0], [54, 34, 11, 1, 0], [42, 37, 17, 4, 0]], [[60, 30, 9, 1, 0], [46, 36, 15, 3, 0], [34, 38, 21, 6, 1]], [[0, 64, 29, 6, 1], [0, 56, 33, 9, 2], [0, 46, 38, 13, 3]], [[0, 0, 72, 24, 4], [0, 0, 64, 29, 7], [0, 0, 54, 36, 10]]];
@@ -1284,7 +1284,7 @@ if (rel("quick") && R.dashed) { if (R.quickOf !== R.dashed && now - R.dashed < 2
   var TAL = {
     horde: [0, 0, [15], "CompassUpg53", "Horde Maps", "Some maps turn into hordes: twice the mobs, twice the cash."], dmg: [0, 1, [10, 18, 28], "CompassUpg16", "Sharper", "+2% damage"], gold: [0, 2, [35], "CompassUpg31", "Golden Mobs", "Now and then a golden mob shows up. It bursts into coins."], bomb: [0, 3, [60], "CompassUpg27", "Bomb Mobs", "Some mobs glow red. Kill one, and it blows up everything around it."], ramp: [0, 4, [90], "CompassUpg20", "Rampage", "Every 30th kill sends out a shockwave that hits every mob on the screen."],
     faces: [1, 0, [15], "CompassUpg59", "New Faces", "Two new characters show up in event rooms."], roll: [1, 1, [25], "CompassUpg44", "Fresh Cards", "One more card reroll in every world."], loot: [1, 2, [35], "CompassUpg7", "Lucky Finds", "Mobs drop enhancers twice as often."], wheel: [1, 3, [60], "Wheel", "Golden Wheel", "Sometimes a golden wheel shows up instead of the normal one. Every color on it wins something."], grand: [1, 4, [90], "CompassUpg46", "Grand Prize", "After every boss, one of the cards is always Legendary."],
-    speed: [2, 0, [10, 18, 28], "CompassUpg35", "Faster", "+3% movement speed"], fire: [2, 1, [30], "CompassUpg34", "Hot Feet", "Your dash leaves fire behind. Mobs that touch it get burned."], sta: [2, 2, [12, 20, 30], "CompassUpg39", "More Breath", "Stamina comes back 10% faster"], pet: [2, 3, [60], "pet", "Good Boy", "A dog runs with you and attacks mobs."], dash: [2, 4, [90], "CompassUpg37", "One More Dash", "50% more stamina. That is enough for a third dash in a row."],
+    speed: [2, 0, [10, 18, 28], "CompassUpg35", "Faster", "+3% movement speed"], fire: [2, 1, [30], "CompassUpg34", "Hot Feet", "Your dash leaves fire behind. Mobs that touch it get burned."], sta: [2, 2, [12, 20, 30], "CompassUpg39", "More Breath", "Stamina comes back 10% faster"], pet: [2, 3, [60], "pet", "Good Boy", "A corgi runs with you. It puffs itself up and jumps on mobs."], dash: [2, 4, [90], "CompassUpg37", "One More Dash", "50% more stamina. That is enough for a third dash in a row."],
     hp: [3, 0, [10, 18, 28], "CompassUpg28", "Healthier", "+2 max HP"], bank: [3, 1, [25], "CompassUpg108", "Savings", "You start every run with $60."], heart: [3, 2, [35], "Heart_x1", "Heart Drops", "Mobs sometimes drop a heart. It heals 10% of your HP."], early: [3, 3, [50], "CompassUpg10", "Early Bird", "The cards after your first map are Rare or better."], chance: [3, 4, [90], "CompassUpg52", "Second Chance", "Once in every run you get up again with 30% HP instead of dying."],
     head: [-1, 5, [150], "CompassUpg36", "Head Start", "Start a run with one of your better classes. The first boss then gives you the last one."]
   };
@@ -1296,7 +1296,7 @@ if (rel("quick") && R.dashed) { if (R.quickOf !== R.dashed && now - R.dashed < 2
   function talCost(k) { return TAL[k][2][has_t(k)]; }
   function canTal(k) { return has_t(k) < TAL[k][2].length && talOpen(k) && store().flurbo >= talCost(k); }
   function anyTal() { return Object.keys(TAL).some(canTal); }
-  function talPic(k) { var n = TAL[k][3]; return n === "pet" ? (person("Pet_Dog") || { f: [] }).f[0] : art(n); }
+  function talPic(k) { var n = TAL[k][3]; return n === "pet" ? sitting() : art(n); }
   function grey(p) { if (!p) return p; var id = "grey" + (p.tid2 || (p.tid2 = ++grey.n)); if (kept[id]) return kept[id]; var c = cv(p.width, p.height), g = c.getContext("2d"); g.filter = "grayscale(1) brightness(.55)"; g.drawImage(p, 0, 0); return (kept[id] = c); } grey.n = 0;
   function overTal(m) { return Object.keys(TAL).filter(function (k) { var a = talAt(k); return Math.abs(m.x - a.x) < 29 && Math.abs(m.y - a.y) < 29; })[0]; }
   function closeTal() { return { x: 908, y: 12, w: 40, h: 40 }; }
@@ -1345,15 +1345,14 @@ if (rel("quick") && R.dashed) { if (R.quickOf !== R.dashed && now - R.dashed < 2
     var now = Date.now(), max = maxHP(), p = pc(); if (num(G.PlayerHP) < .001 && has_t("chance") && !R.chance) { R.chance = true; G.PlayerHP = max * .3; R.safe = Math.max(R.safe, now + 2500); burst(p.x, p.y - 30, 120); banner = { text: "Second chance!", sub: "Use it well. There is only one in every run", t: now }; S.startShakingScreen(.015, .4); }
     if (job("wind") && num(G.PlayerHP) > 0 && num(G.PlayerHP) < max * .3 && R.wind !== R.room) { R.wind = R.room; gains.push({ s: "Second Wind", c: "#7dffa0", t: now }); heal(max * .25, true); }
   }
-  function friendGift() { var r = Math.random(), n, s; if (r < .45) { n = price(40); money(n); s = "Your dog found $" + n + "!"; } else if (r < .8) { heal(maxHP() * .15, true); s = "Your dog found a snack. +15% HP!"; } else { R.rerolls++; s = "Your dog found a card reroll!"; } note = { text: s, t: Date.now(), ms: 3000 }; }
+  function friendGift() { var r = Math.random(), n, s; if (r < .45) { n = price(40); money(n); s = "Your dog found $" + n + "!"; } else if (r < .8) { heal(maxHP() * .15, true); s = "Your dog found a snack. +15% HP!"; } else { R.rerolls++; s = "Your dog found a card reroll!"; } note = { text: s, t: Date.now(), ms: 3000 }; if (R.dog) R.dog.joy = Date.now(); }
   function dogs() { return R && R.cls && (has_t("pet") || job("friend")); }
   function talTick() {
     var now = Date.now(), p = pc(), dt = clamp((now - num(R.talT || now)) / 1000, 0, .05), D = R.dash; R.talT = now; if (!player() || R.state === "travel" || R.state === "over") { trail = []; return; }
     if (has_t("fire") && D && D.now !== undefined && now - num(D.fire) > 40) { D.fire = now; trail.push({ x: D.now, y: footY(D.node), t: now }); } trail = trail.filter(function (f) { return now - f.t < 1700; });
     if (trail.length) each(function (q) { if (q.toy || now < num(q.sing)) return; if (trail.some(function (f) { return Math.abs(f.x - at(q).x) < (q.big ? 80 : 26) && Math.abs(f.y - at(q).y) < 30; })) { q.sing = now + 400; ember(q); tap(q, .25); } });
     if (job("holy") && R.state === "fight") { if (!R.holy || Math.abs(R.holy.x - p.x) > 3 || Math.abs(R.holy.y - p.y) > 4) R.holy = { x: p.x, y: p.y, t: now }; else if (now - R.holy.t > 1500) heal(maxHP() * .015 * dt); } else R.holy = null;
-    if (dogs()) { var d = R.dog, side = G.OtherPlayers && player().behaviors.getBehavior("ActorEvents_20")._PlayerDirection ? -1 : 1, goal = p.x + side * 52; if (!d || d.room !== R.room || Math.abs(d.x - p.x) > 420) d = R.dog = { x: goal, y: p.y, room: R.room, hit: now + 1500, f: 1 }; var go_ = goal - d.x; if (Math.abs(go_) > 8) { d.x += clamp(go_, -330 * dt, 330 * dt); d.f = go_ < 0 ? -1 : 1; d.run = now; } d.y += (p.y - d.y) * Math.min(1, dt * 9);
-      if (has_t("pet") && R.state === "fight" && now > d.hit) { var q = near(d.x, d.y, 300)[0]; if (q) { d.hit = now + 2300; d.f = at(q).x < d.x ? -1 : 1; d.jump = { t: now, q: q, x: d.x, y: d.y }; later(220, function () { if (alive(q)) { puff(at(q).x, at(q).y - 20); play("576:2", 0, 9, at(q).x, at(q).y - 24, 2, { ms: 30, flip: d.f < 0 }); tap(q, .6); } }); } } }
+    if (dogs()) dogTick(now, p, dt); else R.dog = null;
   }
   function halo(g, x, y, r, c, a) { var q = g.createRadialGradient(x, y, 2, x, y, r); q.addColorStop(0, c); q.addColorStop(1, "rgba(0,0,0,0)"); g.save(); g.globalCompositeOperation = "lighter"; g.globalAlpha = a; g.fillStyle = q; g.fillRect(x - r, y - r, 2 * r, 2 * r); g.restore(); }
   function paintTalents(g, now) {
@@ -1362,9 +1361,49 @@ if (rel("quick") && R.dashed) { if (R.quickOf !== R.dashed && now - R.dashed < 2
     coins_ = coins_.filter(function (c) { var e = (now - c.t) / 1000, y = c.y + c.vy * e + 430 * e * e; if (e > 1.3) return false; stamp(g, co, c.x + c.vx * e, Math.min(y, c.g - 6), 1, { a: clamp((1.3 - e) * 4, 0, 1) }); return true; });
     if (R.wave_) { var e = (now - R.wave_.t) / 620; if (e > 1) R.wave_ = null; else { g.save(); g.globalAlpha = 1 - e; [["#ff8a5c", 16], ["#fff0c9", 5]].forEach(function (q) { g.strokeStyle = q[0]; g.lineWidth = q[1]; g.beginPath(); g.ellipse(R.wave_.x, R.wave_.y, 620 * e, 300 * e, 0, 0, 7); g.stroke(); }); g.restore(); } }
     if (R.holy && now - R.holy.t > 1500) { halo(g, p.x, p.y - 20, 80, "#ffe9a8", .4 + .1 * Math.sin(now / 300)); for (var i = 0; i < 6; i++) { var u = (now / 1200 + i / 6) % 1; g.globalAlpha = Math.sin(u * 3.14) * .9; g.fillStyle = "#fff6c9"; g.fillRect(Math.round(p.x + Math.sin(i * 2.3) * 30), Math.round(p.y - u * 76), 3, 3); } g.globalAlpha = 1; }
-    if (dogs() && R.dog && R.state !== "travel") { var d = R.dog, q = person("Pet_Dog"); if (q) { var x = d.x, y = d.y, k = DOGK, j = d.jump, z = j ? (now - j.t) / 440 : 2; if (z < 1 && alive(j.q)) { var b = at(j.q), w = Math.sin(z * Math.PI); x = j.x + (b.x - j.x) * w; y = j.y + (b.y - j.y) * w - w * 26; } else if (now - num(d.run) < 90) y -= Math.abs(Math.sin(now / 75)) * 6; stamp(g, frameOf(q, now), x, y + 2, k, { foot: true, flip: d.f < 0 }); } }
+    if (dogs() && R.dog) paintDog(g, R.dog, now);
   }
-  var DOGK = 1;
+
+  /* ---------- the dog: IdleOn's own corgi. 0 to 6 it wags its tail, 7 it jumps, 8 and 9 it blows itself up, 10 the air comes out, 11 it lies down ---------- */
+  var DOGK = 1.5, GAIT = 250;
+  function corgi() { return piece("2:Pet9", 0, 11); }
+  function sitting() { if (kept.sit_) return kept.sit_; try { return (kept.sit_ = trim(corgi()[0])); } catch (e) { return null; } }
+  function dogAt(n, x) { return clamp(x, num(G.NodeX[n]) + 18, Math.max(num(G.NodeX[n]) + 19, num(G.NodeLength[n]) - 18)); }
+  function leapTo(d, x, n, ms, h, o) { var now = Date.now(); d.j = Object.assign({ t: now, x0: d.x, y0: d.y, x: x, y: footY(n), n: n, ms: ms, h: h }, o); d.f = Math.abs(x - d.x) < 4 ? d.f : x < d.x ? -1 : 1; d.v = 0; dust(d.x, d.y, .8); }
+  function dust(x, y, k) { play("199:4", 0, 99, x, y - 5, k, { ms: 50 }); }
+  function dogTick(now, p, dt) {
+    var P = player().behaviors.getBehavior("ActorEvents_20"), n = P._PlayerNode | 0, ground_ = num(G.PlayerMoveMaps[0].h[user()]) < 3 && Math.abs(footY(n) - p.y) < 14 && wide(n), side = P._PlayerDirection ? -1 : 1, d = R.dog, go_, k, q;
+    if (!d || d.room !== R.room || Math.abs(d.x - p.x) > 640) { if (!ground_) { if (d && d.room !== R.room) R.dog = null; return; } d = R.dog = { x: dogAt(n, p.x + side * 50), y: footY(n), n: n, room: R.room, hit: now + 1600, f: -side, v: 0, idle: now, step: 0 }; dust(d.x, d.y, 1.2); return; }
+    if (d.j) {  /* in the air */
+      var j = d.j; k = (now - j.t) / j.ms; if (j.q && alive(j.q)) { j.x = at(j.q).x; j.y = at(j.q).y; } if (k < 1) { var x0 = d.x, y0 = d.y; d.x = j.x0 + (j.x - j.x0) * k; d.y = j.y0 + (j.y - j.y0) * k - j.h * 4 * k * (1 - k); d.tilt = clamp(Math.atan2(d.y - y0, Math.abs(d.x - x0) + 2) * .45, -.5, .5); return; }
+      d.x = j.x; d.y = footY(j.n); d.n = j.n; d.j = null; d.land = now; d.idle = now; dust(d.x, d.y, j.q ? 1.5 : .9); if (j.q) slam(d, j.q, now); return;
+    }
+    if (d.q && (!alive(d.q) || d.q.hidden || now - d.since > 1900 || R.state !== "fight")) { d.q = null; d.hit = now + 700; }
+    if (!d.q && has_t("pet") && R.state === "fight" && now > d.hit) { var l = near(d.x, d.y, 340, function (z) { return Math.abs(at(z).y - d.y) < 150 && real(z.node); }); q = l.filter(function (z) { return Math.abs(at(z).y - d.y) < 20; })[0] || l[0]; if (q) { d.q = q; d.since = now; } else d.hit = now + 300; }
+    if (d.q) { var far = at(d.q).x - d.x; if (Math.abs(far) < (d.q.big ? 130 : 95) || Math.abs(at(d.q).y - d.y) > 20 && Math.abs(far) < 190) { leapTo(d, at(d.q).x, d.q.node, 380, 62, { q: d.q }); return; } go_ = far; }
+    else {
+      if (ground_ && n !== d.n) { var x = dogAt(n, p.x + side * 46), way = Math.hypot(x - d.x, footY(n) - d.y); leapTo(d, x, n, clamp(260 + way * .8, 340, 680), 40 + Math.max(0, d.y - footY(n)) * .25); return; }
+      go_ = n === d.n ? dogAt(n, p.x + side * 50) - d.x : 0; if (Math.abs(go_) < (d.goes ? 9 : 58)) go_ = 0;
+    }
+    d.goes = go_ !== 0; var want = go_ ? (go_ < 0 ? -1 : 1) * clamp(Math.abs(go_) * 4.5, 90, d.q ? 400 : 350) : 0; d.v += (want - d.v) * Math.min(1, dt * (go_ ? 9 : 14)); if (!go_ && Math.abs(d.v) < 25) d.v = 0; d.x = dogAt(d.n, d.x + d.v * dt); d.y = footY(d.n); d.tilt = 0;
+    if (Math.abs(d.v) > 40) { d.f = d.v < 0 ? -1 : 1; d.idle = now; if (!d.ran) { d.ran = now; d.step = 0; } k = Math.floor((now - d.ran) / GAIT); if (k > d.step) { d.step = k; dust(d.x - d.f * 16, d.y, .6); } } else { d.ran = 0; if (Math.abs(p.x - d.x) > 20) d.f = p.x < d.x ? -1 : 1; if (d.q) d.idle = now; }
+  }
+  function slam(d, q, now) {  /* lands on it with all its air */
+    d.puffed = now; d.q = null; d.hit = now + 2300; if (alive(q)) { play("199:9", 0, 9, d.x - 26, d.y + 3, 1, { foot: true, ms: 40 }); play("199:9", 0, 9, d.x + 26, d.y + 3, 1, { foot: true, ms: 40, flip: true }); S.startShakingScreen(.004, .1); tap(q, .6); }
+    later(170, function () { if (R.dog === d && !d.j) leapTo(d, dogAt(d.n, d.x - d.f * 62), d.n, 300, 26, { back: d.f }); });
+  }
+  function paintDog(g, d, now) {
+    var F = corgi(), i = 0, sx = 1, sy = 1, up = 0, turn = 0, f = d.f, e = now - num(d.land), rest = now - num(d.idle), j = d.j, u;
+    if (j) { u = (now - j.t) / j.ms; i = j.q ? u < .3 ? 7 : u < .55 ? 8 : 9 : 7; turn = d.tilt || 0; if (j.back) f = j.back; if (j.q) { sx = sy = 1 + .18 * clamp(u, 0, 1); } else { sx = 1.06; sy = .96; } }
+    else if (now - num(d.puffed) < 230) { i = 10; u = (now - d.puffed) / 230; sx = 1.35 - .3 * u; sy = .68 + .3 * u; }
+    else if (d.ran) { u = (now - d.ran) % GAIT / GAIT; up = Math.sin(u * Math.PI) * 11; i = u > .1 && u < .85 ? 7 : 0; turn = -Math.cos(u * Math.PI) * .16; sx = 1 + .08 * Math.sin(u * Math.PI); sy = u < .1 || u > .88 ? .88 : 1; }
+    else if (now - num(d.joy) < 1700) { u = (now - d.joy) % 340 / 340; up = Math.sin(u * Math.PI) * 17; i = u > .12 && u < .88 ? 7 : 0; sy = u < .12 || u > .88 ? .84 : 1.05; }
+    else if (rest > 9000) { i = 11; sy = 1 + .035 * Math.sin(now / 620); }
+    else { var w = Math.floor(rest / 105) % 15; i = w < 7 ? w : w < 13 ? w - 6 : 0; sy = 1 + .015 * Math.sin(now / 420); }
+    if (!j && e < 170 && now - num(d.puffed) > 230) { u = 1 - e / 170; sx += .2 * u; sy -= .24 * u; } var c = F[i], k = DOGK, y = footY(d.n), high_ = clamp((y - d.y + up) / 90, 0, 1); if (!c) return; g.save(); g.fillStyle = "#17131f"; g.globalAlpha = .26 * (1 - high_ * .7); g.beginPath(); g.ellipse(Math.round(d.x), (j ? y : d.y) + 1, 22 * (1 - high_ * .4), 4, 0, 0, 7); g.fill(); g.restore();
+    g.save(); g.imageSmoothingEnabled = false; g.translate(Math.round(d.x), Math.round(d.y + 2 - up)); g.scale(f * sx, sy); g.translate(0, -16 * k); g.rotate(turn); g.translate(0, 16 * k); g.drawImage(c, -Math.round((i > 7 && i < 11 ? 31 : 28) * k), -c.height * k, c.width * k, c.height * k); g.restore();
+    if (now - num(d.joy) < 1700) { var h = art("Heart_x1"); u = (now - d.joy) / 1700; stamp(g, h, d.x + 10 * f, d.y - 58 - u * 24, .8, { a: clamp((1 - u) * 3, 0, 1) }); }
+  }
   function jobBar(g, m, off) {  /* your classes, next to the enhancers */
     (R.jobs || []).forEach(function (i, n) { var q = kin()[i], x = 118 + off, ic = art("ClassIcons" + q.id); off += 38; g.fillStyle = "#17131f"; g.fillRect(x, 6, 36, 36); g.fillStyle = "#ffe27a"; g.fillRect(x + 2, 8, 32, 32); g.fillStyle = "#1c1b30"; g.fillRect(x + 4, 10, 28, 28); if (ic) g.drawImage(fitTo(ic, 28), x + 4, 10); if (m.x > x && m.x < x + 38 && m.y > 6 && m.y < 42) R.jobTip = { x: x, q: q }; }); return off;
   }
