@@ -57,6 +57,14 @@ function dropOf(key) { return "item:" + { carrotO: "Jungle3", poopBig: "Sewers1b
   function fall(q, look, x, o) { var p = pc(); if (!floorAt(x, p.y)) return; circle(q, x, p.y, 56, 800); return shot(q, x, p.y - 430, 0, 620, look, Object.assign({ wait: Date.now() + 250, floor: p.y, r: 14 }, o)); }
   function roll(q, look, d, o) { return shot(q, at(q).x + d * 26, footY(q.node) - 18, d * 245, 0, look, Object.assign({ r: 16, life: 2100, solid: true, ground: q.node, k: 2 }, o)); }  /* along the ground: jump over it */
   function ring(q, look, n, v, o) { v *= .82; var a = at(q), s = Math.random() * 6; for (var i = 0; i < n; i++) shot(q, a.x, a.y - (q.big ? 90 : 36), Math.cos(s + i / n * 6.283) * v, Math.sin(s + i / n * 6.283) * v, look, o); }
+  /* red marks are where it hits, green ones where it doesn't: every place above the ground, until the jump and its dust are over */
+  function safeSpots(q, wait) { var ok = reachable(), y = footY(q.node), now = Date.now(); if (!R.green || R.green.until < now) R.green = { t: now }; R.green.q = q; R.green.cut = q.cut | 0; R.green.until = now + wait + 1080 + 900; R.green.at = nodes().filter(function (n) { return ok[n[0]] && n[0] !== q.node && y - footY(n[0]) > 45; }).map(function (n) { return { n: n[0], a: num(G.NodeX[n[0]]), b: num(G.NodeLength[n[0]]), y: footY(n[0]), near: y - footY(n[0]) < 165 && (G.NodeNeighbors[q.node] || []).some(function (k) { return (k | 0) === n[0]; }) }; }); }  /* near: one low step up, quick enough to get there once he starts */
+  var greens = {};
+  function green(c, k) { if (!greens[k]) { var o = cv(c.width, c.height), g = o.getContext("2d"), im = c.getContext("2d").getImageData(0, 0, c.width, c.height), d = im.data; for (var i = 0; i < d.length; i += 4) { var v = Math.max(d[i], d[i + 1], d[i + 2]), low = Math.min(d[i], d[i + 1], d[i + 2]); d[i] = Math.round(low + (v - low) * .25); d[i + 1] = v; d[i + 2] = Math.round(low + (v - low) * .3); } g.putImageData(im, 0, 0); greens[k] = o; } return greens[k]; }
+  function paintGreen(g, now) {
+    var z = R.green; if (!z || !z.at || now > z.until || R.state !== "fight" || !alive(z.q) || (z.q.cut | 0) !== z.cut) return; var on = player().behaviors.getBehavior("ActorEvents_20")._PlayerNode | 0, p = pc(), F = piece("199:3", 0, 7), ring = green(F[4], "ring"), arrow = green(art("PortalArrow5"), "arrow"), fade = clamp(Math.min((now - z.t) / 180, (z.until - now) / 300), 0, 1);
+    z.at.forEach(function (s) { var w = s.b - s.a, k = w / ring.width, up = Math.abs(Math.sin(now / 160)) * 9, mid = (s.a + s.b) / 2; g.globalAlpha = fade * (.75 + .25 * Math.sin(now / 130)); g.drawImage(ring, Math.round(s.a), Math.round(s.y + 2 - ring.height * k / 2), Math.round(w), ring.height * k); g.globalAlpha = 1; if (s.near && (s.n !== on || Math.abs(p.y - s.y) > 30)) stamp(g, arrow, mid, s.y - 44 - up, 2, { turn: Math.PI, a: fade }); });
+  }
   function times(q, n, gap, f) { for (var i = 0; i < n; i++) (function (k) { delay(q, k * gap, function () { f(k); }); })(i); }
   function boomQuake() { S.startShakingScreen(.012, .25); }
 
@@ -101,8 +109,8 @@ function dropOf(key) { return "item:" + { carrotO: "Jungle3", poopBig: "Sewers1b
     mamoth: [3.2, function (q) { tell(q, 750, function () { hop(q, 300, 170, 800, function () { boomQuake(); [-1, 1].forEach(function (d) { roll(q, FROST, d); }); times(q, 4, 170, function () { fall(q, ICICLE, pc().x + between(-220, 220)); }); }); }); }],
     iceknight: [2.8, function (q) { if ((q.n = (q.n || 0) + 1) % 2) tell(q, 600, function () { var d = side(q), x = at(q).x; times(q, 7, 100, function (k) { rise(q, ICE, x + d * (60 + k * 72), 380, { y: at(q).y }); }); }); else tell(q, 500, function () { dash(q, 760, 450, function () { aim(q, COLD, 420, 0, { spin: 12, r: 18 }); }); }); }],
     /* bosses: a round of moves, faster and meaner below half health */
-    frogGR: [4.2, [  /* slow and heavy: as strong as ever, but his jumps are long and high enough to run under him to the other side */
-      function (q) { tell(q, 700, function () { (function jump(n) { hop(q, 420, 210, 1400, function () { boomQuake(); [-1, 1].forEach(function (d) { roll(q, DUST, d, { k: 2.4 }); }); if (n) delay(q, 750, function () { jump(n - 1); }); }); })(q.mad ? 2 : 0); }); },
+    frogGR: [4.2, [  /* slow and heavy. Whoever stands on a tree is safe from his jump: they light up green */
+      function (q) { safeSpots(q, 875); tell(q, 700, function () { (function jump(n) { safeSpots(q, 0); hop(q, 420, 220, 800, function () { boomQuake(); [-1, 1].forEach(function (d) { roll(q, DUST, d, { k: 2.4 }); }); if (n) { safeSpots(q, 750); delay(q, 750, function () { jump(n - 1); }); } }); })(q.mad ? 2 : 0); }); },
       function (q) { tell(q, 700, function () { times(q, q.mad ? 9 : 6, 230, function () { lob(q, BOULDER, between(-240, 240), { k: 1.4, r: 20 }); }); }); },
       function (q) { tell(q, 700, function () { [-1, 0, 1].forEach(function (i) { var x = clamp(pc().x + i * 210, lo(q), hi(q)); area(q, x, at(q).y, 150, 50, { warn: 1250, len: 2600, look: CLOUD, loop: true, k: 2.4 }); }); }); },
       function (q) { froges(q, q.mad ? 5 : 3); }]],
@@ -196,7 +204,7 @@ function dropOf(key) { return "item:" + { carrotO: "Jungle3", poopBig: "Sewers1b
   }
   function paint(g) {
     var now = Date.now(), ox = S.getScreenX(), oy = S.getScreenY(); g.clearRect(0, 0, 960, 540); if (!R) { if (choosing()) menu(g); say(g, now); return; } if (R.ask && R.ask.open) { topBar(g); if (R.book) paintBook(g); else paintCards(g); return; } g.save(); g.beginPath(); g.rect(0, 0, 960, 475); g.clip(); g.translate(-Math.round(ox), -Math.round(oy)); g.imageSmoothingEnabled = false;
-    R.acts.forEach(function (a) { var e = now - a.t; if (e < a.warn) { if (a.warn > 60) zone(g, a, e / a.warn, now); } else if (a.look) grow_(g, a, e - a.warn, now); });
+    paintGreen(g, now); R.acts.forEach(function (a) { var e = now - a.t; if (e < a.warn) { if (a.warn > 60) zone(g, a, e / a.warn, now); } else if (a.look) grow_(g, a, e - a.warn, now); });
     R.shots.forEach(function (s) {
       if (now < s.wait) return; var F = flying(s.look), t = now - s.t, c = F[Math.floor(t / 80) % F.length], floor_ = s.ground !== undefined, y = floor_ ? s.y + 22 : s.y, fade = clamp((s.life - t) / 220, 0, 1), turn = s.spin ? t / 1000 * s.spin * (s.vx < 0 ? -1 : 1) : /^(8:30|8:20)$/.test(s.look) ? Math.atan2(s.vy, s.vx) - .7 : 0, o = { flip: !s.spin && s.vx < 0 && !turn, turn: turn, foot: floor_ && !s.spin };
       if (floor_ && s.spin) y = s.y + 22 - c.height * s.k / 2; s.tr = s.tr || []; if (!s.tl || now - s.tl > 45) { s.tl = now; s.tr.push([s.x, y]); if (s.tr.length > 3) s.tr.shift(); }
