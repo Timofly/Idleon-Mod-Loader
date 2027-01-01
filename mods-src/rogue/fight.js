@@ -63,7 +63,7 @@ function dropOf(key) { return "item:" + { carrotO: "Jungle3", poopBig: "Sewers1b
   function green(c, k) { if (!greens[k]) { var o = cv(c.width, c.height), g = o.getContext("2d"), im = c.getContext("2d").getImageData(0, 0, c.width, c.height), d = im.data; for (var i = 0; i < d.length; i += 4) { var v = Math.max(d[i], d[i + 1], d[i + 2]), low = Math.min(d[i], d[i + 1], d[i + 2]); d[i] = Math.round(low + (v - low) * .25); d[i + 1] = v; d[i + 2] = Math.round(low + (v - low) * .3); } g.putImageData(im, 0, 0); greens[k] = o; } return greens[k]; }
   function paintGreen(g, now) {
     var z = R.green; if (!z || !z.at || now > z.until || R.state !== "fight" || !alive(z.q) || (z.q.cut | 0) !== z.cut) return; var on = player().behaviors.getBehavior("ActorEvents_20")._PlayerNode | 0, p = pc(), F = piece("199:3", 0, 7), ring = green(F[4], "ring"), arrow = green(art("PortalArrow5"), "arrow"), fade = clamp(Math.min((now - z.t) / 180, (z.until - now) / 300), 0, 1);
-    z.at.forEach(function (s) { var w = s.b - s.a, k = w / ring.width, up = Math.abs(Math.sin(now / 160)) * 9, mid = (s.a + s.b) / 2; g.globalAlpha = fade * (.75 + .25 * Math.sin(now / 130)); g.drawImage(ring, Math.round(s.a), Math.round(s.y + 2 - ring.height * k / 2), Math.round(w), ring.height * k); g.globalAlpha = 1; if (s.near && (s.n !== on || Math.abs(p.y - s.y) > 30)) stamp(g, arrow, mid, s.y - 44 - up, 2, { turn: Math.PI, a: fade }); });
+    z.at.forEach(function (s) { var w = Math.min(54, s.b - s.a), k = w / ring.width, up = Math.abs(Math.sin(now / 160)) * 6, mid = (s.a + s.b) / 2; g.globalAlpha = fade * (.75 + .25 * Math.sin(now / 130)); g.drawImage(ring, Math.round(mid - w / 2), Math.round(s.y + 2 - ring.height * k / 2), Math.round(w), ring.height * k); g.globalAlpha = 1; if (s.near && (s.n !== on || Math.abs(p.y - s.y) > 30)) stamp(g, arrow, mid, s.y - 24 - up, 1, { turn: Math.PI, a: fade }); });
   }
   function times(q, n, gap, f) { for (var i = 0; i < n; i++) (function (k) { delay(q, k * gap, function () { f(k); }); })(i); }
   function boomQuake() { S.startShakingScreen(.012, .25); }
@@ -291,7 +291,7 @@ function dropOf(key) { return "item:" + { carrotO: "Jungle3", poopBig: "Sewers1b
     var act = owner("_customBlock_ActionBlock"); act._customBlock_ActionBlock = (function (old) { return function (n) { if (R && n === "anyBasicAttack") R.swing = Date.now(); return old.apply(this, arguments); }; })(act._customBlock_ActionBlock);
     Object.keys(C).forEach(function (k) { var p = C[k] && C[k].prototype; if (p && Object.prototype.hasOwnProperty.call(p, "_customEvent_TalkToNPC")) p._customEvent_TalkToNPC = (function (old) { return function () { if (R) return; return old.apply(this, arguments); }; })(p._customEvent_TalkToNPC); });  /* nobody in a map sells you another class */
     wrapImages();
-    A124._customBlock_CreateDmgPixel = hitHook(A124._customBlock_CreateDmgPixel); wrapBars(); safeTravel();
+    A124._customBlock_CreateDmgPixel = hitHook(A124._customBlock_CreateDmgPixel); deafPortals(); wrapBars(); safeTravel();
   }
   function stay() { var a = player(), M = G.PlayerMoveMaps, u = user(); if (!a) return; M[0].h[u] = 0; M[1].h[u] = 0; }
   /* only what was found in this run counts */
@@ -302,8 +302,13 @@ function dropOf(key) { return "item:" + { carrotO: "Jungle3", poopBig: "Sewers1b
     return n === "Defence" ? t + num(A345._customBlock_DungeonStat("DEF")) : t;
   }
 
+  /* the portals of a map lead nowhere in a run: they are gone, with the little arrows above them, and clicks there do nothing */
+  function noPortals() {
+    [47, 112].forEach(function (t) { (S.getActorsOfType(S.getActorType(t)) || []).forEach(function (a) { if (a && !a.dead && !a.recycled && (t === 47 || a.getAnimation() === "Silver")) a.disableActorDrawing(); }); });
+  }
+  function deafPortals() { Object.keys(C).forEach(function (k) { var p = C[k] && C[k].prototype; if (p && k.indexOf("scripts.") === 0) Object.keys(p).forEach(function (f) { if (/^_event_Portal\d*$/.test(f) && typeof p[f] === "function") p[f] = (function (old) { return function () { if (R && !R.gone) return; return old.apply(this, arguments); }; })(p[f]); }); }); }
   function update() {
-    if (!ready) return; var scene = E.scene && E.scene.ID; volume(scene); if (!R) { if (scene === 20) skipTutorial(); if (choosing()) tidy(); draw(); return; }
+    if (!ready) return; var scene = E.scene && E.scene.ID; volume(scene); if (R && scene !== 10) try { noPortals(); } catch (e) { /* the map is just being changed */ } if (!R) { if (scene === 20) skipTutorial(); if (choosing()) tidy(); draw(); return; }
     if (scene === 10 && R.inside && R.state !== "over") { R = null; location.reload(); return; }
     if (R.state === "travel") { try { hideTop(); } catch (e) {} if (!hopping && player() && !(E.isTransitioning && E.isTransitioning()) && scene === S.getIDForScene(G.CustomLists.h.MapName[R.at[0]]) && G.PixelHelperActor[9] && num(S.getValueForScene(G.SceneEvents_n, "_NumberOfNodes")) >= 0 && Date.now() - R.moved > 1700) arrive(); }
     else if (R.state !== "over") { for (var x = 0; x < G.Exp0.length; x++) G.Exp0[x] = 0;  /* nobody levels up in a run */
