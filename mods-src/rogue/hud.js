@@ -12,8 +12,9 @@
     if (!barPics[k]) { var c = cv(1, 14), g = c.getContext("2d"), q = BAR[k]; g.fillStyle = q[0]; g.fillRect(0, 0, 1, 14); g.fillStyle = q[1]; g.fillRect(0, 1, 1, 4); g.fillStyle = q[2]; g.fillRect(0, 9, 1, 5); barPics[k] = bd(c); } return barPics[k];
   }
   function ticks(k) {  /* thin lines: one dash each, one map each */
-    if (!barPics["t" + k]) { var c = cv(218, 14), g = c.getContext("2d"), i, n = k === "map" ? ROOMS + 1 : STAMINA / DASHCOST; g.fillStyle = "rgba(20,14,26,.75)"; for (i = 1; i < n; i++) g.fillRect(Math.round(218 * i / n) - 1, 0, 2, 14); barPics["t" + k] = bd(c); } var im = A124._customBlock_addImgInst("Blank.png"); show(im, barPics["t" + k]); return im;
+    if (k === "sta" && staMax() > STAMINA) k = "sta "; if (!barPics["t" + k]) { var c = cv(218, 14), g = c.getContext("2d"), i, n = k === "map" ? ROOMS + 1 : staMax() / DASHCOST; g.fillStyle = "rgba(20,14,26,.75)"; for (i = 1; i < n; i++) g.fillRect(Math.round(218 * i / n) - 1, 0, 2, 14); barPics["t" + k] = bd(c); } var im = A124._customBlock_addImgInst("Blank.png"); show(im, barPics["t" + k]); if (k !== "map") R.staTicks = im; return im;
   }
+  function newTicks() { if (!R.staTicks) return; var im = R.staTicks; ticks("sta"); show(im, barPics[staMax() > STAMINA ? "tsta " : "tsta"]); R.staTicks = im; }
   function panel(n) {  /* MP and XP on the panel become STA and MAP, in the same letters */
     if (!panels[n]) { var c = asset(n), g; if (!c) return null; g = c.getContext("2d"); rename(g, 28, "STA"); rename(g, 47, "MAP"); panels[n] = bd(c); } return panels[n];
   }
@@ -49,8 +50,8 @@
   function topBar(g) {
     if (!R.cls || !player()) return; var m = mouse(), T = G.CustomMaps.h.DungItems.h, tip = null, over = null, i; g.save(); g.imageSmoothingEnabled = false;
     plate(g, 6, 6, 104, 36); var c = art("Cash_x1"); if (c) g.drawImage(fitTo(c, 28), 11, 10); fitWord(g, String(Math.floor(cash())), 72, 31, 22, "#ffe27a", 62);
-    var ids = Object.keys(G.DungItems.h).map(Number).filter(function (n) { return n < 48 && num(G.DungItems.h[n]) > 0; }), step = Math.min(38, 540 / Math.max(1, ids.length));
-    ids.forEach(function (n, q) { var x = 118 + Math.round(q * step), p = art("DungItems" + n), k = num(G.DungItems.h[n]); g.fillStyle = "#17131f"; g.fillRect(x, 6, 36, 36); g.fillStyle = RARE[num(T[n][3])]; g.fillRect(x + 2, 8, 32, 32); g.fillStyle = "#1c1b30"; g.fillRect(x + 4, 10, 28, 28); if (p) g.drawImage(fitTo(p, 28), x + 4, 10); if (k > 1) word(g, "x" + k, x + 28, 41, 14, "#ffffff"); if (m.x > x && m.x < x + step && m.y > 6 && m.y < 42) tip = { x: x, n: n, k: k }; });
+    var ids = Object.keys(G.DungItems.h).map(Number).filter(function (n) { return n < 48 && num(G.DungItems.h[n]) > 0; }), off = relicBar(g, m), step = Math.min(38, (540 - off) / Math.max(1, ids.length));
+    ids.forEach(function (n, q) { var x = 118 + off + Math.round(q * step), p = art("DungItems" + n), k = num(G.DungItems.h[n]); g.fillStyle = "#17131f"; g.fillRect(x, 6, 36, 36); g.fillStyle = RARE[num(T[n][3])]; g.fillRect(x + 2, 8, 32, 32); g.fillStyle = "#1c1b30"; g.fillRect(x + 4, 10, 28, 28); if (p) g.drawImage(fitTo(p, 28), x + 4, 10); if (k > 1) word(g, "x" + k, x + 28, 41, 14, "#ffffff"); if (m.x > x && m.x < x + step && m.y > 6 && m.y < 42) tip = { x: x, n: n, k: k }; });
     /* where you are */
     plate(g, 700, 6, 254, 46); if (R.state !== "travel" || !R.here || E.scene.ID === S.getIDForScene(G.CustomLists.h.MapName[R.at[0]])) R.here = { at: R.at[0], w: Math.floor(R.at[0] / 50), d: R.way ? R.way.d : 0, kind: R.kind, stop: (R.kind === "boss" ? ROOMS : R.step) + 1 };  /* from the map itself, and only once it is there */
     var H = R.here, D = DIFF[H.d], boss = H.kind === "boss", shopNow = H.kind === "shop", evNow = H.kind === "event", stop = H.stop, tag = shopNow ? "Shop" : evNow ? "Event" : boss ? H.d === 3 ? "Extreme boss" : "Boss" : D.name; fitWord(g, WORLDS[H.w].name + "  " + stop + "/" + (ROOMS + 1), 712, 27, 18, "#ffffff", 150, "left"); fitWord(g, tag, 944, 27, 18, shopNow || evNow ? "#ffe27a" : D.c, 80, "right");
@@ -60,6 +61,6 @@
     }
     if (over) sheet(g, over, 500, 342, 440);
     if (!btnPics.book) btnPics.book = button(104, 30, "Attacks", null); g.drawImage(btnPics.book, 6, m.x > 6 && m.x < 110 && m.y > 44 && m.y < 76 ? 44 : 46);
-    if (tip) { var t = T[tip.n], txt = String(t[4]).replace(/_/g, " ").replace("{", String(Math.round(num(t[6]) * tip.k * 10) / 10)), lines = [], cur = ""; g.font = "16px " + FONT; txt.split(" ").forEach(function (w) { if (g.measureText(cur + w).width > 250) { lines.push(cur); cur = ""; } cur += w + " "; }); lines.push(cur); plate(g, tip.x, 46, 276, 36 + lines.length * 18); word(g, String(t[0]).replace(/_/g, " "), tip.x + 12, 68, 18, RARE[num(t[3])], "left"); lines.forEach(function (s, i) { word(g, s, tip.x + 12, 87 + i * 18, 16, "#ffffff", "left"); }); }
+    if (R.relTip) relicTip(g, R.relTip); if (tip) { var t = T[tip.n], txt = String(t[4]).replace(/_/g, " ").replace("{", String(Math.round(num(t[6]) * tip.k * 10) / 10)), lines = [], cur = ""; g.font = "16px " + FONT; txt.split(" ").forEach(function (w) { if (g.measureText(cur + w).width > 250) { lines.push(cur); cur = ""; } cur += w + " "; }); lines.push(cur); plate(g, tip.x, 46, 276, 36 + lines.length * 18); word(g, String(t[0]).replace(/_/g, " "), tip.x + 12, 68, 18, RARE[num(t[3])], "left"); lines.forEach(function (s, i) { word(g, s, tip.x + 12, 87 + i * 18, 16, "#ffffff", "left"); }); }
     g.restore();
   }

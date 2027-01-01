@@ -1,6 +1,6 @@
 // @name        IdleOn Roguelike
 // @description IdleOn as a roguelike: pick a class, start with nothing, clear real maps with your real character, choose your way between easy and extreme maps, take an item after each, spend your cash in the shop, beat three bosses. The character screen shows the three classes: choose one and press PLAY.
-// @version     0.6.1
+// @version     0.7.0
 // @author      Timofly & Claude lol
 /* Runs inside IdleOn on IdleOn's own dungeon rules (own health, damage, item cards). Everything on screen is read from your running game.
    Your own characters are never loaded: the game only gets three fresh ones, and nothing they do is saved. Untick the mod to play your own. Font: Jersey 15, SIL Open Font License. */
@@ -224,8 +224,8 @@ function quiet() { (G.MapMonstersList || []).forEach(function (a) { try { var m 
     var ok = reachable(), L = nodes().filter(function (n) { return ok[n[0]] && !(R.at[0] === 16 && n[0] === 3); }), p = pc(), big = /^(frogGR|snakeZ|iceBossZ)$/.test(key), here = player().behaviors.getBehavior("ActorEvents_20")._PlayerNode | 0; if (!L.length) return;
     var close = L.filter(function (q) { return q[1] > 150 && num(G.NodeX[q[0]]) < p.x + 560 && num(G.NodeLength[q[0]]) > p.x - 560 && Math.abs(footY(q[0]) - p.y) < 270; }), mine = L.filter(function (q) { return q[0] === here; })[0] || L[0], n = near || big || !close.length || Math.random() < .6 && mine[1] > 300 ? mine : pick(close), a = num(G.NodeX[n[0]]) + 30, b = num(G.NodeLength[n[0]]) - 60, x = between(a, Math.max(a + 1, b));
     a = Math.max(a, Math.min(p.x - 430, b - 40)); b = Math.min(b, Math.max(p.x + 430, a + 40)); x = between(a, Math.max(a + 1, b)); if (n[0] === here) { for (var g = 0; g < 12 && Math.abs(x - p.x) < 150 || g < 1; g++) x = between(a, Math.max(a + 1, b)); if (big) x = clamp(p.x + (p.x > (num(G.NodeX[n[0]]) + num(G.NodeLength[n[0]])) / 2 ? -330 : 330), a + 40, Math.max(a + 41, b - 40)); }
-    G.DummyText3 = "none"; A124._customBlock_CreateMonster(key, n[0], Math.round(x)); var act = S.getLastCreatedActor(), m = mind(act), id = m._MonsterID; G.MonsterRespawnTime[id + num(S.getValueForScene(G.SceneEvents_n, "_NumberOfEnemies")) | 0] = -10; G.MonsterAlive[id] = 1; G.MonsterWillDie[id] = 0; var no = R.count = (R.count || 0) + 1; R.mobs[no] = { a: act, m: m, key: key, node: n[0], next: Date.now() + between(1500, 3500), big: big, y0: act.getY() }; var least = A345._customBlock_DungeonStat("DMG") * Math.sqrt(RUNS[R.diff].hp) * (big ? 80 : R.kind === "tough" && key === R.at[1] ? 17 : [1.1, 1.4, 1.8, 2.3][R.way.d]); if (num(G.MonsterHP[id]) < least) { G.MonsterHP[id] = Math.round(least); m._MonsterHPtot = Math.round(least); }  /* mobs keep up a little, however strong you got */
-    if (big) { R.boss = R.mobs[no]; R.boss.max = num(G.MonsterHP[id]); } puff(x, footY(n[0]) - 24); try { sink(act); } catch (e) { /* the map stays as it is */ }
+    G.DummyText3 = "none"; A124._customBlock_CreateMonster(key, n[0], Math.round(x)); var act = S.getLastCreatedActor(), m = mind(act), id = m._MonsterID; G.MonsterRespawnTime[id + num(S.getValueForScene(G.SceneEvents_n, "_NumberOfEnemies")) | 0] = -10; G.MonsterAlive[id] = 1; G.MonsterWillDie[id] = 0; var no = R.count = (R.count || 0) + 1; R.mobs[no] = { a: act, m: m, key: key, node: n[0], next: Date.now() + between(1500, 3500), big: big, y0: act.getY() }; var least = A345._customBlock_DungeonStat("DMG") / relicDmg() * Math.sqrt(RUNS[R.diff].hp) * (big ? 80 : R.kind === "tough" && key === R.at[1] ? 17 : [1.1, 1.4, 1.8, 2.3][R.way.d]); if (num(G.MonsterHP[id]) < least) { G.MonsterHP[id] = Math.round(least); m._MonsterHPtot = Math.round(least); }  /* mobs keep up a little, however strong you got */
+    R.mobs[no].full = num(G.MonsterHP[id]); if (big) { R.boss = R.mobs[no]; R.boss.max = num(G.MonsterHP[id]); } puff(x, footY(n[0]) - 24); try { sink(act); } catch (e) { /* the map stays as it is */ }
   }
   /* the game renumbers its mobs whenever one dies: always ask for the number of right now */
   function idOf(q) { return num(q.m._MonsterID) | 0; }
@@ -238,11 +238,11 @@ function quiet() { (G.MapMonstersList || []).forEach(function (a) { try { var m 
   function cleared() {
     var last = R.kind === "boss" && R.world === 2; R.state = "clear"; R.acts = []; R.shots = []; R.safe = Date.now() + 9e7; banner = { text: "Map cleared!", sub: last ? "" : "Your item is ready", t: Date.now() };
     if (last) { pay((R.way.d === 3 ? 13 : 8) * 3 + 30); later(1800, function () { R.step++; finish(true); }); return; }
-    rest(); var w = R.way, got = pay(R.kind === "boss" ? (w.d === 3 ? 13 : 8) * (R.world + 1) : [1, 2, 3, 5][w.d] + R.world); R.prizes = [{ ids: offer(w), text: "Take your item", way: w }]; banner.sub = "+" + got + (got === 1 ? " Flurbo" : " Flurbos"); R.free = Date.now() + 300; makeWays();
+    rest(); var w = R.way, got = pay(R.kind === "boss" ? (w.d === 3 ? 13 : 8) * (R.world + 1) : [1, 2, 3, 5][w.d] + R.world); R.prizes = [{ ids: offer(w), text: "Take your item", way: w }]; relicClear(); banner.sub = "+" + got + (got === 1 ? " Flurbo" : " Flurbos"); R.free = Date.now() + 300; makeWays();
   }
   /* the harder the way, the rarer the reward: common, uncommon, rare, epic, legendary */
   var CHANCE = [[[70, 25, 5, 0, 0], [54, 34, 11, 1, 0], [42, 37, 17, 4, 0]], [[60, 30, 9, 1, 0], [46, 36, 15, 3, 0], [34, 38, 21, 6, 1]], [[0, 64, 29, 6, 1], [0, 56, 33, 9, 2], [0, 46, 38, 13, 3]], [[0, 0, 72, 24, 4], [0, 0, 64, 29, 7], [0, 0, 54, 36, 10]]];
-  function rarity(d, boss) { return draws(boss ? d === 3 ? [0, 0, 0, 65, 35] : [0, 0, 55, 38, 7] : CHANCE[d][R.world]); }
+  function rarity(d, boss) { var l = boss ? d === 3 ? [0, 0, 0, 65, 35] : [0, 0, 55, 38, 7] : CHANCE[d][R.world]; return draws(rel("lucky") ? l.map(function (v, i) { return i < (boss ? 3 : 2) ? v : v * 1.5; }) : l); }
   var DULL = [2, 13, 47, 5, 8, 10, 14, 15, 17, 18, 19, 23, 25, 27, 32, 35, 36, 37, 38, 41, 43, 44];  /* dungeon items that make no sense outside of the real dungeon */
   function offer(way) {  /* three cards: at least two of the promised kind */
     var out = [], T = G.CustomMaps.h.DungItems.h, c = R.cls, boss = way.kind === "boss";
@@ -252,7 +252,7 @@ function quiet() { (G.MapMonstersList || []).forEach(function (a) { try { var m 
       if (kind === "item") { l = Object.keys(T).map(Number).filter(function (n) { return n < 48 && num(T[n][3]) === r && DULL.indexOf(n) === -1 && out.indexOf(n) === -1 && !(r > 2 && num(G.DungItems.h[n]) > 1); }); if (l.length) out.push(pick(l)); return; }
       if (gearCard(id, r, kind === "weapon") && !out.some(function (o) { var q = gearOf(o); return q && (q.key === R.gear[id].key || kind === "gear" && q.slot === R.gear[id].slot); })) { out.push(id); R.gid++; }
     }
-    for (var n = 0; out.length < 3 && n < 90; n++) add(n > 60 ? "item" : out.length < 2 && n < 40 ? way.prize || "item" : pick(["attack", "weapon", "gear", "item", "item"].filter(function (k) { return k !== way.prize; })), Math.min(4, (way.r === undefined ? rarity(way.d, boss) : way.r) + (n > 25 ? 1 : 0)));
+    var want = rel("choice") ? 4 : 3; for (var n = 0; out.length < want && n < 90; n++) add(n > 60 ? "item" : out.length < 2 && n < 40 ? way.prize || "item" : pick(["attack", "weapon", "gear", "item", "item"].filter(function (k) { return k !== way.prize; })), Math.min(4, (way.r === undefined ? rarity(way.d, boss) : way.r) + (n > 25 ? 1 : 0)));
     return out;
   }
   /* ---------- weapons and armor: the ones from IdleOn's dungeon, on a card ---------- */
@@ -270,15 +270,14 @@ function quiet() { (G.MapMonstersList || []).forEach(function (a) { try { var m 
     if (Math.random() < .35 + .15 * r) { two = pick(ARMOR.filter(function (z) { return z !== q; }))[2]; m[two] = Math.max(1, Math.round(gives(two, r) * .45)); }  /* a second bonus: that is what you may lose with the next one */
     ARMOR.forEach(function (z) { if (num(base[z[2]])) m[z[2]] = num(m[z[2]]) - num(base[z[2]]); }); card(id, base.displayName.replace(/\|/g, "_"), r, "_", asset(key + "_x1")); R.gear[id] = { slot: q[1], key: key, mods: m, r: r + R.world * 2 }; return true;
   }
-  /* some weapons have Lifesteal: every kill heals this many percent of your max HP. What is less than 1 HP is kept for the next kill */
+  /* some weapons have Lifesteal: every kill heals this many percent of your max HP. HP has decimals */
   var LEECH = [1, 2, 2, 3, 4], gains = [];
   function leech(q) {
-    var p = own("Lifesteal"), max = A345._customBlock_DungeonStat("HP"), n; if (!p || G.PlayerHP <= 0) return; if (num(G.PlayerHP) >= max) { R.blood = 0; return; }
-    R.blood = num(R.blood) + max * p / 100; n = Math.min(Math.floor(R.blood + 1e-6), Math.ceil(max - num(G.PlayerHP))); if (n < 1) return; R.blood -= n; G.PlayerHP = Math.min(max, num(G.PlayerHP) + n); gains.push({ n: n, t: Date.now() });
+    var p = own("Lifesteal"); if (p) heal(maxHP() * p / 100, true);
   }
   function wear(g) { G.EquipmentOrder[0][g.slot] = g.key; G.EquipmentQuantity[0][g.slot] = 1; var s = noStats(); Object.keys(g.mods).forEach(function (k) { s.h[k] = g.mods[k]; }); if (g.r !== undefined) { R.worn = R.worn || {}; R.worn[g.slot] = g.r; } G.EquipmentMap[0][g.slot] = s; }
-  function gained(id) { if (id >= 220) wear(R.gear[id]); else if (id >= 100) { Object.keys(IDS).forEach(function (k) { if (IDS[k] === id) learn(k); }); }}
-  function rest() { G.PlayerHP = Math.min(A345._customBlock_DungeonStat("HP"), num(G.PlayerHP) + Math.ceil(A345._customBlock_DungeonStat("HP") * (R.kind === "boss" ? 1 : .35))); }
+  function gained(id) { if (id >= 220) wear(R.gear[id]); else if (id >= 100 && !takeRelic(id)) { Object.keys(IDS).forEach(function (k) { if (IDS[k] === id) learn(k); }); }}
+  function rest() { G.PlayerHP = Math.min(A345._customBlock_DungeonStat("HP"), num(G.PlayerHP) + A345._customBlock_DungeonStat("HP") * (R.kind === "boss" || rel("breather") ? 1 : .35)); }
   /* ---------- the shop: IdleOn's own dungeon shop, once in every world: in its town, right before the boss ----------
      the game keeps the cash in NONdummies[12] and how often each of the seven things was bought in [14] to [20] */
   var PRICE = [2.5, 1.5, 1.25, 2, 2, 1.75, 3], GROUPS = { 1: [0, 2, 4, 6], 2: [5, 3] };
@@ -301,12 +300,7 @@ function quiet() { (G.MapMonstersList || []).forEach(function (a) { try { var m 
     if (i === 0) { for (r = rarity(1); r < 5; r++) if (gearCard(R.gid, r, true)) { cardsOf([R.gid++]); return; } return "He has no better weapon than yours. Money back!"; }
     if (i < 3) { for (n = 0; n < 24 && ids.length < 2; n++) { r = Math.min(4, rarity(1) + (n > 11 ? 1 : 0)); if (gearCard(R.gid, r, false, GROUPS[i].filter(function (s) { return !ids.some(function (id) { return R.gear[id].slot === s; }); }))) ids.push(R.gid++); } if (!ids.length) return "He has nothing better than what you wear. Money back!"; cardsOf(ids); return; }
     if (i === 6) { var T = G.CustomMaps.h.DungItems.h; for (n = 0; n < 60 && ids.length < 3; n++) { r = rarity(1); var l = Object.keys(T).map(Number).filter(function (id) { return id < 48 && num(T[id][3]) === r && DULL.indexOf(id) === -1 && ids.indexOf(id) === -1 && !(r > 2 && num(G.DungItems.h[id]) > 1); }); if (l.length) ids.push(pick(l)); } cardsOf(ids); return; }
-    return enhance(i === 3 ? [1] : GROUPS[i - 3]);
-  }
-  function enhance(slots) {
-    var l = slots.filter(function (s) { return s === 1 || (R.worn || {})[s] !== undefined; }); if (!l.length) return slots[0] === 5 ? "You wear no jewelry yet. Money back!" : "You wear no armor yet. Money back!";
-    var s = pick(l), a = ARMOR.filter(function (q) { return q[1] === s; })[0], k = s === 1 ? "Weapon_Power" : a[2], d = itemDef(G.EquipmentOrder[0][s]), m = G.EquipmentMap[0][s], v = num(d[k]) + num(m.h[k]), up = Math.max(1, Math.round(v * (s === 1 ? .1 : .2)));
-    m.h[k] = num(m.h[k]) + up; note = { text: String(d.displayName).replace(/[_|]/g, " ") + ": now " + (s === 1 ? "Weapon Power " + (v + up) : "+" + (v + up) + a[3].replace(/_/g, " ")), t: Date.now(), ms: 2600 };
+    R.enh = num(R.enh) + 1; cardsOf(rollRelic(i - 3));
   }
   function finish(won) {
     if (R.over) return; R.over = Date.now(); R.state = "over"; R.won = won; R.acts = []; R.shots = []; var old = store(); old.runs = num(old.runs) + 1; if (won) old.wins = num(old.wins) + 1; old.best = Math.max(num(old.best), R.world * ROOMS + R.step); keep(); R.stats = old;
@@ -521,12 +515,13 @@ function quiet() { (G.MapMonstersList || []).forEach(function (a) { try { var m 
   function castHook(old) {
     return function (id) {
       var k = R && R.cls && (R.names || {})[num(id)]; if (!k || !ATK[k] || extra) return old.apply(this, arguments);
-      var self = this, args = arguments, r = one(k, old, self, args), n = perk(k, "twice"), gap = COPY[k] || 190, i; follow(k);
+      var self = this, args = arguments, r = one(k, old, self, args), n = perk(k, "twice") + echoes(), gap = COPY[k] || 190, i; follow(k);
       if (perk(k, "back")) again(90, true); for (i = 1; i <= n; i++) { again(gap * i, false); if (perk(k, "back")) again(gap * i + 90, true); }
       function again(ms, turned) { later(ms, function () { if (!player() || G.PlayerHP <= 0) return; var P = player().behaviors.getBehavior("ActorEvents_20"), d = P._PlayerDirection; if (turned) P._PlayerDirection = 1 - d; try { one(k, old, self, args); } finally { P._PlayerDirection = d; } }); }
       return r;
     };
   }
+  function echoes() { if (!rel("echo")) return 0; R.casts = num(R.casts) + 1; if (R.casts % 6) return 0; gains.push({ s: "Echo!", c: "#ffb28f", t: Date.now() }); return 1; }
   function one(k, old, self, args) {  /* cast it once, and make what comes out of it bigger */
     var made = [], make = S.createRecycledActor, big = k === "DAGGERANG" ? 0 : perk(k, "big"), v; casting = k; extra++;
     if (big) S.createRecycledActor = function () { var a = make.apply(this, arguments), l = S.getLastCreatedActor(); if (l) made.push(l); return a; };
@@ -669,12 +664,12 @@ function quiet() { (G.MapMonstersList || []).forEach(function (a) { try { var m 
   function statsWith(q) {  /* put it on, look, take it off again */
     var s = q.slot, a = G.EquipmentOrder[0][s], b = G.EquipmentQuantity[0][s], m = G.EquipmentMap[0][s], w = (R.worn || {})[s], had = R.worn && s in R.worn; wear(q); var v = statsNow(); G.EquipmentOrder[0][s] = a; G.EquipmentQuantity[0][s] = b; G.EquipmentMap[0][s] = m; if (R.worn) { if (had) R.worn[s] = w; else delete R.worn[s]; } return v;
   }
-  function cardX(n) { return n === 1 ? [480] : n === 2 ? [354, 606] : [228, 480, 732]; }
+  function cardX(n) { return n === 1 ? [480] : n === 2 ? [354, 606] : n === 4 ? [121, 358, 595, 832] : [228, 480, 732]; }
   function fmt(v, u) { return (u === "s" ? v.toFixed(2) : String(Math.round(v))) + u; }
   function paintCards(g) {
     var q = R.ask, now = Date.now(); if (!q || !q.open || now - q.t < 220) return; var X = cardX(q.ids.length); g.save(); g.globalAlpha = clamp((now - q.t - 220) / 160, 0, 1);
     q.ids.forEach(function (id, i) {
-      var c = cards[id], x = X[i]; if (id < 100 || !c) return; if (c.text) { var y = c.rows ? 277 : 280; g.font = (c.rows ? "15px " : "17px ") + FONT; c.text.forEach(function (t, n) { wrapText(g, t[0], 188).forEach(function (l) { fitWord(g, l, x, y, c.rows ? 15 : 17, t[1], 196); y += c.rows ? 14 : 17; }); }); if (c.rows) { var gap = Math.min(14, (352 - y) / Math.max(1, c.rows.length - 1)); c.rows.forEach(function (w, n) { var same_ = w[1] === w[2], yy = y + 1 + n * gap; word(g, w[0], x - 94, yy, 14, "#c3c9e2", "left"); word(g, same_ ? w[2] : w[1] + " \u2192 " + w[2], x + 95, yy, 14, same_ ? "#ffffff" : "#6dff94", "right"); }); } return; }
+      var c = cards[id], x = X[i]; if (id < 100 || !c) return; if (c.text) { var y = c.rows ? 277 : 280, much = c.rows ? 15 : 17; g.font = much + "px " + FONT; if (!c.rows && c.text.reduce(function (n, t) { return n + wrapText(g, t[0], 188).length; }, 0) > 5) { much = 15; y = 277; g.font = "15px " + FONT; } c.text.forEach(function (t, n) { wrapText(g, t[0], 188).forEach(function (l) { fitWord(g, l, x, y, much, t[1], 196); y += much === 15 ? 14 : 17; }); }); if (c.rows) { var gap = Math.min(14, (352 - y) / Math.max(1, c.rows.length - 1)); c.rows.forEach(function (w, n) { var same_ = w[1] === w[2], yy = y + 1 + n * gap; word(g, w[0], x - 94, yy, 14, "#c3c9e2", "left"); word(g, same_ ? w[2] : w[1] + " \u2192 " + w[2], x + 95, yy, 14, same_ ? "#ffffff" : "#6dff94", "right"); }); } return; }
       var r = R.gear[id]; if (!r) return; if (!r.cmp) r.cmp = [statsNow(), statsWith(r)]; var rows = STATS.filter(function (s) { return s[0] !== "LEECH" || r.cmp[0].LEECH || r.cmp[1].LEECH; }), full = rows.length > 7; rows.forEach(function (s, n) { var a = fmt(r.cmp[0][s[0]], s[2]), b = fmt(r.cmp[1][s[0]], s[2]), better = r.cmp[1][s[0]] > r.cmp[0][s[0]] !== !!s[3], yy = full ? 274 + n * 11 : 277 + n * 12.4; word(g, s[1], x - 92, yy, 14, "#c3c9e2", "left"); word(g, a === b ? a : a + " \u2192 " + b, x + 94, yy, 14, a === b ? "#ffffff" : better ? "#6dff94" : "#ff7070", "right"); });
     });
     if (q.prize && R.rerolls > 0) { var b = rerollAt(), on = inside(mouse(), b); if (!btnPics.reroll) btnPics.reroll = button(b.w, b.h, "New cards (once per world)", art("DungRNG4_x1")); g.imageSmoothingEnabled = false; g.drawImage(btnPics.reroll, b.x, b.y - (on ? 3 : 0)); if (on) { g.fillStyle = "rgba(255,255,255,.22)"; g.fillRect(b.x + 3, b.y, b.w - 6, b.h - 10); } }
@@ -696,8 +691,9 @@ function quiet() { (G.MapMonstersList || []).forEach(function (a) { try { var m 
     if (!barPics[k]) { var c = cv(1, 14), g = c.getContext("2d"), q = BAR[k]; g.fillStyle = q[0]; g.fillRect(0, 0, 1, 14); g.fillStyle = q[1]; g.fillRect(0, 1, 1, 4); g.fillStyle = q[2]; g.fillRect(0, 9, 1, 5); barPics[k] = bd(c); } return barPics[k];
   }
   function ticks(k) {  /* thin lines: one dash each, one map each */
-    if (!barPics["t" + k]) { var c = cv(218, 14), g = c.getContext("2d"), i, n = k === "map" ? ROOMS + 1 : STAMINA / DASHCOST; g.fillStyle = "rgba(20,14,26,.75)"; for (i = 1; i < n; i++) g.fillRect(Math.round(218 * i / n) - 1, 0, 2, 14); barPics["t" + k] = bd(c); } var im = A124._customBlock_addImgInst("Blank.png"); show(im, barPics["t" + k]); return im;
+    if (k === "sta" && staMax() > STAMINA) k = "sta "; if (!barPics["t" + k]) { var c = cv(218, 14), g = c.getContext("2d"), i, n = k === "map" ? ROOMS + 1 : staMax() / DASHCOST; g.fillStyle = "rgba(20,14,26,.75)"; for (i = 1; i < n; i++) g.fillRect(Math.round(218 * i / n) - 1, 0, 2, 14); barPics["t" + k] = bd(c); } var im = A124._customBlock_addImgInst("Blank.png"); show(im, barPics["t" + k]); if (k !== "map") R.staTicks = im; return im;
   }
+  function newTicks() { if (!R.staTicks) return; var im = R.staTicks; ticks("sta"); show(im, barPics[staMax() > STAMINA ? "tsta " : "tsta"]); R.staTicks = im; }
   function panel(n) {  /* MP and XP on the panel become STA and MAP, in the same letters */
     if (!panels[n]) { var c = asset(n), g; if (!c) return null; g = c.getContext("2d"); rename(g, 28, "STA"); rename(g, 47, "MAP"); panels[n] = bd(c); } return panels[n];
   }
@@ -733,8 +729,8 @@ function quiet() { (G.MapMonstersList || []).forEach(function (a) { try { var m 
   function topBar(g) {
     if (!R.cls || !player()) return; var m = mouse(), T = G.CustomMaps.h.DungItems.h, tip = null, over = null, i; g.save(); g.imageSmoothingEnabled = false;
     plate(g, 6, 6, 104, 36); var c = art("Cash_x1"); if (c) g.drawImage(fitTo(c, 28), 11, 10); fitWord(g, String(Math.floor(cash())), 72, 31, 22, "#ffe27a", 62);
-    var ids = Object.keys(G.DungItems.h).map(Number).filter(function (n) { return n < 48 && num(G.DungItems.h[n]) > 0; }), step = Math.min(38, 540 / Math.max(1, ids.length));
-    ids.forEach(function (n, q) { var x = 118 + Math.round(q * step), p = art("DungItems" + n), k = num(G.DungItems.h[n]); g.fillStyle = "#17131f"; g.fillRect(x, 6, 36, 36); g.fillStyle = RARE[num(T[n][3])]; g.fillRect(x + 2, 8, 32, 32); g.fillStyle = "#1c1b30"; g.fillRect(x + 4, 10, 28, 28); if (p) g.drawImage(fitTo(p, 28), x + 4, 10); if (k > 1) word(g, "x" + k, x + 28, 41, 14, "#ffffff"); if (m.x > x && m.x < x + step && m.y > 6 && m.y < 42) tip = { x: x, n: n, k: k }; });
+    var ids = Object.keys(G.DungItems.h).map(Number).filter(function (n) { return n < 48 && num(G.DungItems.h[n]) > 0; }), off = relicBar(g, m), step = Math.min(38, (540 - off) / Math.max(1, ids.length));
+    ids.forEach(function (n, q) { var x = 118 + off + Math.round(q * step), p = art("DungItems" + n), k = num(G.DungItems.h[n]); g.fillStyle = "#17131f"; g.fillRect(x, 6, 36, 36); g.fillStyle = RARE[num(T[n][3])]; g.fillRect(x + 2, 8, 32, 32); g.fillStyle = "#1c1b30"; g.fillRect(x + 4, 10, 28, 28); if (p) g.drawImage(fitTo(p, 28), x + 4, 10); if (k > 1) word(g, "x" + k, x + 28, 41, 14, "#ffffff"); if (m.x > x && m.x < x + step && m.y > 6 && m.y < 42) tip = { x: x, n: n, k: k }; });
     /* where you are */
     plate(g, 700, 6, 254, 46); if (R.state !== "travel" || !R.here || E.scene.ID === S.getIDForScene(G.CustomLists.h.MapName[R.at[0]])) R.here = { at: R.at[0], w: Math.floor(R.at[0] / 50), d: R.way ? R.way.d : 0, kind: R.kind, stop: (R.kind === "boss" ? ROOMS : R.step) + 1 };  /* from the map itself, and only once it is there */
     var H = R.here, D = DIFF[H.d], boss = H.kind === "boss", shopNow = H.kind === "shop", evNow = H.kind === "event", stop = H.stop, tag = shopNow ? "Shop" : evNow ? "Event" : boss ? H.d === 3 ? "Extreme boss" : "Boss" : D.name; fitWord(g, WORLDS[H.w].name + "  " + stop + "/" + (ROOMS + 1), 712, 27, 18, "#ffffff", 150, "left"); fitWord(g, tag, 944, 27, 18, shopNow || evNow ? "#ffe27a" : D.c, 80, "right");
@@ -744,7 +740,7 @@ function quiet() { (G.MapMonstersList || []).forEach(function (a) { try { var m 
     }
     if (over) sheet(g, over, 500, 342, 440);
     if (!btnPics.book) btnPics.book = button(104, 30, "Attacks", null); g.drawImage(btnPics.book, 6, m.x > 6 && m.x < 110 && m.y > 44 && m.y < 76 ? 44 : 46);
-    if (tip) { var t = T[tip.n], txt = String(t[4]).replace(/_/g, " ").replace("{", String(Math.round(num(t[6]) * tip.k * 10) / 10)), lines = [], cur = ""; g.font = "16px " + FONT; txt.split(" ").forEach(function (w) { if (g.measureText(cur + w).width > 250) { lines.push(cur); cur = ""; } cur += w + " "; }); lines.push(cur); plate(g, tip.x, 46, 276, 36 + lines.length * 18); word(g, String(t[0]).replace(/_/g, " "), tip.x + 12, 68, 18, RARE[num(t[3])], "left"); lines.forEach(function (s, i) { word(g, s, tip.x + 12, 87 + i * 18, 16, "#ffffff", "left"); }); }
+    if (R.relTip) relicTip(g, R.relTip); if (tip) { var t = T[tip.n], txt = String(t[4]).replace(/_/g, " ").replace("{", String(Math.round(num(t[6]) * tip.k * 10) / 10)), lines = [], cur = ""; g.font = "16px " + FONT; txt.split(" ").forEach(function (w) { if (g.measureText(cur + w).width > 250) { lines.push(cur); cur = ""; } cur += w + " "; }); lines.push(cur); plate(g, tip.x, 46, 276, 36 + lines.length * 18); word(g, String(t[0]).replace(/_/g, " "), tip.x + 12, 68, 18, RARE[num(t[3])], "left"); lines.forEach(function (s, i) { word(g, s, tip.x + 12, 87 + i * 18, 16, "#ffffff", "left"); }); }
     g.restore();
   }
   /* ================= the dash: kick the feet in front and slide =================
@@ -831,7 +827,7 @@ function quiet() { (G.MapMonstersList || []).forEach(function (a) { try { var m 
   }
   function hatOn(v) { var im = R.hatPic && player() && hatOf(player()); if (im && im.set_alpha) im.set_alpha(v); }
   function dashTick() {
-    var now = Date.now(), dt = clamp((now - num(R.staT || now)) / 1000, 0, .1), D = R.dash, a = player(); R.staT = now; if (R.sta === undefined) R.sta = STAMINA; if (!D) { if (now - num(R.dashed) > 450) R.sta = Math.min(STAMINA, R.sta + REGEN * dt); }
+    var now = Date.now(), dt = clamp((now - num(R.staT || now)) / 1000, 0, .1), D = R.dash, a = player(); R.staT = now; if (R.sta === undefined) R.sta = staMax(); if (!D) { if (now - num(R.dashed) > 450) R.sta = Math.min(staMax(), R.sta + REGEN * dt); }
     G.PlayerMP = Math.floor(R.sta); barTick(); if (!D) { gearPics(); return; } if (!a || R.state === "travel" || R.state === "over" || num(G.PlayerHP) <= 0) { endDash(); return; }
     var k = Math.min(1, (now - D.t) / DASHTIME), n = D.node, x = clamp(D.x + D.d * DASHWAY * (1 - Math.pow(1 - k, 1.7)), num(G.NodeX[n]) + 8, num(G.NodeLength[n]) - 8), M = G.PlayerMoveMaps, u = user(); D.now = x; D.k = k;
     M[0].h[u] = 1; M[1].h[u] = 0; M[2].h[u] = n; a.setXVelocity(0); a.setYVelocity(0); a.setX(x - 47); a.setY(footY(n) - 49); if (now - D.puff > 75 && k > .1 && k < .8) { D.puff = now; D.old.push([x, now, k]); } if (k >= 1) endDash();
@@ -904,6 +900,118 @@ function quiet() { (G.MapMonstersList || []).forEach(function (a) { try { var m 
     var b = rows_().filter(function (b) { return b.o[2] && inside(m, b); })[0]; if (!b) return; v.done = true; v.o = []; R.free = Date.now(); v.last = b.o[3]();
   }
   function onPerson(m) { var v = R.event, q = v && person(v.e.who); if (!q) return false; var x = m.x + S.getScreenX() - v.x, y = v.y - m.y - S.getScreenY(); return Math.abs(x) < q.f[0].width * sizeOf(q) / 2 + 8 && y > -4 && y < q.f[0].height * sizeOf(q) + 30; }
+
+  /* ================= enhancers: IdleOn's own red, blue and pink ones from the dungeon =================
+     every color gives one power at a time: red for the weapon, blue for the armor, pink for the jewelry.
+     They come from the shop, and now and then from a mob */
+  var RELIC = [
+    { name: "Weapon", c: "#ff8a5c", r: 4, all: {
+      chain: ["Chain Explosion", "Every mob that dies explodes and deals 150% weapon damage around it."],
+      rush: ["Critical Rush", "A crit takes 1 second off all cooldowns. At most once per second."],
+      locked: ["Locked In", "+5% damage for every hit in a row on the same mob, up to +50%. Hitting another one starts over."],
+      finish: ["Finisher", "Mobs below 15% HP die at once. Big ones below 8%. Bosses don't."],
+      fire: ["Wildfire", "10% chance to burn a mob for 100% weapon damage in 3 seconds. Burning mobs light up the ones they touch."],
+      heavy: ["Heavy Swing", "Every 4th hit deals 200% damage and knocks the mob back."],
+      echo: ["Echo", "Every 6th attack is cast again for free."] } },
+    { name: "Armor", c: "#6fb4ff", r: 2, all: {
+      shield: ["Shield", "Blocks one hit completely every 20 seconds."],
+      last: ["Last Stand", "+50% damage while you are below 30% HP."],
+      totem: ["Totem", "Once in every world, you come back with 50% HP instead of dying."],
+      breather: ["Breather", "Heal to full HP after every map."],
+      ghost: ["Ghost", "Nothing can hit you for 1 second longer after you took damage."],
+      patience: ["Patience", "Heal 1% HP per second in a fight, once nothing has hit you for 8 seconds."],
+      grow: ["Growing", "+1 max HP for every map you clear with it, up to +15."] } },
+    { name: "Jewelry", c: "#ff8df0", r: 3, all: {
+      shoulder: ["Shoulder Check", "Dashing through mobs deals 33% weapon damage, and they have to start their attack over. Bosses don't."],
+      rich: ["Rich", "+2% damage for every $100 you carry, up to +40%."],
+      third: ["Third Dash", "50% more stamina. That is enough for three dashes in a row."],
+      choice: ["Extra Choice", "One more card to choose from after every map."],
+      interest: ["Interest", "+10% cash after every map, up to $INTEREST in this world."],
+      quick: ["Quick Dash", "Your first attack within 2 seconds after a dash deals 50% more damage."],
+      lucky: ["Lucky Charm", "Rare and better cards come up 50% more often."] } }
+  ];
+  var RID = 150, WORN = 180, small = 0, loot = [];  /* card numbers. small: a hit that comes from an enhancer itself does not count as one of yours */
+  function rel(k) { var l = R && R.rel; return !!l && (l[0] === k || l[1] === k || l[2] === k); }
+  function gem(c) { return art("DungEnhancer" + c); }
+  function about(c, k) { return RELIC[c].all[k][1].replace("$INTEREST", "$" + Math.round(60 * [1, 2.6, 4.5][R.world])); }
+  function relicCard(c, k, worn) {
+    var id = (worn ? WORN : RID) + c * 8 + Object.keys(RELIC[c].all).indexOf(k); card(id, RELIC[c].all[k][0].replace(/ /g, "_"), RELIC[c].r, "_", asset("DungEnhancer" + c) || gem(c)); cards[id].text = [[about(c, k), "#ffffff"], [worn ? "You have this one." : R.rel && R.rel[c] ? "Replaces " + RELIC[c].all[R.rel[c]][0] + "." : RELIC[c].name + " Enhancer", worn ? "#ffe27a" : "#c3c9e2"]]; cards[id].relic = [c, k]; return id;
+  }
+  function rollRelic(c) {  /* a new one, and next to it the one you have: you keep one of them */
+    R.rel = R.rel || [null, null, null]; var had = R.rel[c], k = pick(Object.keys(RELIC[c].all).filter(function (q) { return q !== had; })), ids = [relicCard(c, k)]; if (had) ids.push(relicCard(c, had, true)); return ids;
+  }
+  function takeRelic(id) {
+    var q = cards[id] && cards[id].relic; if (!q || id < RID || id >= 220) return false; R.rel = R.rel || [null, null, null]; if (R.rel[q[0]] === q[1]) return true;
+    var max = maxHP(); R.rel[q[0]] = q[1]; if (q[1] === "grow") R.grown = 0; if (q[1] === "shield") R.blocked = 0; G.PlayerHP = Math.min(num(G.PlayerHP), maxHP()); if (max !== maxHP() || q[0] === 2) newTicks(); note = { text: RELIC[q[0]].all[q[1]][0] + "! " + about(q[0], q[1]), t: Date.now(), ms: 4200 }; return true;
+  }
+  /* 75, and half of it more with every one you buy, whatever color: enough to choose, not enough to go through all of them */
+  function relicCost() { return Math.round(75 * Math.pow(1.5, num(R.enh)) * [1, 1.5, 2][R.world]); }
+
+  /* ---------- what they do ---------- */
+  function relicDmg() { return (rel("last") && num(G.PlayerHP) < maxHP() * .3 ? 1.5 : 1) * (rel("rich") ? 1 + Math.min(.4, .02 * Math.floor(cash() / 100)) : 1); }
+  function staMax() { return rel("third") ? STAMINA * 1.5 : STAMINA; }
+  function mobOf(a) { var f = null; Object.keys(R.mobs || {}).some(function (i) { if (R.mobs[i].a === a) { f = R.mobs[i]; return true; } }); return f; }
+  function tap(q, much) { small++; try { strike(q, much); } finally { small--; } }  /* a hit by an enhancer */
+  function hitHook(old) {
+    return function (n, a, list) {
+      var q = R && R.cls && !small ? mobOf(a) : null; if (!q || q.toy || !alive(q)) return old.apply(this, arguments);
+      var now = Date.now(), m = 1, heavy = false, hp = health(q);
+      if (rel("locked")) { if (R.lock && R.lock.q === q) R.lock.n = Math.min(10, R.lock.n + 1); else R.lock = { q: q, n: 0 }; m *= 1 + .05 * R.lock.n; }
+      if (rel("heavy")) { R.hits = num(R.hits) + 1; if (R.hits % 4 === 0) { m *= 2; heavy = true; } }
+if (rel("quick") && R.dashed) { if (R.quickOf !== R.dashed && now - R.dashed < 2000) { R.quickOf = R.dashed; R.quick = now; } if (R.quickOf === R.dashed && now - R.quick < 350) m *= 1.5; }  /* everything the first attack hits */
+      var v = old.call(this, n, a, m === 1 ? list : (list || []).concat([m])), crit = num(G.dummyCritDmgMulti) > 1; if (!alive(q)) return v; var left = health(q); if (left >= hp) return v;  /* missed */
+      if (crit && rel("rush") && now - num(R.rushed) >= 1000) { R.rushed = now; var cd = G.AttackCooldowns.h; Object.keys(cd).forEach(function (t) { if (num(cd[t]) > 1) cd[t] = Math.max(1, num(cd[t]) - 1); }); }
+      if (heavy) shove(q); if (rel("fire") && Math.random() < .1) ignite(q);
+      if (rel("finish") && !(q.big) && left < num(q.full) * (R.kind === "tough" && q.key === R.at[1] ? .08 : .15)) { puff(at(q).x, at(q).y - 24); tap(q, left / Math.max(1, A345._customBlock_DungeonStat("DMG")) * 3 + 2); }
+      return v;
+    };
+  }
+  function shove(q) {
+    if (q.big || q.push || q.leap || q.run) return; var x = q.a.getXCenter(), d = x < pc().x ? -1 : 1, goal = clamp(x + d * 70, Math.min(x, lo(q)), Math.max(x, hi(q))), now = Date.now(); q.push = { x0: x, dx: goal - x, drop: 0, h: 14, t: now, ms: 260 }; q.still = Math.max(q.still || 0, now + 420);
+  }
+  function ignite(q) {
+    var now = Date.now(); if (!alive(q) || now < num(q.burnt)) return; q.burnt = now + 6500; for (var i = 1; i <= 6; i++) later(i * 500, function () {
+      if (!alive(q)) return; ember(q); tap(q, 1 / 6); var p = at(q); each(function (z) { if (z !== q && !z.toy && Math.abs(at(z).x - p.x) < 55 && Math.abs(at(z).y - p.y) < 50) ignite(z); }); });
+  }
+  function fell(q) {  /* a mob has died, whatever killed it */
+    var p = at(q), x = p.x, y = p.y; if (rel("chain") && R.state === "fight") later(70, function () { burst(x, y - 24, 95); each(function (z) { if (z !== q && !z.toy && Math.hypot(at(z).x - x, at(z).y - y) < 105) tap(z, 1.5); }); });
+    if (Math.random() < .01) loot.push({ x: x, y: y, c: Math.floor(Math.random() * 3), t: Date.now(), room: R.room });
+  }
+  /* before a hit: true if it is blocked */
+  function guarded() {
+    if (!rel("shield") || Date.now() - num(R.blocked) < 20000 || num(G.TakeDmgTimer) >= .01) return false; R.blocked = Date.now(); R.safe = Math.max(R.safe, Date.now() + 900); var p = pc(); burstSmall(p.x, p.y - 30); gains.push({ s: "Blocked!", c: "#8fc8ff", t: Date.now() }); return true;
+  }
+  function burstSmall(x, y) { play("263:Nuke", 0, 11, x, y, 1.5, { ms: 35 }); }
+  function wounded(hp) {  /* after a hit: hp is what you had before */
+    if (num(G.PlayerHP) >= hp) return; var now = Date.now(); R.hitAt = now; if (rel("ghost")) R.safe = Math.max(R.safe, now + 1900);
+    if (num(G.PlayerHP) < .001 && rel("totem") && R.totem !== R.world) { R.totem = R.world; G.PlayerHP = maxHP() / 2; R.safe = Math.max(R.safe, now + 2500); var p = pc(); burst(p.x, p.y - 30, 120); banner = { text: "Not today!", sub: "The Totem saved you. It works again in the next world", t: now }; S.startShakingScreen(.015, .4); }
+  }
+  function heal(n, tell) {  /* in full decimals: the number on the bar is the only thing that is rounded */
+    var max = maxHP(), had = num(G.PlayerHP); if (had <= 0 || had >= max) return 0; G.PlayerHP = Math.min(max, had + n); n = G.PlayerHP - had; if (tell) gains.push({ n: n, t: Date.now() }); return n;
+  }
+  function relicTick() {
+    var now = Date.now(), dt = clamp((now - num(R.relT || now)) / 1000, 0, .1), p = pc(); R.relT = now; if (R.sta > staMax()) R.sta = staMax();
+    if (rel("patience") && R.state === "fight" && now - Math.max(num(R.hitAt), R.moved) > 8000) heal(maxHP() * .01 * dt);
+    if (rel("shoulder") && R.dash) { var D = R.dash; D.hit = D.hit || []; each(function (q) { if (q.toy || D.hit.indexOf(q) !== -1 || Math.abs(at(q).x - p.x) > (q.big ? 70 : 40) || Math.abs(at(q).y - p.y) > 45) return; D.hit.push(q); puff(at(q).x, at(q).y - 22); tap(q, .33); if (!q.big) startOver(q); }); }
+    loot = loot.filter(function (l) { if (l.room !== R.room) return false; if (R.state !== "clear" && (now - l.t < 350 || Math.abs(l.x - p.x) > 30 || Math.abs(l.y - p.y) > 50)) return true; found(l.c); return false; });
+  }
+  function startOver(q) {
+    var now = Date.now(); if (q.leap) { q.a.setY(q.y0); q.leap = null; } q.cut = (q.cut | 0) + 1; q.run = null; q.mark = 0; R.acts = R.acts.filter(function (z) { return z.q !== q || now - z.t >= z.warn; }); q.still = Math.max(q.still || 0, now + 350); q.next = Math.max(q.next, now + between(1200, 2000));
+  }
+  function found(c) { R.drops = R.drops || []; R.drops.push(c); note = { text: "You found " + (c === 1 ? "an " : "a ") + RELIC[c].name + " Enhancer! " + (R.state === "clear" ? "" : "Open it after this map."), t: Date.now(), ms: 3000 }; if (R.state === "clear") openDrops(); }
+  function openDrops() { (R.drops || []).forEach(function (c) { R.prizes.push({ c: c, get ids() { return this.got || (this.got = rollRelic(c)); }, text: "Open the " + RELIC[c].name + " Enhancer" }); }); R.drops = []; }
+  function relicClear() {  /* a map is done */
+    if (rel("grow")) { R.grown = Math.min(15, num(R.grown) + 1); G.PlayerHP = Math.min(maxHP(), num(G.PlayerHP) + 1); }
+    if (rel("interest")) { var n = Math.floor(Math.min(cash() * .1, 60 * [1, 2.6, 4.5][R.world])); if (n > 0) { money(n); note = { text: "Interest: +$" + n, t: Date.now(), ms: 2600 }; } } openDrops();
+  }
+  function paintLoot(g, now) { loot.forEach(function (l) { var c = gem(l.c); if (c) stamp(g, fitTo(c, 26), l.x, l.y - 4 - Math.abs(Math.sin(now / 300)) * 5, 1, { foot: true }); }); }
+  /* the three places at the top, next to your money */
+  function relicBar(g, m) {
+    var tip = null, L = R.rel || [null, null, null]; [0, 1, 2].forEach(function (c, i) { var x = 118 + i * 38, k = L[c], p = gem(c); g.fillStyle = "#17131f"; g.fillRect(x, 6, 36, 36); g.fillStyle = k ? RELIC[c].c : "#3a3a58"; g.fillRect(x + 2, 8, 32, 32); g.fillStyle = "#1c1b30"; g.fillRect(x + 4, 10, 28, 28); if (p) { g.globalAlpha = k ? 1 : .2; g.drawImage(fitTo(p, 28), x + 4, 10); g.globalAlpha = 1; }
+      var wait = k === "shield" ? clamp(1 - (Date.now() - num(R.blocked)) / 20000, 0, 1) : k === "totem" && R.totem === R.world ? 1 : 0; if (wait) { g.fillStyle = "rgba(20,16,32,.78)"; g.fillRect(x + 4, 10, 28, Math.round(28 * wait)); } if (m.x > x && m.x < x + 38 && m.y > 6 && m.y < 42) tip = { x: x, c: c, k: k }; });
+    R.relTip = tip; return 3 * 38 + 6;
+  }
+  function relicTip(g, t) { var k = t.k, now_ = k === "grow" ? " Now +" + num(R.grown) + "." : k === "rich" ? " Now +" + Math.round((Math.min(.4, .02 * Math.floor(cash() / 100))) * 100) + "%." : k === "locked" && R.lock ? " Now +" + 5 * R.lock.n + "%." : k === "totem" ? R.totem === R.world ? " Used up in this world." : " Ready." : ""; g.font = "16px " + FONT; var l = wrapText(g, k ? about(t.c, k) + now_ : "Buy one in the shop, or find one. Mobs drop them with a 1% chance.", 250); plate(g, t.x, 46, 276, 36 + l.length * 18); word(g, k ? RELIC[t.c].all[k][0] : RELIC[t.c].name + " Enhancer", t.x + 12, 68, 18, RELIC[t.c].c, "left"); l.forEach(function (s, i) { word(g, s, t.x + 12, 87 + i * 18, 16, "#ffffff", "left"); }); }
 
 
   /* ================= IdleOn's own effect sprites: "set:animation" ================= */
@@ -1060,7 +1168,7 @@ function dropOf(key) { return "item:" + { carrotO: "Jungle3", poopBig: "Sewers1b
   function director() {
     var now = Date.now(), p = pc(), left = 0, dt = clamp((now - (R.last || now)) / 1000, 0, .05); R.last = now; arrive_(now, p);
     Object.keys(R.mobs).forEach(function (id) {
-      var q = R.mobs[id]; if (!alive(q)) { if (!q.dead) { q.dead = true; R.kills++; if (!q.toy) leech(q); if (q.a.fadeTo && q.hidden) q.a.fadeTo(1, .1); if (q.toy) puff(at(q).x, at(q).y - 14); } return; } if (q.toy) { if (R.boss && !alive(R.boss)) { puff(at(q).x, at(q).y - 14); q.dead = true; hush(q.a, q.m); return; } q.a.disableActorDrawing(); } else left++;
+      var q = R.mobs[id]; if (!alive(q)) { if (!q.dead) { q.dead = true; R.kills++; if (!q.toy) { leech(q); fell(q); } if (q.a.fadeTo && q.hidden) q.a.fadeTo(1, .1); if (q.toy) puff(at(q).x, at(q).y - 14); } return; } if (q.toy) { if (R.boss && !alive(R.boss)) { puff(at(q).x, at(q).y - 14); q.dead = true; hush(q.a, q.m); return; } q.a.disableActorDrawing(); } else left++;
       if (q.run) { if (now > q.run.end || q.a.getXCenter() < q.run.lo && q.run.d < 0 || q.a.getXCenter() > q.run.hi && q.run.d > 0) { var rf = q.run.f; q.run = null; q.a.setXVelocity(0); q.still = now + 350; if (rf) rf(); } else { if (q.run.trail && now > (q.run.tt || 0)) { q.run.tt = now + 110; q.run.trail(at(q).x); } q.a.setX(q.a.getX() + q.run.d * q.run.v * dt); q.a.setXVelocity(q.run.d * .01); face(q, q.run.d); if (Math.abs(q.a.getXCenter() - p.x) < 34 && Math.abs(footY(q.node) - p.y) < 40) hurt(power(q)); } }
       if (q.leap) { var k = (now - q.leap.t) / q.leap.ms; if (k >= 1) { q.a.setX(q.leap.x0 + q.leap.dx); q.a.setY(q.y0); var f = q.leap.then; q.leap = null; q.still = now + 350; if (f) f(); } else { q.a.setX(q.leap.x0 + q.leap.dx * k); q.a.setY(q.y0 - q.leap.h * 4 * k * (1 - k)); face(q, q.leap.dx < 0 ? -1 : 1); if (k > .55 && high(q) < (q.big ? 60 : 36) && Math.abs(q.a.getXCenter() - p.x) < (q.big ? 80 : 32) && Math.abs(footY(q.node) - p.y) < 40) hurt(power(q)); } }
       if (q.push) { var z = (now - q.push.t) / q.push.ms, ez = 1 - (1 - Math.min(1, z)) * (1 - Math.min(1, z)); q.a.setX(q.a.getX() + q.push.x0 + q.push.dx * ez - q.a.getXCenter()); q.a.setXVelocity(0); if (z >= 1) { q.a.setY(q.y0); q.push = null; } else { q.a.setY(q.y0 - q.push.drop * (1 - z * z) - q.push.h * 4 * z * (1 - z)); return; } }
@@ -1110,8 +1218,8 @@ function dropOf(key) { return "item:" + { carrotO: "Jungle3", poopBig: "Sewers1b
     plays = plays.filter(function (q) { var n = Math.floor((now - q.t) / q.ms); if (n >= q.f.length) return false; stamp(g, q.f[n], q.x, q.y, q.k, { foot: q.foot }); return true; });
     each(function (q) { if (q.toy) paintFroge(g, q, now); if (q.run && now > (q.run.pf || 0)) { q.run.pf = now + 140; puff(at(q).x - q.run.d * 16, at(q).y - 10); } if (q.stun > now) { var S_ = piece("479:4", 0, 3); stamp(g, S_[Math.floor(now / 110) % 4], at(q).x, at(q).y - (q.big ? 205 : 58), 1); } });
     Object.keys(R.mobs).forEach(function (i) { var q = R.mobs[i]; if (alive(q) && q.mark > now && !q.hidden) { var h = q.big ? 215 : Math.max(46, num(G.MonsterDefinitionsGET.h[q.key].h.HeightOfMonster) * 2); stamp(g, fx("199:8").f[0], at(q).x, at(q).y - h - 16 - Math.abs(Math.sin(now / 70)) * 5, 2); } });
-    paintDash(g, now); if (R.event) paintEvent(g, now);
-    gains = gains.filter(function (h) { var e = (now - h.t) / 900, p = pc(); if (e >= 1) return false; g.globalAlpha = Math.min(1, 2 - 2 * e); word(g, "+" + h.n, p.x + 26, p.y - 62 - 30 * e, 22, "#6dff94"); g.globalAlpha = 1; return true; });
+    paintLoot(g, now); paintDash(g, now); if (R.event) paintEvent(g, now);
+    gains = gains.filter(function (h) { var e = (now - h.t) / 900, p = pc(); if (e >= 1) return false; g.globalAlpha = Math.min(1, 2 - 2 * e); word(g, h.s || "+" + (h.n < 10 && Math.round(h.n * 10) % 10 ? h.n.toFixed(1) : Math.round(h.n)), p.x + 26, p.y - 62 - 30 * e, 22, h.c || "#6dff94"); g.globalAlpha = 1; return true; });
     puffs = puffs.filter(function (s) { var n = Math.floor((now - s.t) / 60), l = fx("199:4").f; if (n >= l.length) return false; stamp(g, l[n], s.x, s.y, 1.5); return true; }); g.restore();
     var q = R.boss; if (q && (alive(q) || now < R.coming)) { R.show = R.show === undefined ? health(q) : R.show + (health(q) - R.show) * .15; g.fillStyle = "#17131f"; g.fillRect(257, 68, 446, 22); g.fillStyle = "#8d90a0"; g.fillRect(259, 70, 442, 18); g.fillStyle = "#2a2533"; g.fillRect(261, 72, 438, 14); g.fillStyle = q.mad ? "#e0602a" : "#d8404e"; var bw = Math.round(438 * clamp(R.show / q.max, 0, 1)); g.fillRect(261, 72, bw, 14); g.fillStyle = q.mad ? "#ffb14a" : "#ff7a7a"; g.fillRect(261, 72, bw, 6); word(g, title(q.key), 480, 66, 22, "#ffffff"); }
     if (R.state !== "over") topBar(g);
@@ -1155,8 +1263,8 @@ function dropOf(key) { return "item:" + { carrotO: "Jungle3", poopBig: "Sewers1b
   var vals = null;
   function wrap() {
     A345._customBlock_Dungon = (function (old) { return function () { if (!R || R.gone) return old.apply(this, arguments); var h = G.DNSM.h; if (!h.dmgCritSpdUVAL) { vals = vals || { dmgCritSpdUVAL: smap({}), blockStackVAL: 0, sneakCRVAL: 0, skillingDmgVAL: 0 }; Object.keys(vals).forEach(function (k) { if (h[k] === undefined) h[k] = vals[k]; }); } return 1.5; }; })(A345._customBlock_Dungon);  /* 1.5: dungeon rules, but none of the real dungeons */
-    A345._customBlock_DungeonStat = (function (old) { return function (n) { if (R) A345._customBlock_Dungon(); var v = old.apply(this, arguments); return R && R.cls ? n === "HP" ? Math.max(5, Math.round((v + R.cls.hp + 5 * R.world + (R.boon ? R.boon.hp : 0)) * (R.boon ? R.boon.part : 1))) : n === "MP" ? STAMINA : n === "CRITCHANCE" ? v + own("LUCK") : n === "DMG" ? v * R.cls.might * (R.boon ? R.boon.dmg : 1) : n === "cash" ? v * (1 + own("CASH") / 100) : v : v; }; })(A345._customBlock_DungeonStat);
-    A345._customBlock_DungeonCalc = (function (old) { return function (n) { return R && n === "TraitBonus" ? 0 : R && n === "NpcShopCost" ? Math.round(old.apply(this, arguments) * PRICE[arguments[1]] * [1, 2.6, 4.5][R.world]) : old.apply(this, arguments); }; })(A345._customBlock_DungeonCalc);
+    A345._customBlock_DungeonStat = (function (old) { return function (n) { if (R) A345._customBlock_Dungon(); var v = old.apply(this, arguments); return R && R.cls ? n === "HP" ? Math.max(5, Math.round((v + R.cls.hp + 5 * R.world + (R.boon ? R.boon.hp : 0) + (rel("grow") ? num(R.grown) : 0)) * (R.boon ? R.boon.part : 1))) : n === "MP" ? staMax() : n === "CRITCHANCE" ? v + own("LUCK") : n === "DMG" ? v * R.cls.might * (R.boon ? R.boon.dmg : 1) * relicDmg() : n === "cash" ? v * (1 + own("CASH") / 100) : v : v; }; })(A345._customBlock_DungeonStat);
+    A345._customBlock_DungeonCalc = (function (old) { return function (n) { return R && n === "TraitBonus" ? 0 : R && n === "NpcShopCost" ? num(arguments[1]) > 2 && num(arguments[1]) < 6 ? relicCost() : Math.round(old.apply(this, arguments) * PRICE[arguments[1]] * [1, 2.6, 4.5][R.world]) : old.apply(this, arguments); }; })(A345._customBlock_DungeonCalc);
     A266._customBlock_CardBonusREAL = (function (old) { return function (n) { return R && (n >= 61 && n <= 74 || n === 86) ? 0 : old.apply(this, arguments); }; })(A266._customBlock_CardBonusREAL);
     A266._customBlock_EtcBonuses = (function (old) { return function (n) { return R && num(n) >= 31 && num(n) <= 41 ? 0 : old.apply(this, arguments); }; })(A266._customBlock_EtcBonuses);
     A12._customBlock_TotalStats = (function (old) { return function (n) { if (!R || R.gone || !(n in COUNTED)) return old.apply(this, arguments); return own(n); }; })(A12._customBlock_TotalStats);
@@ -1165,13 +1273,13 @@ function dropOf(key) { return "item:" + { carrotO: "Jungle3", poopBig: "Sewers1b
     S.switchScene = (function (old) { return function (id) { if (R && !hopping) { if (id === 10) location.reload(); else stay(); return; }
       var cls = E.scene && E.scene.ID === 10 && safe && id === S.getIDForScene(G.CustomLists.h.MapName[num(G.CurrentMap) | 0]) && CLASSES.filter(function (c) { return c.name === user(); })[0]; if (!R && cls) { begin(cls); return; } return old.apply(this, arguments); }; })(S.switchScene);
     A124._customBlock_DealDmgToPlayer = (function (old) { return function (n) {
-      if (!R || R.gone || mine || !(num(n) > 0)) return old.apply(this, arguments);
+      if (R && R.cls && mine) { if (guarded()) return ""; var was = num(G.PlayerHP), v_ = old.apply(this, arguments); wounded(was); return v_; } if (!R || R.gone || mine || !(num(n) > 0)) return old.apply(this, arguments);
       var now = Date.now(), p = pc(), rush = R.mobs && Object.keys(R.mobs).some(function (k) { var q = R.mobs[k]; return q && q.a && (q.run || q.leap) && alive(q) && Math.abs(at(q).x - p.x) < 90; });
       var close = Object.keys(R.mobs || {}).map(function (k) { return R.mobs[k]; }).filter(function (q) { return q && q.a && alive(q) && Math.abs(at(q).x - p.x) < 75 && Math.abs(at(q).y - p.y) < 60; }); if (close.length && close.every(function (q) { return high(q) > 36; })) return "";  /* it flies over your head */
       var real = close.filter(function (q) { return !(q.big && !q.run && !q.leap) && high(q) <= 36; }); if (close.length && !real.length) return "";  /* a boss only hurts with what he does, not by standing there */
       if (close.length && real.length < close.length) arguments[0] = Math.min(num(n), Math.max.apply(null, real.map(power)));
       if (R.state !== "fight" || now < R.safe || now - touched < (rush ? 1300 : 2600)) return "";
-      var hp = num(G.PlayerHP), r = old.apply(this, arguments); if (num(G.PlayerHP) < hp) touched = now; return r;
+      if (guarded()) { touched = now; return ""; } var hp = num(G.PlayerHP), r = old.apply(this, arguments); if (num(G.PlayerHP) < hp) { touched = now; wounded(hp); } return r;
     }; })(A124._customBlock_DealDmgToPlayer);
     var ach = owner("_customBlock_Reg_ach_add_status"); if (ach) ach._customBlock_Reg_ach_add_status = (function (old) { return function () { return safe ? "" : old.apply(this, arguments); }; })(ach._customBlock_Reg_ach_add_status);  /* the three fresh characters earn no achievements */
     /* how long a swing takes: the game would add the attack speed of your whole account (meals, chips, bubbles) */
@@ -1189,7 +1297,7 @@ function dropOf(key) { return "item:" + { carrotO: "Jungle3", poopBig: "Sewers1b
     var act = owner("_customBlock_ActionBlock"); act._customBlock_ActionBlock = (function (old) { return function (n) { if (R && n === "anyBasicAttack") R.swing = Date.now(); return old.apply(this, arguments); }; })(act._customBlock_ActionBlock);
     Object.keys(C).forEach(function (k) { var p = C[k] && C[k].prototype; if (p && Object.prototype.hasOwnProperty.call(p, "_customEvent_TalkToNPC")) p._customEvent_TalkToNPC = (function (old) { return function () { if (R) return; return old.apply(this, arguments); }; })(p._customEvent_TalkToNPC); });  /* nobody in a map sells you another class */
     wrapImages();
-    wrapBars(); safeTravel();
+    A124._customBlock_CreateDmgPixel = hitHook(A124._customBlock_CreateDmgPixel); wrapBars(); safeTravel();
   }
   function stay() { var a = player(), M = G.PlayerMoveMaps, u = user(); if (!a) return; M[0].h[u] = 0; M[1].h[u] = 0; }
   /* only what was found in this run counts */
@@ -1206,7 +1314,7 @@ function dropOf(key) { return "item:" + { carrotO: "Jungle3", poopBig: "Sewers1b
     if (R.state === "travel") { try { hideTop(); } catch (e) {} if (!hopping && player() && !(E.isTransitioning && E.isTransitioning()) && scene === S.getIDForScene(G.CustomLists.h.MapName[R.at[0]]) && G.PixelHelperActor[9] && num(S.getValueForScene(G.SceneEvents_n, "_NumberOfNodes")) >= 0 && Date.now() - R.moved > 1700) arrive(); }
     else if (R.state !== "over") { for (var x = 0; x < G.Exp0.length; x++) G.Exp0[x] = 0;  /* nobody levels up in a run */
       if (R.kind === "shop" && (num(G.MenuType) > 6 || num(G.MenuType) < 1 && num(G.MenuType2) !== 0 || num(G.MenuType) === 1 && num(G.MenuType2) !== 0)) { G.MenuType = 0; G.MenuType2 = 0; }  /* the chest, the forge and the rest of a town stay shut: only the shop is open */
-      if (R.state === "ready" || R.state === "fight" || R.kind === "event") quiet(); if (!R.sweep || Date.now() - R.sweep > 700) { R.sweep = Date.now(); noGifts(); } if (G.PlayerHP <= 0 && R.cls && Date.now() - R.moved > 3000) { finish(false); } else { if (R.cls && num(G.CharacterClass) !== R.cls.id) G.CharacterClass = R.cls.id; swingTurn(); hideTop(); askTick(); shopTick(); dashTick(); director(); } }
+      if (R.state === "ready" || R.state === "fight" || R.kind === "event") quiet(); if (!R.sweep || Date.now() - R.sweep > 700) { R.sweep = Date.now(); noGifts(); } if (G.PlayerHP <= 0 && R.cls && Date.now() - R.moved > 3000) { finish(false); } else { if (R.cls && num(G.CharacterClass) !== R.cls.id) G.CharacterClass = R.cls.id; swingTurn(); hideTop(); askTick(); shopTick(); dashTick(); relicTick(); director(); } }
     draw();
   }
 

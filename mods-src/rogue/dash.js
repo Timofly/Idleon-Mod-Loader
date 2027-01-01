@@ -82,7 +82,7 @@
   }
   function hatOn(v) { var im = R.hatPic && player() && hatOf(player()); if (im && im.set_alpha) im.set_alpha(v); }
   function dashTick() {
-    var now = Date.now(), dt = clamp((now - num(R.staT || now)) / 1000, 0, .1), D = R.dash, a = player(); R.staT = now; if (R.sta === undefined) R.sta = STAMINA; if (!D) { if (now - num(R.dashed) > 450) R.sta = Math.min(STAMINA, R.sta + REGEN * dt); }
+    var now = Date.now(), dt = clamp((now - num(R.staT || now)) / 1000, 0, .1), D = R.dash, a = player(); R.staT = now; if (R.sta === undefined) R.sta = staMax(); if (!D) { if (now - num(R.dashed) > 450) R.sta = Math.min(staMax(), R.sta + REGEN * dt); }
     G.PlayerMP = Math.floor(R.sta); barTick(); if (!D) { gearPics(); return; } if (!a || R.state === "travel" || R.state === "over" || num(G.PlayerHP) <= 0) { endDash(); return; }
     var k = Math.min(1, (now - D.t) / DASHTIME), n = D.node, x = clamp(D.x + D.d * DASHWAY * (1 - Math.pow(1 - k, 1.7)), num(G.NodeX[n]) + 8, num(G.NodeLength[n]) - 8), M = G.PlayerMoveMaps, u = user(); D.now = x; D.k = k;
     M[0].h[u] = 1; M[1].h[u] = 0; M[2].h[u] = n; a.setXVelocity(0); a.setYVelocity(0); a.setX(x - 47); a.setY(footY(n) - 49); if (now - D.puff > 75 && k > .1 && k < .8) { D.puff = now; D.old.push([x, now, k]); } if (k >= 1) endDash();

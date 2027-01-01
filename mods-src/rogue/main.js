@@ -1,6 +1,6 @@
 // @name        IdleOn Roguelike
 // @description IdleOn as a roguelike: pick a class, start with nothing, clear real maps with your real character, choose your way between easy and extreme maps, take an item after each, spend your cash in the shop, beat three bosses. The character screen shows the three classes: choose one and press PLAY.
-// @version     0.6.1
+// @version     0.7.0
 // @author      Timofly & Claude lol
 /* Runs inside IdleOn on IdleOn's own dungeon rules (own health, damage, item cards). Everything on screen is read from your running game.
    Your own characters are never loaded: the game only gets three fresh ones, and nothing they do is saved. Untick the mod to play your own. Font: Jersey 15, SIL Open Font License. */
@@ -224,8 +224,8 @@ function quiet() { (G.MapMonstersList || []).forEach(function (a) { try { var m 
     var ok = reachable(), L = nodes().filter(function (n) { return ok[n[0]] && !(R.at[0] === 16 && n[0] === 3); }), p = pc(), big = /^(frogGR|snakeZ|iceBossZ)$/.test(key), here = player().behaviors.getBehavior("ActorEvents_20")._PlayerNode | 0; if (!L.length) return;
     var close = L.filter(function (q) { return q[1] > 150 && num(G.NodeX[q[0]]) < p.x + 560 && num(G.NodeLength[q[0]]) > p.x - 560 && Math.abs(footY(q[0]) - p.y) < 270; }), mine = L.filter(function (q) { return q[0] === here; })[0] || L[0], n = near || big || !close.length || Math.random() < .6 && mine[1] > 300 ? mine : pick(close), a = num(G.NodeX[n[0]]) + 30, b = num(G.NodeLength[n[0]]) - 60, x = between(a, Math.max(a + 1, b));
     a = Math.max(a, Math.min(p.x - 430, b - 40)); b = Math.min(b, Math.max(p.x + 430, a + 40)); x = between(a, Math.max(a + 1, b)); if (n[0] === here) { for (var g = 0; g < 12 && Math.abs(x - p.x) < 150 || g < 1; g++) x = between(a, Math.max(a + 1, b)); if (big) x = clamp(p.x + (p.x > (num(G.NodeX[n[0]]) + num(G.NodeLength[n[0]])) / 2 ? -330 : 330), a + 40, Math.max(a + 41, b - 40)); }
-    G.DummyText3 = "none"; A124._customBlock_CreateMonster(key, n[0], Math.round(x)); var act = S.getLastCreatedActor(), m = mind(act), id = m._MonsterID; G.MonsterRespawnTime[id + num(S.getValueForScene(G.SceneEvents_n, "_NumberOfEnemies")) | 0] = -10; G.MonsterAlive[id] = 1; G.MonsterWillDie[id] = 0; var no = R.count = (R.count || 0) + 1; R.mobs[no] = { a: act, m: m, key: key, node: n[0], next: Date.now() + between(1500, 3500), big: big, y0: act.getY() }; var least = A345._customBlock_DungeonStat("DMG") * Math.sqrt(RUNS[R.diff].hp) * (big ? 80 : R.kind === "tough" && key === R.at[1] ? 17 : [1.1, 1.4, 1.8, 2.3][R.way.d]); if (num(G.MonsterHP[id]) < least) { G.MonsterHP[id] = Math.round(least); m._MonsterHPtot = Math.round(least); }  /* mobs keep up a little, however strong you got */
-    if (big) { R.boss = R.mobs[no]; R.boss.max = num(G.MonsterHP[id]); } puff(x, footY(n[0]) - 24); try { sink(act); } catch (e) { /* the map stays as it is */ }
+    G.DummyText3 = "none"; A124._customBlock_CreateMonster(key, n[0], Math.round(x)); var act = S.getLastCreatedActor(), m = mind(act), id = m._MonsterID; G.MonsterRespawnTime[id + num(S.getValueForScene(G.SceneEvents_n, "_NumberOfEnemies")) | 0] = -10; G.MonsterAlive[id] = 1; G.MonsterWillDie[id] = 0; var no = R.count = (R.count || 0) + 1; R.mobs[no] = { a: act, m: m, key: key, node: n[0], next: Date.now() + between(1500, 3500), big: big, y0: act.getY() }; var least = A345._customBlock_DungeonStat("DMG") / relicDmg() * Math.sqrt(RUNS[R.diff].hp) * (big ? 80 : R.kind === "tough" && key === R.at[1] ? 17 : [1.1, 1.4, 1.8, 2.3][R.way.d]); if (num(G.MonsterHP[id]) < least) { G.MonsterHP[id] = Math.round(least); m._MonsterHPtot = Math.round(least); }  /* mobs keep up a little, however strong you got */
+    R.mobs[no].full = num(G.MonsterHP[id]); if (big) { R.boss = R.mobs[no]; R.boss.max = num(G.MonsterHP[id]); } puff(x, footY(n[0]) - 24); try { sink(act); } catch (e) { /* the map stays as it is */ }
   }
   /* the game renumbers its mobs whenever one dies: always ask for the number of right now */
   function idOf(q) { return num(q.m._MonsterID) | 0; }
@@ -238,11 +238,11 @@ function quiet() { (G.MapMonstersList || []).forEach(function (a) { try { var m 
   function cleared() {
     var last = R.kind === "boss" && R.world === 2; R.state = "clear"; R.acts = []; R.shots = []; R.safe = Date.now() + 9e7; banner = { text: "Map cleared!", sub: last ? "" : "Your item is ready", t: Date.now() };
     if (last) { pay((R.way.d === 3 ? 13 : 8) * 3 + 30); later(1800, function () { R.step++; finish(true); }); return; }
-    rest(); var w = R.way, got = pay(R.kind === "boss" ? (w.d === 3 ? 13 : 8) * (R.world + 1) : [1, 2, 3, 5][w.d] + R.world); R.prizes = [{ ids: offer(w), text: "Take your item", way: w }]; banner.sub = "+" + got + (got === 1 ? " Flurbo" : " Flurbos"); R.free = Date.now() + 300; makeWays();
+    rest(); var w = R.way, got = pay(R.kind === "boss" ? (w.d === 3 ? 13 : 8) * (R.world + 1) : [1, 2, 3, 5][w.d] + R.world); R.prizes = [{ ids: offer(w), text: "Take your item", way: w }]; relicClear(); banner.sub = "+" + got + (got === 1 ? " Flurbo" : " Flurbos"); R.free = Date.now() + 300; makeWays();
   }
   /* the harder the way, the rarer the reward: common, uncommon, rare, epic, legendary */
   var CHANCE = [[[70, 25, 5, 0, 0], [54, 34, 11, 1, 0], [42, 37, 17, 4, 0]], [[60, 30, 9, 1, 0], [46, 36, 15, 3, 0], [34, 38, 21, 6, 1]], [[0, 64, 29, 6, 1], [0, 56, 33, 9, 2], [0, 46, 38, 13, 3]], [[0, 0, 72, 24, 4], [0, 0, 64, 29, 7], [0, 0, 54, 36, 10]]];
-  function rarity(d, boss) { return draws(boss ? d === 3 ? [0, 0, 0, 65, 35] : [0, 0, 55, 38, 7] : CHANCE[d][R.world]); }
+  function rarity(d, boss) { var l = boss ? d === 3 ? [0, 0, 0, 65, 35] : [0, 0, 55, 38, 7] : CHANCE[d][R.world]; return draws(rel("lucky") ? l.map(function (v, i) { return i < (boss ? 3 : 2) ? v : v * 1.5; }) : l); }
   var DULL = [2, 13, 47, 5, 8, 10, 14, 15, 17, 18, 19, 23, 25, 27, 32, 35, 36, 37, 38, 41, 43, 44];  /* dungeon items that make no sense outside of the real dungeon */
   function offer(way) {  /* three cards: at least two of the promised kind */
     var out = [], T = G.CustomMaps.h.DungItems.h, c = R.cls, boss = way.kind === "boss";
@@ -252,7 +252,7 @@ function quiet() { (G.MapMonstersList || []).forEach(function (a) { try { var m 
       if (kind === "item") { l = Object.keys(T).map(Number).filter(function (n) { return n < 48 && num(T[n][3]) === r && DULL.indexOf(n) === -1 && out.indexOf(n) === -1 && !(r > 2 && num(G.DungItems.h[n]) > 1); }); if (l.length) out.push(pick(l)); return; }
       if (gearCard(id, r, kind === "weapon") && !out.some(function (o) { var q = gearOf(o); return q && (q.key === R.gear[id].key || kind === "gear" && q.slot === R.gear[id].slot); })) { out.push(id); R.gid++; }
     }
-    for (var n = 0; out.length < 3 && n < 90; n++) add(n > 60 ? "item" : out.length < 2 && n < 40 ? way.prize || "item" : pick(["attack", "weapon", "gear", "item", "item"].filter(function (k) { return k !== way.prize; })), Math.min(4, (way.r === undefined ? rarity(way.d, boss) : way.r) + (n > 25 ? 1 : 0)));
+    var want = rel("choice") ? 4 : 3; for (var n = 0; out.length < want && n < 90; n++) add(n > 60 ? "item" : out.length < 2 && n < 40 ? way.prize || "item" : pick(["attack", "weapon", "gear", "item", "item"].filter(function (k) { return k !== way.prize; })), Math.min(4, (way.r === undefined ? rarity(way.d, boss) : way.r) + (n > 25 ? 1 : 0)));
     return out;
   }
   /* ---------- weapons and armor: the ones from IdleOn's dungeon, on a card ---------- */
@@ -270,15 +270,14 @@ function quiet() { (G.MapMonstersList || []).forEach(function (a) { try { var m 
     if (Math.random() < .35 + .15 * r) { two = pick(ARMOR.filter(function (z) { return z !== q; }))[2]; m[two] = Math.max(1, Math.round(gives(two, r) * .45)); }  /* a second bonus: that is what you may lose with the next one */
     ARMOR.forEach(function (z) { if (num(base[z[2]])) m[z[2]] = num(m[z[2]]) - num(base[z[2]]); }); card(id, base.displayName.replace(/\|/g, "_"), r, "_", asset(key + "_x1")); R.gear[id] = { slot: q[1], key: key, mods: m, r: r + R.world * 2 }; return true;
   }
-  /* some weapons have Lifesteal: every kill heals this many percent of your max HP. What is less than 1 HP is kept for the next kill */
+  /* some weapons have Lifesteal: every kill heals this many percent of your max HP. HP has decimals */
   var LEECH = [1, 2, 2, 3, 4], gains = [];
   function leech(q) {
-    var p = own("Lifesteal"), max = A345._customBlock_DungeonStat("HP"), n; if (!p || G.PlayerHP <= 0) return; if (num(G.PlayerHP) >= max) { R.blood = 0; return; }
-    R.blood = num(R.blood) + max * p / 100; n = Math.min(Math.floor(R.blood + 1e-6), Math.ceil(max - num(G.PlayerHP))); if (n < 1) return; R.blood -= n; G.PlayerHP = Math.min(max, num(G.PlayerHP) + n); gains.push({ n: n, t: Date.now() });
+    var p = own("Lifesteal"); if (p) heal(maxHP() * p / 100, true);
   }
   function wear(g) { G.EquipmentOrder[0][g.slot] = g.key; G.EquipmentQuantity[0][g.slot] = 1; var s = noStats(); Object.keys(g.mods).forEach(function (k) { s.h[k] = g.mods[k]; }); if (g.r !== undefined) { R.worn = R.worn || {}; R.worn[g.slot] = g.r; } G.EquipmentMap[0][g.slot] = s; }
-  function gained(id) { if (id >= 220) wear(R.gear[id]); else if (id >= 100) { Object.keys(IDS).forEach(function (k) { if (IDS[k] === id) learn(k); }); }}
-  function rest() { G.PlayerHP = Math.min(A345._customBlock_DungeonStat("HP"), num(G.PlayerHP) + Math.ceil(A345._customBlock_DungeonStat("HP") * (R.kind === "boss" ? 1 : .35))); }
+  function gained(id) { if (id >= 220) wear(R.gear[id]); else if (id >= 100 && !takeRelic(id)) { Object.keys(IDS).forEach(function (k) { if (IDS[k] === id) learn(k); }); }}
+  function rest() { G.PlayerHP = Math.min(A345._customBlock_DungeonStat("HP"), num(G.PlayerHP) + A345._customBlock_DungeonStat("HP") * (R.kind === "boss" || rel("breather") ? 1 : .35)); }
   /* ---------- the shop: IdleOn's own dungeon shop, once in every world: in its town, right before the boss ----------
      the game keeps the cash in NONdummies[12] and how often each of the seven things was bought in [14] to [20] */
   var PRICE = [2.5, 1.5, 1.25, 2, 2, 1.75, 3], GROUPS = { 1: [0, 2, 4, 6], 2: [5, 3] };
@@ -301,12 +300,7 @@ function quiet() { (G.MapMonstersList || []).forEach(function (a) { try { var m 
     if (i === 0) { for (r = rarity(1); r < 5; r++) if (gearCard(R.gid, r, true)) { cardsOf([R.gid++]); return; } return "He has no better weapon than yours. Money back!"; }
     if (i < 3) { for (n = 0; n < 24 && ids.length < 2; n++) { r = Math.min(4, rarity(1) + (n > 11 ? 1 : 0)); if (gearCard(R.gid, r, false, GROUPS[i].filter(function (s) { return !ids.some(function (id) { return R.gear[id].slot === s; }); }))) ids.push(R.gid++); } if (!ids.length) return "He has nothing better than what you wear. Money back!"; cardsOf(ids); return; }
     if (i === 6) { var T = G.CustomMaps.h.DungItems.h; for (n = 0; n < 60 && ids.length < 3; n++) { r = rarity(1); var l = Object.keys(T).map(Number).filter(function (id) { return id < 48 && num(T[id][3]) === r && DULL.indexOf(id) === -1 && ids.indexOf(id) === -1 && !(r > 2 && num(G.DungItems.h[id]) > 1); }); if (l.length) ids.push(pick(l)); } cardsOf(ids); return; }
-    return enhance(i === 3 ? [1] : GROUPS[i - 3]);
-  }
-  function enhance(slots) {
-    var l = slots.filter(function (s) { return s === 1 || (R.worn || {})[s] !== undefined; }); if (!l.length) return slots[0] === 5 ? "You wear no jewelry yet. Money back!" : "You wear no armor yet. Money back!";
-    var s = pick(l), a = ARMOR.filter(function (q) { return q[1] === s; })[0], k = s === 1 ? "Weapon_Power" : a[2], d = itemDef(G.EquipmentOrder[0][s]), m = G.EquipmentMap[0][s], v = num(d[k]) + num(m.h[k]), up = Math.max(1, Math.round(v * (s === 1 ? .1 : .2)));
-    m.h[k] = num(m.h[k]) + up; note = { text: String(d.displayName).replace(/[_|]/g, " ") + ": now " + (s === 1 ? "Weapon Power " + (v + up) : "+" + (v + up) + a[3].replace(/_/g, " ")), t: Date.now(), ms: 2600 };
+    R.enh = num(R.enh) + 1; cardsOf(rollRelic(i - 3));
   }
   function finish(won) {
     if (R.over) return; R.over = Date.now(); R.state = "over"; R.won = won; R.acts = []; R.shots = []; var old = store(); old.runs = num(old.runs) + 1; if (won) old.wins = num(old.wins) + 1; old.best = Math.max(num(old.best), R.world * ROOMS + R.step); keep(); R.stats = old;

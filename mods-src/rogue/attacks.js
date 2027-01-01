@@ -60,12 +60,13 @@
   function castHook(old) {
     return function (id) {
       var k = R && R.cls && (R.names || {})[num(id)]; if (!k || !ATK[k] || extra) return old.apply(this, arguments);
-      var self = this, args = arguments, r = one(k, old, self, args), n = perk(k, "twice"), gap = COPY[k] || 190, i; follow(k);
+      var self = this, args = arguments, r = one(k, old, self, args), n = perk(k, "twice") + echoes(), gap = COPY[k] || 190, i; follow(k);
       if (perk(k, "back")) again(90, true); for (i = 1; i <= n; i++) { again(gap * i, false); if (perk(k, "back")) again(gap * i + 90, true); }
       function again(ms, turned) { later(ms, function () { if (!player() || G.PlayerHP <= 0) return; var P = player().behaviors.getBehavior("ActorEvents_20"), d = P._PlayerDirection; if (turned) P._PlayerDirection = 1 - d; try { one(k, old, self, args); } finally { P._PlayerDirection = d; } }); }
       return r;
     };
   }
+  function echoes() { if (!rel("echo")) return 0; R.casts = num(R.casts) + 1; if (R.casts % 6) return 0; gains.push({ s: "Echo!", c: "#ffb28f", t: Date.now() }); return 1; }
   function one(k, old, self, args) {  /* cast it once, and make what comes out of it bigger */
     var made = [], make = S.createRecycledActor, big = k === "DAGGERANG" ? 0 : perk(k, "big"), v; casting = k; extra++;
     if (big) S.createRecycledActor = function () { var a = make.apply(this, arguments), l = S.getLastCreatedActor(); if (l) made.push(l); return a; };
