@@ -76,14 +76,14 @@
   }
   function body() { var l = []; [20, 24, 573, 683].forEach(function (t) { (S.getActorsOfType(S.getActorType(t)) || []).forEach(function (a) { if (a && !a.dead && !a.recycled) l.push(a); }); }); return l; }
   function mayDash() { var a = player(); if (!a || !R.cls || R.dash || /^(travel|over)$/.test(R.state) || R.ask || R.route || R.book || R.shop || R.talk || R.wheel || R.jobAsk || (R.swaps || []).length || menuOpen() || num(G.PlayerHP) <= 0) return false; var s = num(G.PlayerMoveMaps[0].h[user()]); return s < 3 && Math.abs(footY(a.behaviors.getBehavior("ActorEvents_20")._PlayerNode | 0) - pc().y) < 14; }
-  /* the dash does not stop at the end of a platform: it goes up or down a step, or falls to the ground right below.
+  /* the dash does not stop at the end of a platform: it goes up or down a step, just like walking.
      Gives back where it leaves (from), where it lands (to) and on which platform (m), or nothing if there is none */
   function overEdge(n, x, d) {
     var e = num(d > 0 ? G.NodeLength[n] : G.NodeX[n]), y = footY(n), best = null; if ((e - x) * d > DASHWAY - 24) return null;
     nodes().forEach(function (q) {
-      var m = q[0], a = num(G.NodeX[m]), b = num(G.NodeLength[m]), dy = footY(m) - y; if (m === n || q[1] < 60 || dy > 430 || !real(m)) return; var near_ = d > 0 ? a : b, far_ = d > 0 ? b : a, j = (G.NodeNeighbors[n] || []).map(Number).indexOf(m), step = j !== -1 && num(G.NodeNeighborType[n][j]) === 0 && Math.abs(dy) < 76 && (near_ - e) * d > -46 && (near_ - e) * d < 36; if (!step && dy < 40) return;  /* up only where you could walk up too, and not onto something that floats there */
+      var m = q[0], a = num(G.NodeX[m]), b = num(G.NodeLength[m]), dy = footY(m) - y; if (m === n || q[1] < 60 || !real(m)) return; var near_ = d > 0 ? a : b, far_ = d > 0 ? b : a, j = (G.NodeNeighbors[n] || []).map(Number).indexOf(m), step = j !== -1 && num(G.NodeNeighborType[n][j]) === 0 && Math.abs(dy) < 76 && (near_ - e) * d > -46 && (near_ - e) * d < 36; if (!step) return;  /* only where you could walk too: nothing that floats there, and no falling down */
       var want = e + d * (dy < 0 ? 30 : clamp(34 + dy * .22, 34, 110)), to = d > 0 ? clamp(want, a + 16, b - 12) : clamp(want, a + 12, b - 16), gap = Math.max(0, (near_ - e) * d);
-      if ((far_ - e) * d < 30 || gap > (step ? 36 : 16) || (to - e) * d < 6 || (to - x) * d > 330) return; var cost = (step ? 0 : 500) + Math.abs(dy) + gap; if (!best || cost < best.cost) best = { m: m, from: e - d * (dy < 0 ? 26 : 6), to: to, dy: dy, cost: cost, a: a + 8, b: b - 8 };
+      if ((far_ - e) * d < 30 || gap > 36 || (to - e) * d < 6 || (to - x) * d > 330) return; var cost = Math.abs(dy) + gap; if (!best || cost < best.cost) best = { m: m, from: e - d * (dy < 0 ? 26 : 6), to: to, dy: dy, cost: cost, a: a + 8, b: b - 8 };
     }); return best;
   }
   function dashNow() {
