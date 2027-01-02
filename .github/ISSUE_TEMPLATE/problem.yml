@@ -1,0 +1,46 @@
+name: Something doesn't work
+description: A crash, a bug, or the mod loader doesn't start
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, and what did you see? Pictures help a lot. You can drop them in here.
+    validations:
+      required: true
+  - type: dropdown
+    id: part
+    attributes:
+      label: Where?
+      options:
+        - The mod loader
+        - IdleOn Roguelike
+        - Idleon Injector
+        - Another mod
+        - I don't know
+    validations:
+      required: true
+  - type: dropdown
+    id: system
+    attributes:
+      label: Your computer
+      options:
+        - Windows
+        - Mac
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version of the mod loader
+      placeholder: "1.4.0"
+  - type: input
+    id: mods
+    attributes:
+      label: Which mods were switched on?
+  - type: textarea
+    id: errors
+    attributes:
+      label: game-errors.txt
+      description: If this file is in the folder of the mod loader, paste what's in it.
+      render: text

@@ -1,0 +1,9 @@
+name: I have an idea
+description: For the mod loader or the Roguelike
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like to have?
+    validations:
+      required: true
