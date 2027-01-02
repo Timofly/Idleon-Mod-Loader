@@ -30,7 +30,7 @@
     var q = COMBO[n]; if (lv < 0) { if (D.combos[n] !== undefined && slots(D) >= 6) { full(); return; } delete D.combos[n]; return; } if (D.combos[n] === undefined) {
       var need = [q.a, q.b].filter(function (k) { return !D.lv[k]; }).length; Object.keys(D.combos).forEach(function (z) { var o = COMBO[z]; if ([o.a, o.b].indexOf(q.a) !== -1 || [o.a, o.b].indexOf(q.b) !== -1) delete D.combos[z]; }); if (slots(D) + need - 1 > 6) { full(); return; } [q.a, q.b].forEach(function (k) { if (num(D.lv[k]) < 2) learnAt(D, k, 2); }); } D.combos[n] = lv;
   }
-  function gymTal(k) { var t = plan().tal; return t === "none" ? 0 : t === "all" ? TAL[k][2].length : num((store().tal || {})[k]); }
+  function gymTal(k) { var t = plan().tal; return t === "none" ? 0 : t === "all" ? TAL[k][4].length : num((store().tal || {})[k]); }
   function rebuild() {  /* makes the character out of the plan */
     var D = plan(), c = R.base, i, has1 = {}; R.world = D.w; R.diff = D.run; R.step = gymRows(D.w)[D.i].kind === "boss" ? ROOMS - 1 : D.step;
     for (i = 0; i < 8; i++) { G.EquipmentOrder[0][i] = "Blank"; G.EquipmentQuantity[0][i] = 0; G.EquipmentMap[0][i] = noStats(); } Object.keys(ATK).forEach(function (k) { G.SkillLevels[talent(k)] = 0; }); G.AttackLoadout.forEach(function (l) { for (var j = 0; j < l.length; j++) l[j] = "Null"; }); Object.keys(G.AttackCooldowns.h).forEach(function (t) { G.AttackCooldowns.h[t] = 0; });
@@ -74,7 +74,7 @@
     else chipRow(g, "Difficulty", 246, DIFF.map(function (o, n) { return { t: o.name, on: D.d === n, c: o.c, f: function () { D.d = n; }, tip: [o.name + ": " + Math.round(o.hp * 100) + "% health, " + Math.round(o.dmg * 100) + "% damage. " + wavesText({ kind: q.kind, d: n }, D.w, D.step), "#ffffff"] }; }));
     if (boss) { head(g, "Modifier", 16, 300); word(g, "Bosses have none", 150, 300, 17, "#8089ad", "left"); } else { var l = MODS.filter(function (k) { return q.kind === "map" || !/long|horde/.test(k); }); chipRow(g, "Modifier", 280, [{ t: "None", on: !D.mod || l.indexOf(D.mod) === -1, f: function () { D.mod = null; } }].concat(l.map(function (k) { return { t: SHORT[k], on: D.mod === k, f: function () { D.mod = k; }, tip: [TWIST[k], "#ffffff"] }; }))); }
     if (boss) { head(g, "Map", 16, 334); word(g, "Always the last one", 150, 334, 17, "#8089ad", "left"); } else chipRow(g, "Map", 314, [0, 1, 2, 3, 4].map(function (n) { return { t: "Map " + (n + 1), w: 90, on: D.step === n, f: function () { D.step = n; }, tip: ["Mobs get 20% more health and 6% more damage with every map of a world", "#ffffff"] }; }));
-    chipRow(g, "Run", 348, RUNS.map(function (o, n) { return { t: o.name, on: D.run === n, c: o.c, f: function () { D.run = n; }, tip: ["The difficulty you pick before a run. " + o.d.replace(/[.,]? ?[+]?\d+%( less)? Flurbos/, ""), "#ffffff"] }; }));
+    chipRow(g, "Run", 348, RUNS.map(function (o, n) { return { t: o.name, w: 112, on: D.run === n, c: o.c, f: function () { D.run = n; }, tip: ["The difficulty you pick before a run. " + o.d.replace(/[.,]? ?[+]?\d+%( less)? Flurbos/, ""), "#ffffff"] }; }));
     chipRow(g, "You", 382, [{ t: "Can die", on: !D.god, f: function () { D.god = false; } }, { t: "Can't die", on: D.god, f: function () { D.god = true; }, tip: ["You get full HP back instead, and it counts how often you would have died", "#ffffff"] }]);
     chipRow(g, "Talents", 414, [["mine", "Yours"], ["none", "None"], ["all", "All of them"]].map(function (o) { return { t: o[1], on: D.tal === o[0], f: function () { D.tal = o[0]; } }; }));
   }

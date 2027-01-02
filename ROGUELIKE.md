@@ -16,8 +16,8 @@ IdleOn as a roguelike. Start with nothing, get stronger after every map, and los
 - **Training:** fight any boss, elite or map with any modifier, and build your character out of every class, attack, weapon and item. You can also choose not to die.
 - **Drop Rate** brings rarer cards and more drops from mobs
 - Some weapons have Lifesteal and heal you with every kill
-- Four difficulties, from Easy to Nightmare
-- Flurbos from every run buy talents that stay for good
+- Six difficulties, from Easy to Insane
+- **A talent tree as big as a map:** 162 talents that you buy with Flurbos and keep for every run, even if you lose
 
 It works without an existing character, and your own characters are never used or changed. Keep it in a modpack of its own.
 

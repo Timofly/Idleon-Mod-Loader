@@ -44,7 +44,7 @@
   }
   /* 75, and half of it more with every one you buy, whatever color: enough to choose, not enough to go through all of them */
   function relicCost(i) {  /* each of the three gets more expensive on its own */
-    return Math.round(75 * Math.pow(1.5, num((R.enh || {})[i])) * [1, 1.5, 2][R.world] * (job("plunder") ? .7 : 1)); }
+    return Math.round(75 * Math.pow(1.5, num((R.enh || {})[i])) * [1, 1.5, 2][R.world] * (job("plunder") ? .7 : 1) * (1 - Math.min(60, tsum("shop")) / 100)); }
 
   /* ---------- what they do ---------- */
   function relicDmg() { return (rel("last") && num(G.PlayerHP) < maxHP() * .3 ? 1.5 : 1) * (rel("rich") ? 1 + Math.min(.4, .02 * Math.floor(cash() / 100)) : 1); }
@@ -55,12 +55,12 @@
     return function (n, a, list) {
       var q = R && R.cls && !small ? mobOf(a) : null; if (!q || q.toy || !alive(q)) return old.apply(this, arguments);
       var now = Date.now(), m = 1, heavy = false, hp = health(q);
-      if (q.tired > now) m *= 1.5; if (rel("locked")) { if (R.lock && R.lock.q === q) R.lock.n = Math.min(10, R.lock.n + 1); else R.lock = { q: q, n: 0 }; m *= 1 + .05 * R.lock.n; }
+      if (q.tired > now) m *= 1.5; if (q.big) m *= 1 + tsum("boss") / 100; else if (q.elite) m *= 1 + tsum("elite") / 100; if (rel("locked")) { if (R.lock && R.lock.q === q) R.lock.n = Math.min(10, R.lock.n + 1); else R.lock = { q: q, n: 0 }; m *= 1 + .05 * R.lock.n; }
       if (rel("heavy")) { R.hits = num(R.hits) + 1; if (R.hits % 4 === 0) { m *= 2; heavy = true; } }
 if (rel("quick") && R.dashed) { if (R.quickOf !== R.dashed && now - R.dashed < 2000) { R.quickOf = R.dashed; R.quick = now; } if (R.quickOf === R.dashed && now - R.quick < 350) m *= 1.5; }  /* everything the first attack hits */
       var v = old.call(this, n, a, m === 1 ? list : (list || []).concat([m])), crit = num(G.dummyCritDmgMulti) > 1; if (!alive(q)) return v; var left = health(q); if (left >= hp) return v;  /* missed */
       if (crit && rel("rush") && now - num(R.rushed) >= 1000) { R.rushed = now; var cd = G.AttackCooldowns.h; Object.keys(cd).forEach(function (t) { if (num(cd[t]) > 1) cd[t] = Math.max(1, num(cd[t]) - 1); }); }
-      if (heavy) knock(q); if (rel("fire") && Math.random() < .1) ignite(q);
+      if (heavy) knock(q); if (R.base.name === "Archer" && has_t("a_twin") && Math.random() < (15 + tsum("twin")) / 100) later(90, function () { if (alive(q)) tap(q, .8); }); if (rel("fire") && Math.random() < .1) ignite(q);
       if (rel("finish") && !(q.big) && left < num(q.full) * (R.kind === "tough" && q.key === R.at[1] ? .08 : .15)) { puff(at(q).x, at(q).y - 24); tap(q, left / Math.max(1, A345._customBlock_DungeonStat("DMG")) * 3 + 2); }
       return v;
     };
@@ -78,13 +78,14 @@ if (rel("quick") && R.dashed) { if (R.quickOf !== R.dashed && now - R.dashed < 2
   }
   /* before a hit: true if it is blocked */
   function guarded() {
+    var gu = R.guard && R.guard.room === R.room ? R.guard : (R.guard = { room: R.room, n: (has_t("shield") > 0) + (has_t("shield2") > 0) }); if (gu.n > 0 && num(G.TakeDmgTimer) < .01) { gu.n--; R.safe = Math.max(R.safe, Date.now() + 900); var gp = pc(); burstSmall(gp.x, gp.y - 30); gains.push({ s: "Blocked!", c: "#8fc8ff", t: Date.now() }); return true; }
     if (!rel("shield") || Date.now() - num(R.blocked) < 20000 || num(G.TakeDmgTimer) >= .01) return false; R.blocked = Date.now(); R.safe = Math.max(R.safe, Date.now() + 900); var p = pc(); burstSmall(p.x, p.y - 30); gains.push({ s: "Blocked!", c: "#8fc8ff", t: Date.now() }); return true;
   }
   function burstSmall(x, y) { play("263:Nuke", 0, 11, x, y, 1.5, { ms: 35 }); }
   function wounded(hp) {  /* after a hit: hp is what you had before */
     if (num(G.PlayerHP) >= hp) return; harmed(hp); var now = Date.now(); R.hitAt = now; if (rel("ghost")) R.safe = Math.max(R.safe, now + 1900);
     var spine = num(G.DungItems.h[34]) > 0 && num(G.DNSM.h.DungeonStats.h.retaliate) / 100; if (spine) { var at_ = pc(); each(function (q) { if (!q.toy && !q.hidden && Math.abs(at(q).x - at_.x) < (q.big ? 190 : 130) && Math.abs(at(q).y - at_.y) < 80) { puff(at(q).x, at(q).y - 22); tap(q, spine); } }); }
-    if (num(G.PlayerHP) < .001 && rel("totem") && R.totem !== R.world) { R.totem = R.world; G.PlayerHP = maxHP() / 2; R.safe = Math.max(R.safe, now + 2500); var p = pc(); burst(p.x, p.y - 30, 120); banner = { text: "Not today!", sub: "The Totem saved you. It works again in the next world", t: now }; S.startShakingScreen(.015, .4); } saved(); if (R.drill) gymHit(hp);
+    if (num(G.PlayerHP) < .001 && rel("totem") && R.totem !== R.world) { R.totem = R.world; G.PlayerHP = maxHP() / 2; R.safe = Math.max(R.safe, now + 2500); var p = pc(); burst(p.x, p.y - 30, 120); banner = { text: "Not today!", sub: "The Totem saved you. It works again in the next world", t: now }; S.startShakingScreen(.015, .4); reborn(); } saved(); if (R.drill) gymHit(hp);
   }
   function heal(n, tell) {  /* in full decimals: the number on the bar is the only thing that is rounded */
     var max = maxHP(), had = num(G.PlayerHP); if (had <= 0 || had >= max) return 0; if (job("hands")) n *= 1.5; G.PlayerHP = Math.min(max, had + n); n = G.PlayerHP - had; if (tell) gains.push({ n: n, t: Date.now() }); return n;
@@ -93,7 +94,7 @@ if (rel("quick") && R.dashed) { if (R.quickOf !== R.dashed && now - R.dashed < 2
     var now = Date.now(), dt = clamp((now - num(R.relT || now)) / 1000, 0, .1), p = pc(); R.relT = now; if (R.sta > staMax()) R.sta = staMax();
     if (rel("patience") && R.state === "fight" && now - Math.max(num(R.hitAt), R.moved) > 8000) heal(maxHP() * .01 * dt);
     if (rel("shoulder") && R.dash) { var D = R.dash; D.hit = D.hit || []; each(function (q) { if (q.toy || D.hit.indexOf(q) !== -1 || Math.abs(at(q).x - p.x) > (q.big ? 70 : 40) || Math.abs(at(q).y - p.y) > 45) return; D.hit.push(q); puff(at(q).x, at(q).y - 22); tap(q, .33); if (!q.big) startOver(q); }); }
-    loot = loot.filter(function (l) { if (l.room !== R.room) return false; if (R.state !== "clear" && (now - l.t < 350 || Math.abs(l.x - p.x) > 30 || Math.abs(l.y - p.y) > 50)) return true; if (l.c === 9) { heal(maxHP() * .1, true); return false; } found(l.c); return false; });
+    loot = loot.filter(function (l) { if (l.room !== R.room) return false; if (R.state !== "clear" && (now - l.t < 350 || Math.abs(l.x - p.x) > 30 || Math.abs(l.y - p.y) > 50)) return true; if (l.c === 9) { heal(maxHP() * (has_t("heart2") ? .2 : .1), true); return false; } found(l.c); return false; });
   }
   function startOver(q) {
     var now = Date.now(); if (q.leap) { q.a.setY(q.y0); q.leap = null; } q.cut = (q.cut | 0) + 1; q.run = null; q.mark = 0; R.acts = R.acts.filter(function (z) { return z.q !== q || now - z.t >= z.warn; }); q.still = Math.max(q.still || 0, now + 350); q.next = Math.max(q.next, now + between(1200, 2000));

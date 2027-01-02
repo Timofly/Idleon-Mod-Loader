@@ -50,9 +50,10 @@
   function grown(n, t, v) {
     if (num(t) === 166) { var b = R && R.cls ? perk("DAGGERANG", "big") : 0; return b && n === 1 ? (casting === "DAGGERANG" ? 100 : 200) + 35 * b : v; }  /* Mega Mongorang, IdleOn's own bigger dagger: first the game asks for its size, later for its reach (there 200 is normal) */
     var k = (R.names || {})[t], p; if (!k || !v) return v; p = part(k);
-    if (k === "NACHO_PARTY" && n === 1) { if (casting !== k && !asking) return number(k, 2); v = 60; }  /* the box asks for its speed when it comes, and its chips ask the same number for their damage */ if (n === p) return v * (GAIN[k] || 1) * (1 + .25 * perk(k, "dmg")); if (!p) return n === 1 ? v * (1 + .3 * perk(k, "long")) + 55 * perk(k, "far") : v; return MORE[k] ? v + MORE[k][2] * perk(k, "more") : v;
+    if (k === "NACHO_PARTY" && n === 1) { if (casting !== k && !asking) return number(k, 2); v = 60; }  /* the box asks for its speed when it comes, and its chips ask the same number for their damage */ if (n === p) return v * (GAIN[k] || 1) * (1 + .25 * perk(k, "dmg")) * (stars(k) >= ULT ? 1 + tsum("ult") / 100 : 1); if (!p) return n === 1 ? v * (1 + .3 * perk(k, "long")) + 55 * perk(k, "far") : v; return MORE[k] ? v + MORE[k][2] * perk(k, "more") : v;
   }
-  function cdOf(k, plus) { var z = combo(k); if (z) return Math.max(3, Math.round(Math.max.apply(null, [z.q.a, z.q.b].map(function (n) { return (z.q.cd || ATK[n].cd) * (1 - .15 * perk(n, "cd")); })) * (1 - .1 * (z.lv + num(plus))))); return Math.max(3, Math.round(ATK[k].cd * (1 - .15 * (perk(k, "cd") + num(plus))))); }
+  function cdOf(k, plus) { return Math.max(2, Math.round(cdRaw(k, plus) * (1 - Math.min(50, tsum("cd")) / 100))); }
+  function cdRaw(k, plus) { var z = combo(k); if (z) return Math.max(3, Math.round(Math.max.apply(null, [z.q.a, z.q.b].map(function (n) { return (z.q.cd || ATK[n].cd) * (1 - .15 * perk(n, "cd")); })) * (1 - .1 * (z.lv + num(plus))))); return Math.max(3, Math.round(ATK[k].cd * (1 - .15 * (perk(k, "cd") + num(plus))))); }
   function number(k, n) { var t = talent(k), had = G.SkillLevels[t]; if (num(had) < 1) G.SkillLevels[t] = 1; asking++; var v; try { v = num(owner("_customBlock_GetTalentNumber")._customBlock_GetTalentNumber(n, t)); } finally { asking--; } G.SkillLevels[t] = had; return v; }
   function setCosts() { Object.keys(ATK).forEach(function (k) { var d = G.AttackMoveGET.h[k]; if (!d) return; d.h.manaCost = 0; d.h.cooldown = R ? cdOf(k) : ATK[k].cd; }); }
   /* ---------- what a cast does on top ---------- */
@@ -66,7 +67,7 @@
       return r;
     };
   }
-  function echoes() { if (!rel("echo")) return 0; R.casts = num(R.casts) + 1; if (R.casts % 6) return 0; gains.push({ s: "Echo!", c: "#ffb28f", t: Date.now() }); return 1; }
+  function echoes() { if (R.base.name === "Mage" && has_t("m_echo") && Math.random() < (10 + tsum("echo")) / 100) { gains.push({ s: "Echo!", c: "#c08bff", t: Date.now() }); return 1; } if (!rel("echo")) return 0; R.casts = num(R.casts) + 1; if (R.casts % 6) return 0; gains.push({ s: "Echo!", c: "#ffb28f", t: Date.now() }); return 1; }
   function one(k, old, self, args) {  /* cast it once, and make what comes out of it bigger */
     var made = [], make = S.createRecycledActor, big = k === "DAGGERANG" ? 0 : perk(k, "big"), v; casting = k; extra++;
     if (big) S.createRecycledActor = function () { var a = make.apply(this, arguments), l = S.getLastCreatedActor(); if (l) made.push(l); return a; };
@@ -134,7 +135,7 @@
   function learn(k, p) {
     var t = talent(k); R.lv = R.lv || {}; R.names = R.names || {}; R.perks = R.perks || {}; R.names[t] = k; if (combo(k)) { combo(k).lv++; note = { text: combo(k).q.n + ": +25% damage, faster again", t: Date.now(), ms: 3200 }; setCosts(); return; } if (R.lv[k]) { p = p || (R.offers || {})[k]; R.lv[k]++; if (R.lv[k] < ULT) { p = p || nextPerk(k); R.perks[k][p] = has(k, p) + 1; }
       note = { text: R.lv[k] >= ULT ? ATK[k].u[0] + "! " + ATK[k].u[1] : nice(k).replace(/_/g, " ") + ": " + PERK[p](k, has(k, p)), t: Date.now(), ms: 3200 }; setCosts(); return; }
-    R.lv[k] = 1; R.perks[k] = {}; R.attacks.push(k); G.SkillLevels[t] = 1; setCosts(); for (var q = 0; q < G.AttackLoadout.length; q++) { var l = G.AttackLoadout[q]; if (l.map(String).indexOf(String(t)) !== -1) return; for (var i = 0; i < l.length; i++) if (l[i] === "Null") { l[i] = t; return; } }
+    R.lv[k] = 1; R.perks[k] = {}; if (!R.drill && has_t("m_" + k)) { var mp = nextPerk(k); R.lv[k] = 2; R.perks[k][mp] = 1; } R.attacks.push(k); G.SkillLevels[t] = 1; setCosts(); for (var q = 0; q < G.AttackLoadout.length; q++) { var l = G.AttackLoadout[q]; if (l.map(String).indexOf(String(t)) !== -1) return; for (var i = 0; i < l.length; i++) if (l[i] === "Null") { l[i] = t; return; } }
   }
   /* ---------- the page that says what everything does ---------- */
   function facts(k) {

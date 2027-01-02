@@ -26,7 +26,7 @@
   function combo(k) { return R && R.combos && R.combos[k] || null; }
   function spent(k) { return !!(R && R.combos && Object.keys(R.combos).some(function (a) { return R.combos[a].q.b === k; })); }
   function ready2() {  /* both learned, both upgraded once, and neither is part of another one */
-    return COMBO.filter(function (q) { return [q.a, q.b].every(function (k) { return R.attacks.indexOf(k) !== -1 && stars(k) > 1 && stars(k) < ULT && !combo(k); }); });
+    return COMBO.filter(function (q) { return [q.a, q.b].every(function (k) { return R.attacks.indexOf(k) !== -1 && stars(k) > (has_t("combo") ? 0 : 1) && stars(k) < ULT && !combo(k); }); });
   }
   function bothIcon(q) {  /* the two icons in one. What splits them is the frame of the icon itself: black, metal, black, with the same shine, and it grows out of the corners */
     var id = q.a + q.b; if (split[id]) return split[id]; var A = asset("UISkillIcon" + talent(q.a)), B = asset("UISkillIcon" + talent(q.b)); if (!A || !B) return A || B; var n = A.width, c = cv(n, n), g = c.getContext("2d"); g.drawImage(A, 0, 0); var im = g.getImageData(0, 0, n, n), a = im.data, metal = [], b = B.getContext("2d").getImageData(0, 0, n, n).data, x, y, k, d, i; for (y = 0; y < n; y++) metal.push(a[(clamp(y, 3, n - 10) * n + 1) * 4]);
@@ -50,7 +50,7 @@
   }
   function canGrow(k) { var z = combo(k); return z ? z.lv < 3 : !spent(k) && stars(k) < ULT; }
   function castCombo(k, old, self, args) {
-    var z = combo(k), q = z.q, n = Math.min(3, echoes() + 1), M = 1 + .25 * z.lv; follow(q.a); follow(q.b);
+    var z = combo(k), q = z.q, n = Math.min(3, echoes() + 1), M = (1 + .25 * z.lv) * (1 + tsum("combo") / 100); follow(q.a); follow(q.b);
     function one_(d) { var p = pc(); q.go({ x: p.x, y: p.y, d: d, A: pct(q.a) * M, B: pct(q.b) * M, big: 1 + .3 * (perk(q.a, "big") + perk(q.b, "big")), up: function (u) { return perk(q.a, u) + perk(q.b, u); }, cast: function (t) { native(t, old, self, args); } }); }
     function dir() { return player().behaviors.getBehavior("ActorEvents_20")._PlayerDirection ? 1 : -1; } for (var i = 0; i < n; i++) (function (i) { if (!i) one_(dir()); else later(i * 420, function () { one_(dir()); }); })(i); if (perk(q.a, "back") || perk(q.b, "back")) { var d = -dir(); later(160, function () { one_(d); }); } return "";
   }

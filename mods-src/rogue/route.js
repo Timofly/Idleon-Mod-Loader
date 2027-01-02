@@ -150,6 +150,6 @@
         if (!eat(e)) return; if (hit) hit.f(); else if (m.x > 904 && m.y < 58) { R.route = null; R.free = 0; } else if (R.route.over >= 0 && Date.now() - R.route.t > 350) take(R.ways[R.route.over]);
       } catch (x) { fail(x); }
     }
-    ["pointerup", "mouseup"].forEach(function (n) { window.addEventListener(n, function (e) { if (!R && ready && choosing() && here()) { var m = spot(e); if (tree || Date.now() - treeClick.t < 300 || inside(m, treeAt()) || inside(m, gymAt()) || inside(m, { x: PX, y: PY, w: PW, h: PH })) e.stopImmediatePropagation(); } }, true); });  /* or the character behind it gets chosen */
+    ["pointerup", "mouseup"].forEach(function (n) { window.addEventListener(n, function (e) { if (!R && ready && choosing() && here()) { var m = spot(e); if (tree && n === "mouseup") treeUp(m); if (tree || Date.now() - treeClick.t < 300 || inside(m, treeAt()) || inside(m, gymAt()) || inside(m, { x: PX, y: PY, w: PW, h: PH })) e.stopImmediatePropagation(); } }, true); });  /* or the character behind it gets chosen */
     ["pointerdown", "mousedown", "click"].forEach(function (n) { window.addEventListener(n, on, true); });
   }

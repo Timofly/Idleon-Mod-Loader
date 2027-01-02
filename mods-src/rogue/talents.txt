@@ -1,0 +1,174 @@
+# The talent tree. Two spaces deeper = it sprouts from the one above.
+# key | levels (or the price of every level) | picture | name | what it does | number: how much per level
+@ Chaos #ff8a5c
+horde | 15 | C53 | Horde Maps | Some maps turn into hordes: twice the mobs, twice the cash.
+  dmg | 10 18 28 | C16 | Sharper | +4% damage | dmg:4
+    crit | x3 | C25 | Keen Eye | +2% crit chance | crit:2
+      critd | x3 | C19 | Where It Hurts | +12% crit damage | critd:12
+        crit2 | x3 | C17 | Bullseye | +3% crit chance | crit:3
+    atk | x3 | C21 | Quick Hands | +4% attack speed | atk:4
+      atk2 | x3 | C18 | Quicker Hands | +6% attack speed | atk:6
+    dmg2 | x3 | C20 | Much Sharper | +6% damage | dmg:6
+      over | x1 | C22 | Snowball | Every map you beat makes you 2% stronger for the rest of the run.
+        dmg3 | x3 | C23 | Ridiculous | +7% damage | dmg:7
+          fury | x1 | C78 | Berserk | While you are below half of your HP, you deal 40% more damage.
+  bomb | 60 | C27 | Bomb Mobs | Some mobs glow red. Kill one, and it blows up everything around it.
+    bomb2 | x1 | C50 | Bigger Bombs | Bomb mobs blow up twice as hard and much wider.
+      goldb | x1 | C119 | Loot Bombs | Bomb mobs are full of coins now.
+      splat | x1 | C87 | Contagious | Mobs that die have a 10% chance to explode.
+        splat2 | x3 | C88 | Very Contagious | +6% chance that a mob explodes | splat:6
+    ramp | 90 | C38 | Rampage | Every 30th kill sends out a shockwave that hits every mob on the screen.
+      ramp2 | x1 | C30 | Shorter Fuse | The rampage already comes after 20 kills.
+        ramp3 | x1 | C37 | Aftershock | The shockwave of a rampage comes twice.
+  zap | x1 | U:LIGHTNING_BARRAGE | Static | Every 10 seconds lightning strikes the three mobs closest to you.
+    zap2 | x1 | C8 | Thunderstorm | The lightning strikes six mobs.
+      zapd | x3 | C2 | High Voltage | Lightning and meteors hit 25% harder | zapd:25
+    meteor | x1 | U:METEOR_SHOWER | Opening Act | Every wave starts with a meteor on every mob.
+      meteor2 | x1 | C34 | Scorched Earth | The meteors set everything on fire.
+  boss | x3 | C117 | Boss Hunter | +8% damage to bosses | boss:8
+    elite | x3 | C46 | Big Game | +8% damage to elites | elite:8
+    boss2 | x3 | C56 | Giant Slayer | +12% damage to bosses | boss:12
+@ Discoveries #7dd3ff
+faces | 15 | C59 | New Faces | Two new characters show up in event rooms.
+  roll | 25 | C44 | Fresh Cards | One more card reroll in every world.
+    early | 50 | C10 | Early Bird | The cards after your first map are Rare or better.
+      choice | x1 | C54 | Extra Choice | One more card to choose from after every map.
+    roll2 | x3 | C55 | Fresher Cards | One more card reroll in every world | roll:1
+  luck | x3 | C0 | Lucky | +6% Drop Rate | luck:6
+    luck2 | x3 | C40 | Luckier | +9% Drop Rate | luck:9
+      luck3 | x3 | C9 | Luckiest | +15% Drop Rate | luck:15
+    loot | 35 | C7 | Lucky Finds | Mobs drop enhancers twice as often.
+      gem | x1 | E0 | Red Start | You start every run with a random Weapon Enhancer.
+        gem2 | x1 | E1 | Blue Start | And with a random Armor Enhancer.
+          gem3 | x1 | E2 | Pink Start | And with a random Jewelry Enhancer.
+  wheel | 60 | Wheel | Golden Wheel | Sometimes a golden wheel shows up instead of the normal one. Every color on it wins something.
+    wheel2 | x1 | C48 | Gold Everywhere | The golden wheel shows up twice as often.
+    spin | x1 | C43 | One More Spin | Spinning the wheel again costs half.
+    grand | 90 | C41 | Grand Prize | After every boss, one of the cards is always Legendary.
+      legend | x1 | C5 | Birthday Present | You get an Epic or Legendary item at the start of every world.
+  item | x1 | I1 | Pocket Item | You start every run with a random item.
+    item2 | x3 | C71 | Bigger Pockets | One more random item at the start | item:1
+  ult | x3 | C52 | Masterpiece | Ultimate attacks deal 12% more damage | ult:12
+    combo | x1 | C3 | Matchmaker | Two attacks can become a combo right away, without any upgrades.
+      combod | x3 | C4 | Better Together | Combos deal 12% more damage | combo:12
+@ Moves #8fe36b
+speed | 10 18 28 | C35 | Faster | +3% movement speed | speed:3
+  sta | 12 20 30 | C39 | More Breath | Stamina comes back 10% faster | sta:10
+    sta2 | x3 | C29 | Even More Breath | Stamina comes back 15% faster | sta:15
+      dash | 90 | C37 | One More Dash | 50% more stamina. That is enough for a third dash in a row.
+        head | 150 | C36 | Head Start | Start a run with one of your better classes. The first boss then gives you the last one.
+  speed2 | x3 | C13 | Much Faster | +4% movement speed | speed:4
+    speed3 | x3 | C26 | Unreasonably Fast | +6% movement speed | speed:6
+  fire | 30 | C34 | Hot Feet | Your dash leaves fire behind. Mobs that touch it get burned.
+    fired | x3 | C92 | Hotter Feet | The fire burns 50% stronger | fired:50
+    fire2 | x1 | C94 | Eternal Flame | The fire stays twice as long.
+  blast | x1 | C68 | Crash Landing | Your dash ends with an explosion.
+    blastd | x3 | C69 | Heavier Landing | The explosion hits 30% harder | blastd:30
+  perfect | x1 | C42 | Perfect Dodge | Dash right through an attack, and you get half of the stamina back.
+    perfect2 | x1 | C57 | Slow Motion | A perfect dodge freezes every mob around you for a second. At most every 6 seconds.
+    perfect3 | x1 | C24 | Counterattack | A perfect dodge gives you 50% more damage for 3 seconds.
+  cd | x3 | C45 | Focused | Your attacks are ready 4% sooner | cd:4
+    cd2 | x3 | C51 | More Focused | Your attacks are ready 5% sooner | cd:5
+      cd3 | x3 | C49 | Totally Focused | Your attacks are ready 7% sooner | cd:7
+@ Companions #ffb469
+pet | 60 | pet | Good Boy | A corgi runs with you. It puffs itself up and jumps on mobs.
+  petd | x3 | C86 | Good Food | Your dogs hit 25% harder | petd:25
+    petd2 | x3 | C85 | The Best Food | Your dogs hit 35% harder | petd:35
+    petboom | x1 | C64 | Belly Flop | When a dog lands, it also hits everything around it.
+  petcd | x3 | C72 | Puppy Energy | Your dogs jump 15% more often | petcd:15
+    squeak | x1 | C79 | Squeaky Landing | A dog landing on a mob stuns it.
+  dog2 | x1 | pet | Best Friends | A second corgi joins you.
+    dog3 | x1 | pet | The Whole Pack | And a third one.
+      alpha | x3 | C65 | Pack Leader | Every dog makes you 2% stronger | alpha:2
+  fetch | x1 | C108 | Fetch! | After every map your dog brings you coins, a snack or a card reroll.
+    snack | x1 | C66 | Sharing Is Caring | Your dog heals you for 10% HP after every map.
+@ Survival #ff8fb1
+hp | 10 18 28 | C28 | Healthier | +2 max HP | hp:2
+  hp2 | x3 | C106 | Even Healthier | +3 max HP | hp:3
+    hpp | x3 | C12 | Big Boned | +5% max HP | hpp:5
+      hpp2 | x3 | C63 | Unit | +8% max HP | hpp:8
+    heal | x3 | C1 | Good Sleep | You heal 6% more after every map | heal:6
+      leech | x3 | C48 | Bloodsucker | Every kill heals you for 0.5% HP | leech:0.5
+  heart | 35 | Heart_x1 | Heart Drops | Mobs sometimes drop a heart. It heals 10% of your HP.
+    heart2 | x1 | C33 | Big Hearts | Hearts heal 20% of your HP.
+    hearts | x3 | C84 | More Hearts | Hearts drop 40% more often | hearts:40
+  block | x3 | C107 | Thick Skin | +2% block chance | block:2
+    block2 | x3 | C73 | Thicker Skin | +4% block chance | block:4
+    shield | x1 | C89 | Fresh Armor | The first hit on every map does nothing.
+      shield2 | x1 | C93 | Spare Armor | The second one too.
+  chance | 90 | C61 | Second Chance | Once in every run you get up again with 30% HP instead of dying.
+    chance2 | x1 | C60 | Rise and Shine | You get up with 70% HP instead.
+    phoenix | x1 | C62 | Dramatic Entrance | When you get up again, everything around you explodes.
+    calm | x1 | C47 | Deep Breath | When you drop below 30% HP, all mobs freeze for 2 seconds. Once on every map.
+@ Riches #ffd84d
+bank | 25 | C118 | Savings | You start every run with $60.
+  bank2 | x3 | C6 | Trust Fund | You start with $60 more | bank:60
+  cash | x3 | C11 | Pickpocket | Mobs drop 6% more cash | cash:6
+    cash2 | x3 | C113 | Robbery | Mobs drop 10% more cash | cash:10
+      interest | x1 | C114 | Interest | Your cash grows by 5% after every map.
+    gold | 35 | C31 | Golden Mobs | Now and then a golden mob shows up. It bursts into coins.
+      gold2 | x1 | C32 | Gold Fever | Golden mobs show up twice as often and carry 50% more.
+  flurbo | x3 | F | Flurbo Fan | +8% Flurbos | flurbo:8
+    flurbo2 | x3 | F | Flurbo Lover | +12% Flurbos | flurbo:12
+      flurbo3 | x3 | F | Flurbo Maniac | +20% Flurbos | flurbo:20
+    lotto | x1 | C83 | Flurbo Mobs | Now and then a purple mob shows up. It carries 2 Flurbos.
+      lotto2 | x1 | C82 | Fat Flurbo Mobs | Purple mobs carry 5 Flurbos.
+    tip | x1 | C81 | Boss Bounty | Every boss gives you 10 more Flurbos.
+  shop | x3 | C112 | Haggling | Everything in the shop costs 5% less | shop:5
+    free | x1 | C115 | First One Is Free | The first thing you buy in every shop is free.
+      shop2 | x3 | C116 | Shameless Haggling | Everything in the shop costs 7% less | shop:7
+@ Warrior #ff6b6b
+w_dmg | x3 | K7 | Warrior | Warriors deal 5% more damage | dmg_Warrior:5
+  m_POWER_STRIKE
+    m_WHIRL
+    m_BEAR_SWIPE
+      m_AXE_HURL
+  w_hp | x3 | C111 | Warrior's Heart | Warriors have 4 more max HP | hp_Warrior:4
+    w_iron | x1 | C80 | Iron Skin | Warriors take 15% less damage.
+      w_blood | x1 | C77 | Bloodlust | Every 10th kill heals a Warrior for 5% HP.
+    m_KNIGHTLY_DISCIPLE
+  w_wep | x1 | W:Sword | Better Blade | Warriors start with a much better weapon.
+    m_SHOCKWAVE_SLASH
+      m_DAGGERANG
+    m_COMBUSTION
+      m_SERRATED_SWIPE
+        w_dmg2 | x3 | K10 | True Warrior | Warriors deal 8% more damage | dmg_Warrior:8
+@ Archer #b7e04a
+a_dmg | x3 | K19 | Archer | Archers deal 5% more damage | dmg_Archer:5
+  m_PIERCING_ARROW
+    m_KUNG_FU_KICK
+    m_HOMING_ARROWS
+      m_MAGIC_SHORTBOW
+  a_wep | x1 | W:Bow | Better Bow | Archers start with a much better weapon.
+    m_360_NOSCOPE
+      m_BEAR_TRAP
+    m_SUPPRESSING_FIRE
+      m_CANNONBALL
+        m_FIREBOMB
+  a_hp | x3 | C110 | Archer's Heart | Archers have 3 more max HP | hp_Archer:3
+    a_twin | x1 | C15 | Twin Shot | Every hit of an Archer has a 15% chance to hit again.
+      a_twin2 | x3 | C14 | Triplet Shot | +5% chance to hit again | twin:5
+    m_BALLISTA
+      m_WHALE_WALLOP
+        m_NACHO_PARTY
+      a_dmg2 | x3 | K22 | True Archer | Archers deal 8% more damage | dmg_Archer:8
+@ Mage #c08bff
+m_dmg | x3 | K31 | Mage | Mages deal 5% more damage | dmg_Mage:5
+  m_MINI_FIREBALL
+    m_ENERGY_BOLT
+      m_TELEPORT
+    m_FLOOR_IS_LAVA
+  m_wep | x1 | W:Wand | Better Wand | Mages start with a much better weapon.
+    m_ICE_SHARDS
+      m_TORNADO
+    m_SIZZLING_SKULL
+      m_AUSPICIOUS_AURA
+        m_CHEMICAL_WARFARE
+  m_hp | x3 | C74 | Mage's Heart | Mages have 3 more max HP | hp_Mage:3
+    m_echo | x1 | C76 | Echo | A Mage's attack has a 10% chance to be cast twice.
+      m_echo2 | x3 | C75 | Louder Echo | +5% chance to be cast twice | echo:5
+    m_LIGHTNING_BARRAGE
+      m_RADIANT_CHAINBOLT
+      m_METEOR_SHOWER
+        m_dmg2 | x3 | K34 | True Mage | Mages deal 8% more damage | dmg_Mage:8
+@ End #ffffff

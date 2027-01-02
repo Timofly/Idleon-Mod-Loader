@@ -87,7 +87,7 @@
   function best() { var b = 0, T = G.CustomMaps.h.DungItems.h; R.prizes[0].ids.forEach(function (i) { if (T[i]) b = Math.max(b, num(T[i][3])); }); return Math.min(4, b); }
   function openWheel() { chances(); R.wheel = { n: 0, a: Math.random() * 360, t: Date.now(), st: "wait", win: -1 }; }
   function most() { return R.goldWheel ? 1 : 3; }  /* the golden one always wins, so it turns once */
-  function spinCost() { return R.wheel.n ? Math.round(price(100) * R.wheel.n * (job("plunder") ? .7 : 1)) : 0; }
+  function spinCost() { return R.wheel.n ? Math.round(price(100) * R.wheel.n * (job("plunder") ? .7 : 1) * (has_t("spin") ? .5 : 1)) : 0; }
   function canSpin() { var w = R.wheel; return w.n < most() && w.st !== "spin" && (w.n ? cash() >= spinCost() : !!mapPrize()); }
   function spin() {
     var w = R.wheel, c = null, a; if (!canSpin()) return; if (w.n) money(-spinCost()); else dropPrize(); w.n++; do { a = Math.random() * 360; c = colorAt(270 - a); } while (c === null);  /* turned by a, the pointer on top shows what was at 270 - a */
