@@ -22,7 +22,7 @@
   function runsAt() { return RUNS.map(function (_, i) { return { i: i, x: PX + 9 + i * 85, y: PY + 194, w: 82, h: 30 }; }); }
   function inside(m, b) { return m.x >= b.x && m.x < b.x + b.w && m.y >= b.y && m.y < b.y + b.h; }
   function flurbos(g, n, x, y) { var f = art("DungCredits2_x1"); if (f) g.drawImage(fitTo(f, 22), x, y - 17); word(g, String(n), x + 26, y, 20, "#ffe27a", "left"); }
-  function treeAt() { return { x: PX + PW / 2 - 192, y: PY + PH + 6, w: 184, h: 40 }; }
+  function treeAt() { return { x: PX + PW - 376, y: PY + PH + 6, w: 184, h: 40 }; }
   function menu(g) {
     if (tree) { paintTree(g, Date.now()); return; } var c = here(), s = store(), m = mouse(), H = PH; g.imageSmoothingEnabled = false; word(g, "Choose your class", 480, 62, 52, "#ffe9a8"); if (s.back) word(g, "Classes come during a run now. You got your " + s.back + " Flurbos back!", 480, 94, 22, "#7dffa0"); else word(g, s.runs ? "Runs: " + s.runs + "   Wins: " + num(s.wins) : "Click a character, then press PLAY", 480, 94, 22, "#ffffff"); if (!c) return;
     plate(g, PX, PY, PW, H); var L = ROLES[c.name], at_ = roleAt(c), T = tiles(), show = -1; T.forEach(function (t) { if (inside(m, t)) show = t.i; }); var i0 = show >= 0 ? show : at_, q = L[i0], full = made(c, q), ic0 = art("ClassIcons" + (q.id || c.id)); plate(g, PX + 10, PY + 10, PW - 20, 58); if (ic0) g.drawImage(ic0, PX + 20, PY + 21, 38, 36); fitWord(g, q.name || c.name, PX + 68, PY + 36, 26, "#ffe9a8", 190, "left");

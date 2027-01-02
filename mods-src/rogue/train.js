@@ -1,7 +1,7 @@
 
   /* ================= training: pick any fight and build any character. No Flurbos, no counted runs ================= */
   var drill = false, zones = [], hint = null, TABS = ["Fight", "Attacks", "Gear", "Items"], MODS = ["swarm", "fury", "thick", "long", "horde"], SHORT = { swarm: "Swarm", fury: "Furious", thick: "Thick skin", long: "Extra wave", horde: "Horde" };
-  function gymAt() { return { x: PX + PW / 2 + 8, y: PY + PH + 6, w: 184, h: 40 }; }
+  function gymAt() { return { x: PX + PW - 184, y: PY + PH + 6, w: 184, h: 40 }; }
   function gymRows(w) { var W = WORLDS[w]; return [{ kind: "boss", m: W.boss }].concat(W.tough.map(function (m) { return { kind: "tough", m: m }; }), W.maps.map(function (m) { return { kind: "map", m: m }; })); }
   function plan() {  /* what you picked last time, for every class on its own */
     var s = store(), n = R.base.name; s.train = s.train || {}; if (!s.train[n]) { s.train[n] = { w: 0, i: 0, d: 1, x: 1, mod: null, step: 2, run: 1, god: false, tal: "mine", cash: 0 }; s.train[n].fresh = true; typical(s.train[n]); } return s.train[n];

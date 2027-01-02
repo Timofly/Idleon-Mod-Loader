@@ -1,6 +1,6 @@
 // @name        IdleOn Roguelike
 // @description IdleOn as a roguelike: pick a class, start with nothing, clear real maps with your real character, choose your way between easy and extreme maps, take an item after each, spend your cash in the shop, beat three bosses. The character screen shows the three classes: choose one and press PLAY.
-// @version     0.13.1
+// @version     0.13.2
 // @author      Timofly & Claude lol
 /* Runs inside IdleOn on IdleOn's own dungeon rules (own health, damage, item cards). Everything on screen is read from your running game.
    Your own characters are never loaded: the game only gets three fresh ones, and nothing they do is saved. Untick the mod to play your own. Font: Jersey 15, SIL Open Font License. */
@@ -282,7 +282,7 @@ function quiet() { (G.MapMonstersList || []).forEach(function (a) { try { var m 
   /* ---------- weapons and armor: the ones from IdleOn's dungeon, on a card ---------- */
   var ARMOR = [["Hats", 0, "Defence", "%_block_chance"], ["Shirt", 2, "WIS", "_max_HP"], ["Pants", 4, "STR", "_damage"], ["Shoes", 6, "AGI", "%_movement_speed"], ["Rings", 5, "LUCK", "%_critical_chance"], ["Pendant", 3, "CASH", "%_cash_from_mobs"]];
   var GIVES = { Defence: [3, 5, 8, 11, 15], WIS: [3, 5, 9, 14, 20], STR: [1, 2, 4, 6, 9], AGI: [6, 10, 15, 21, 30], LUCK: [3, 5, 8, 12, 17], CASH: [15, 25, 40, 60, 90] };
-  function steps() { var k = R.cls.kind, l = []; "ABCDEF".split("").forEach(function (c) { for (var i = 1; i < 6; i++) l.push("DungWeapon" + k + c + i); }); return l; }
+  function steps(kind) { var k = kind || R.cls.kind, l = []; "ABCDEF".split("").forEach(function (c) { for (var i = 1; i < 6; i++) l.push("DungWeapon" + k + c + i); }); return l; }
   function itemDef(k) { return G.ItemDefinitionsGET.h[k].h; }
   function weaponNow(l, have) { var n = -1; l.forEach(function (k, i) { if (num(itemDef(k).Weapon_Power) <= have) n = i; }); return n; }
   function weaponTop() { return (R.world + (R.kind === "boss" ? .5 : 0)) * 6 + 11; }  /* the best there is in this world */

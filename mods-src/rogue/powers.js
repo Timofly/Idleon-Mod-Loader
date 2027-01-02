@@ -31,4 +31,4 @@
     if (has_t("gem")) { R.rel = [0, 1, 2].map(function (c) { return has_t(["gem", "gem2", "gem3"][c]) ? pick(Object.keys(RELIC[c].all)) : null; }); newTicks(); }
   }
   function birthday() { if (R.drill || !has_t("legend") || R.gift === R.world) return; R.gift = R.world; var s = gift([22, 29, 31, 33, 40, 42]); later(2600, function () { note = { text: "Happy birthday! You got: " + s, t: Date.now(), ms: 4200 }; }); }
-  function better(c) { var n = has_t({ Warrior: "w_wep", Archer: "a_wep", Mage: "m_wep" }[c.name]); if (!n || R && R.drill) return c.weapon; var l = steps(); return l[Math.min(29, l.indexOf(c.weapon) + 4)]; }
+  function better(c) { var n = has_t({ Warrior: "w_wep", Archer: "a_wep", Mage: "m_wep" }[c.name]); if (!n || R && R.drill) return c.weapon; var l = steps(c.kind); return l[Math.min(29, l.indexOf(c.weapon) + 4)]; }

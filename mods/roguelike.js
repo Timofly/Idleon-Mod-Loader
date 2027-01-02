@@ -1,6 +1,6 @@
 // @name        IdleOn Roguelike
 // @description IdleOn as a roguelike: pick a class, start with nothing, clear real maps with your real character, choose your way between easy and extreme maps, take an item after each, spend your cash in the shop, beat three bosses. The character screen shows the three classes: choose one and press PLAY.
-// @version     0.13.1
+// @version     0.13.2
 // @author      Timofly & Claude lol
 /* Runs inside IdleOn on IdleOn's own dungeon rules (own health, damage, item cards). Everything on screen is read from your running game.
    Your own characters are never loaded: the game only gets three fresh ones, and nothing they do is saved. Untick the mod to play your own. Font: Jersey 15, SIL Open Font License. */
@@ -282,7 +282,7 @@ function quiet() { (G.MapMonstersList || []).forEach(function (a) { try { var m 
   /* ---------- weapons and armor: the ones from IdleOn's dungeon, on a card ---------- */
   var ARMOR = [["Hats", 0, "Defence", "%_block_chance"], ["Shirt", 2, "WIS", "_max_HP"], ["Pants", 4, "STR", "_damage"], ["Shoes", 6, "AGI", "%_movement_speed"], ["Rings", 5, "LUCK", "%_critical_chance"], ["Pendant", 3, "CASH", "%_cash_from_mobs"]];
   var GIVES = { Defence: [3, 5, 8, 11, 15], WIS: [3, 5, 9, 14, 20], STR: [1, 2, 4, 6, 9], AGI: [6, 10, 15, 21, 30], LUCK: [3, 5, 8, 12, 17], CASH: [15, 25, 40, 60, 90] };
-  function steps() { var k = R.cls.kind, l = []; "ABCDEF".split("").forEach(function (c) { for (var i = 1; i < 6; i++) l.push("DungWeapon" + k + c + i); }); return l; }
+  function steps(kind) { var k = kind || R.cls.kind, l = []; "ABCDEF".split("").forEach(function (c) { for (var i = 1; i < 6; i++) l.push("DungWeapon" + k + c + i); }); return l; }
   function itemDef(k) { return G.ItemDefinitionsGET.h[k].h; }
   function weaponNow(l, have) { var n = -1; l.forEach(function (k, i) { if (num(itemDef(k).Weapon_Power) <= have) n = i; }); return n; }
   function weaponTop() { return (R.world + (R.kind === "boss" ? .5 : 0)) * 6 + 11; }  /* the best there is in this world */
@@ -675,7 +675,7 @@ function quiet() { (G.MapMonstersList || []).forEach(function (a) { try { var m 
   function runsAt() { return RUNS.map(function (_, i) { return { i: i, x: PX + 9 + i * 85, y: PY + 194, w: 82, h: 30 }; }); }
   function inside(m, b) { return m.x >= b.x && m.x < b.x + b.w && m.y >= b.y && m.y < b.y + b.h; }
   function flurbos(g, n, x, y) { var f = art("DungCredits2_x1"); if (f) g.drawImage(fitTo(f, 22), x, y - 17); word(g, String(n), x + 26, y, 20, "#ffe27a", "left"); }
-  function treeAt() { return { x: PX + PW / 2 - 192, y: PY + PH + 6, w: 184, h: 40 }; }
+  function treeAt() { return { x: PX + PW - 376, y: PY + PH + 6, w: 184, h: 40 }; }
   function menu(g) {
     if (tree) { paintTree(g, Date.now()); return; } var c = here(), s = store(), m = mouse(), H = PH; g.imageSmoothingEnabled = false; word(g, "Choose your class", 480, 62, 52, "#ffe9a8"); if (s.back) word(g, "Classes come during a run now. You got your " + s.back + " Flurbos back!", 480, 94, 22, "#7dffa0"); else word(g, s.runs ? "Runs: " + s.runs + "   Wins: " + num(s.wins) : "Click a character, then press PLAY", 480, 94, 22, "#ffffff"); if (!c) return;
     plate(g, PX, PY, PW, H); var L = ROLES[c.name], at_ = roleAt(c), T = tiles(), show = -1; T.forEach(function (t) { if (inside(m, t)) show = t.i; }); var i0 = show >= 0 ? show : at_, q = L[i0], full = made(c, q), ic0 = art("ClassIcons" + (q.id || c.id)); plate(g, PX + 10, PY + 10, PW - 20, 58); if (ic0) g.drawImage(ic0, PX + 20, PY + 21, 38, 36); fitWord(g, q.name || c.name, PX + 68, PY + 36, 26, "#ffe9a8", 190, "left");
@@ -1687,11 +1687,11 @@ if (rel("quick") && R.dashed) { if (R.quickOf !== R.dashed && now - R.dashed < 2
     if (has_t("gem")) { R.rel = [0, 1, 2].map(function (c) { return has_t(["gem", "gem2", "gem3"][c]) ? pick(Object.keys(RELIC[c].all)) : null; }); newTicks(); }
   }
   function birthday() { if (R.drill || !has_t("legend") || R.gift === R.world) return; R.gift = R.world; var s = gift([22, 29, 31, 33, 40, 42]); later(2600, function () { note = { text: "Happy birthday! You got: " + s, t: Date.now(), ms: 4200 }; }); }
-  function better(c) { var n = has_t({ Warrior: "w_wep", Archer: "a_wep", Mage: "m_wep" }[c.name]); if (!n || R && R.drill) return c.weapon; var l = steps(); return l[Math.min(29, l.indexOf(c.weapon) + 4)]; }
+  function better(c) { var n = has_t({ Warrior: "w_wep", Archer: "a_wep", Mage: "m_wep" }[c.name]); if (!n || R && R.drill) return c.weapon; var l = steps(c.kind); return l[Math.min(29, l.indexOf(c.weapon) + 4)]; }
 
   /* ================= training: pick any fight and build any character. No Flurbos, no counted runs ================= */
   var drill = false, zones = [], hint = null, TABS = ["Fight", "Attacks", "Gear", "Items"], MODS = ["swarm", "fury", "thick", "long", "horde"], SHORT = { swarm: "Swarm", fury: "Furious", thick: "Thick skin", long: "Extra wave", horde: "Horde" };
-  function gymAt() { return { x: PX + PW / 2 + 8, y: PY + PH + 6, w: 184, h: 40 }; }
+  function gymAt() { return { x: PX + PW - 184, y: PY + PH + 6, w: 184, h: 40 }; }
   function gymRows(w) { var W = WORLDS[w]; return [{ kind: "boss", m: W.boss }].concat(W.tough.map(function (m) { return { kind: "tough", m: m }; }), W.maps.map(function (m) { return { kind: "map", m: m }; })); }
   function plan() {  /* what you picked last time, for every class on its own */
     var s = store(), n = R.base.name; s.train = s.train || {}; if (!s.train[n]) { s.train[n] = { w: 0, i: 0, d: 1, x: 1, mod: null, step: 2, run: 1, god: false, tal: "mine", cash: 0 }; s.train[n].fresh = true; typical(s.train[n]); } return s.train[n];
