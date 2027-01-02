@@ -76,22 +76,34 @@
   }
   function body() { var l = []; [20, 24, 573, 683].forEach(function (t) { (S.getActorsOfType(S.getActorType(t)) || []).forEach(function (a) { if (a && !a.dead && !a.recycled) l.push(a); }); }); return l; }
   function mayDash() { var a = player(); if (!a || !R.cls || R.dash || /^(travel|over)$/.test(R.state) || R.ask || R.route || R.book || R.shop || R.talk || R.wheel || R.jobAsk || (R.swaps || []).length || menuOpen() || num(G.PlayerHP) <= 0) return false; var s = num(G.PlayerMoveMaps[0].h[user()]); return s < 3 && Math.abs(footY(a.behaviors.getBehavior("ActorEvents_20")._PlayerNode | 0) - pc().y) < 14; }
+  /* the dash does not stop at the end of a platform: it goes up a step, down to the ground below, or over a small gap.
+     Gives back where it leaves (from), where it lands (to) and on which platform (m), or nothing if there is none */
+  function overEdge(n, x, d) {
+    var e = num(d > 0 ? G.NodeLength[n] : G.NodeX[n]), y = footY(n), best = null; if ((e - x) * d > DASHWAY - 24) return null;
+    nodes().forEach(function (q) {
+      var m = q[0], a = num(G.NodeX[m]), b = num(G.NodeLength[m]), dy = footY(m) - y; if (m === n || q[1] < 60 || dy < -150 || dy > 430 || !real(m)) return; var near_ = d > 0 ? a : b, far_ = d > 0 ? b : a, want = e + d * (dy < 0 ? 30 : clamp(34 + dy * .22, 34, 110)), to = d > 0 ? clamp(want, a + 16, b - 12) : clamp(want, a + 12, b - 16), gap = Math.max(0, (near_ - e) * d);
+      if ((far_ - e) * d < 30 || gap > 130 || (to - e) * d < 6 || (to - x) * d > 330) return; var cost = Math.abs(dy) * (dy < 0 ? .8 : 1) + gap * 1.5; if (!best || cost < best.cost) best = { m: m, from: e - d * (dy < 0 ? 26 : 6), to: to, dy: dy, cost: cost, a: a + 8, b: b - 8 };
+    }); return best;
+  }
   function dashNow() {
     if (!mayDash()) return; if (num(R.sta) < DASHCOST) { R.weak = Date.now(); return; } var a = player(), P = a.behaviors.getBehavior("ActorEvents_20"), v = a.getXVelocity(), d = held.l && !held.r ? -1 : held.r && !held.l ? 1 : Math.abs(v) > 1 ? (v < 0 ? -1 : 1) : P._PlayerDirection ? 1 : -1, now = Date.now();
-    R.sta -= DASHCOST; R.dash = { t: now, d: d, x: pc().x, node: P._PlayerNode | 0, old: [], puff: 0 }; P._PlayerDirection = d > 0 ? 1 : 0; R.safe = Math.max(R.safe, now + DASHTIME + 60); hatOn(0); body().forEach(function (b) { b.disableActorDrawing(); });
+    var n_ = P._PlayerNode | 0, x_ = pc().x, hop_ = overEdge(n_, x_, d), way = hop_ ? Math.max(DASHWAY, (hop_.to - x_) * d + 14) : DASHWAY;
+    R.sta -= DASHCOST; R.dash = { t: now, d: d, x: x_, y: footY(n_), node: n_, old: [], puff: 0, was: num(G.PlayerMoveMaps[0].h[user()]), hop: hop_, way: way, ms: DASHTIME * clamp(way / DASHWAY, 1, 1.4) }; P._PlayerDirection = d > 0 ? 1 : 0; R.safe = Math.max(R.safe, now + R.dash.ms + 60); hatOn(0); body().forEach(function (b) { b.disableActorDrawing(); });
   }
   function hatOn(v) { var im = R.hatPic && player() && hatOf(player()); if (im && im.set_alpha) im.set_alpha(v); }
   function dashTick() {
     var now = Date.now(), dt = clamp((now - num(R.staT || now)) / 1000, 0, .1), D = R.dash, a = player(); R.staT = now; if (R.sta === undefined) R.sta = staMax(); if (!D) { if (now - num(R.dashed) > 450) R.sta = Math.min(staMax(), R.sta + REGEN * (1 + .1 * has_t("sta")) * (job("light") ? 1.5 : 1) * dt); }
     G.PlayerMP = Math.floor(R.sta); barTick(); if (!D) { gearPics(); return; } if (!a || R.state === "travel" || R.state === "over" || num(G.PlayerHP) <= 0) { endDash(); return; }
-    var k = Math.min(1, (now - D.t) / DASHTIME), n = D.node, x = clamp(D.x + D.d * DASHWAY * (1 - Math.pow(1 - k, 1.7)), num(G.NodeX[n]) + 8, num(G.NodeLength[n]) - 8), M = G.PlayerMoveMaps, u = user(); D.now = x; D.k = k;
-    M[0].h[u] = 1; M[1].h[u] = 0; M[2].h[u] = n; a.setXVelocity(0); a.setYVelocity(0); a.setX(x - 47); a.setY(footY(n) - 49); if (now - D.puff > 75 && k > .1 && k < .8) { D.puff = now; D.old.push([x, now, k]); } if (k >= 1) endDash();
+    var k = Math.min(1, (now - D.t) / D.ms), n = D.node, H = D.hop, x = D.x + D.d * D.way * (1 - Math.pow(1 - k, 1.7)), u_ = H ? clamp((x - H.from) / (H.to - H.from), 0, 1) : 0, M = G.PlayerMoveMaps, u = user(); if (H) { x = clamp(x, D.d > 0 ? -1e6 : H.a, D.d > 0 ? H.b : 1e6); D.y = footY(n) + (D.in ? 0 : H.dy < 0 ? H.dy * Math.sin(u_ * Math.PI / 2) - 12 * Math.sin(u_ * Math.PI) : H.dy * u_ * u_ - Math.min(16, 4 + H.dy * .2) * Math.sin(u_ * Math.PI));
+      if (u_ >= 1 && !D.in) { D.in = true; n = D.node = H.m; D.y = footY(n); a.behaviors.getBehavior("ActorEvents_20")._PlayerNode = n; if (H.dy > 60) { play("199:9", 0, 9, x - 26, D.y + 3, 1, { foot: true, ms: 40 }); play("199:9", 0, 9, x + 26, D.y + 3, 1, { foot: true, ms: 40, flip: true }); } } }
+    else x = clamp(x, num(G.NodeX[n]) + 8, num(G.NodeLength[n]) - 8); D.now = x; D.k = k;
+    M[0].h[u] = 1; M[1].h[u] = 0; M[2].h[u] = n; a.setXVelocity(0); a.setYVelocity(0); a.setX(x - 47); a.setY(D.y - 49); if (now - D.puff > 75 && k > .1 && k < .8) { D.puff = now; D.old.push([x, now, k, D.y, !H || u_ <= 0 || D.in]); } if (k >= 1) endDash();
   }
-  function endDash() { var D = R.dash; R.dash = null; R.dashed = Date.now(); hatOn(1); body().forEach(function (b) { b.enableActorDrawing(); }); if (D && player() && R.state !== "travel") { var M = G.PlayerMoveMaps, u = user(); M[0].h[u] = 1; M[1].h[u] = 0; M[2].h[u] = D.node; } }
+  function endDash() { var D = R.dash; R.dash = null; R.dashed = Date.now(); hatOn(1); body().forEach(function (b) { b.enableActorDrawing(); }); if (D && player() && R.state !== "travel") { var M = G.PlayerMoveMaps, u = user(); M[0].h[u] = D.was === 1 && !D.in ? 1 : 0; M[1].h[u] = 0; M[2].h[u] = D.node; } }  /* whoever stood still stays there, and does not walk to where the last click was */
   function paintDash(g, now) {
-    var D = R.dash; if (!D || D.now === undefined) return; var y = footY(D.node), f = { flip: D.d < 0, foot: true }, fast = clamp(Math.min(D.k / .15, (1 - D.k) / .35), 0, 1), dust = fx("199:4").f;
-    D.old.forEach(function (o) { var e = now - o[1], i = Math.floor(e / 45); if (i < dust.length) stamp(g, dust[i], o[0] - D.d * 6, y - 5, .9, { a: .85 }); });  /* a little dust where the hand touches the ground */
-    D.old.slice(-2).forEach(function (o) { var e = (now - o[1]) / 220; if (e < 1 && Math.abs(o[0] - D.now) > 14) stamp(g, fig(o[2], true), o[0], y + 2, 2, { flip: f.flip, foot: true, a: .32 * (1 - e) }); });
+    var D = R.dash; if (!D || D.now === undefined) return; var y = D.y, f = { flip: D.d < 0, foot: true }, fast = clamp(Math.min(D.k / .15, (1 - D.k) / .35), 0, 1), dust = fx("199:4").f;
+    D.old.forEach(function (o) { var e = now - o[1], i = Math.floor(e / 45); if (i < dust.length && o[4]) stamp(g, dust[i], o[0] - D.d * 6, o[3] - 5, .9, { a: .85 }); });  /* a little dust where the hand touches the ground */
+    D.old.slice(-2).forEach(function (o) { var e = (now - o[1]) / 220; if (e < 1 && Math.abs(o[0] - D.now) > 14) stamp(g, fig(o[2], true), o[0], o[3] + 2, 2, { flip: f.flip, foot: true, a: .32 * (1 - e) }); });
     g.fillStyle = "#ffffff"; [[10, 34, 30], [20, 26, 46], [30, 32, 24]].forEach(function (l) { g.globalAlpha = .55 * fast; var w = Math.round(l[2] * fast), x = D.now - D.d * l[1]; g.fillRect(Math.round(D.d > 0 ? x - w : x), Math.round(y - l[0]), w, 2); }); g.globalAlpha = 1;
     stamp(g, fig(D.k), D.now, y + 2, 2, f);
   }

@@ -4,7 +4,7 @@
   function price(n) { return Math.round(n * [1, 2.6, 4.5][R.world]); }
   function money(n) { G.NONdummies[12] = Math.max(0, Math.floor(cash() + n)); hud()._CashDisp = G.NONdummies[12]; }
   function bleed(part) { return Math.max(1, Math.round(maxHP() * part)); }
-  function give(r, kinds) { R.prizes.push({ ids: offer({ d: 2, r: r, prize: pick(kinds || ["weapon", "gear", "item"]) }), text: "Take your item" }); R.talk = false; takePrize(); }
+  function give(r, kinds) { var w = { d: 2, r: r, prize: pick(kinds || ["weapon", "gear", "item"]) }; R.prizes.push({ ids: offer(w), of: w, text: "Take your item" }); R.talk = false; takePrize(); }
   function boon() { return R.boon || (R.boon = { hp: 0, part: 1, dmg: 1 }); }
   function hasHP(n) { return num(G.PlayerHP) > n; }
   var EVENTS = [

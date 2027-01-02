@@ -1,7 +1,7 @@
 
   /* ================= the top of the screen: what the real dungeon shows there goes, what a run needs comes ================= */
   function hideTop() { if (!R.cls && R.state === "travel") return; var U = hud()._UIinventory10; [0, 1, 2, 3, 7, 8].forEach(function (i) { if (U[i] && U[i].set_alpha) U[i].set_alpha(0); }); U[4].forEach(function (p) { if (p && p.set_alpha) p.set_alpha(0); }); }
-  function gone(s, x, y) { return R && R.cls && R.state !== "over" && y < 80 && x < 660 && !menuOpen(); }
+  function gone(s, x, y) { return R && R.cls && R.state !== "over" && (y < 80 && x < 660 && !menuOpen() || menuOpen() && y < 64 && x < 660 && num(G.MenuType) === 1 && num(G.MenuType2) === 0); }
   /* ================= the bars at the bottom: IdleOn's own mana bar is the stamina, its XP bar is the way through this world =================
      the game draws, moves and numbers them as always. Only their pictures, their names on the panel and what they show are new */
   var LETTERS = { S: [".WWWWW.", "WWWWWWW", "WW...WW", "WW.....", "WWWWWW.", ".WWWWWW", ".....WW", ".....WW", "WW...WW", "WWWWWWW", ".ccccc."], T: ["WWWWWW", "WWWWWW", "..WW..", "..WW..", "..WW..", "..WW..", "..WW..", "..WW..", "..WW..", "..WW..", "..cc.."],
@@ -28,7 +28,7 @@
   function wrapBars() {
     var add = A124._customBlock_addImgInst, grow = A124._customBlock_GrowImgInstREAL, attach = S.attachImageToActor, front = S.bringImageToFront;
     A124._customBlock_addImgInst = function (n) {
-      var im = add.apply(this, arguments), p; if (!R || !im) return im; var sk = /^UISkillIcon(\d+)\.png$/.exec(n), z = sk && combo((R.names || {})[sk[1]]); if (z) { var both = bothIcon(z.q), id = "s" + z.q.n; if (!barPics[id]) barPics[id] = bd(both); show(im, barPics[id]); return im; }
+      var im = add.apply(this, arguments), p; if (!R || !im) return im; if (n === "VaultBut.png") show(im, bd(cv(1, 1))); var sk = /^UISkillIcon(\d+)\.png$/.exec(n), z = sk && combo((R.names || {})[sk[1]]); if (z) { var both = bothIcon(z.q), id = "s" + z.q.n; if (!barPics[id]) barPics[id] = bd(both); show(im, barPics[id]); return im; }
       if (n === "BarB2.png") { show(im, barPic("sta")); im.__rl = "sta"; R.staBar = im; R.staPic = "sta"; } else if (n === "BarY2.png") { show(im, barPic("map")); im.__rl = "map"; } else if (/^UImain(_\w)?\.png$/.test(n) && (p = panel(n.slice(0, -4)))) show(im, p); return im;
     };
     A124._customBlock_GrowImgInstREAL = function (im) { if (R && im && im.__rl === "map") arguments[1] = 100 * Math.round(218 * mapDone()); return grow.apply(this, arguments); };
@@ -54,7 +54,7 @@
     ids.forEach(function (n, q) { var x = 118 + off + Math.round(q * step), p = art("DungItems" + n), k = num(G.DungItems.h[n]); g.fillStyle = "#17131f"; g.fillRect(x, 6, 36, 36); g.fillStyle = RARE[num(T[n][3])]; g.fillRect(x + 2, 8, 32, 32); g.fillStyle = "#1c1b30"; g.fillRect(x + 4, 10, 28, 28); if (p) g.drawImage(fitTo(p, 28), x + 4, 10); if (k > 1) word(g, "x" + k, x + 28, 41, 14, "#ffffff"); if (m.x > x && m.x < x + step && m.y > 6 && m.y < 42) tip = { x: x, n: n, k: k }; });
     /* where you are */
     plate(g, 700, 6, 254, 46); if (R.state !== "travel" || !R.here || E.scene.ID === S.getIDForScene(G.CustomLists.h.MapName[R.at[0]])) R.here = { at: R.at[0], w: R.world, d: R.way ? R.way.d : 0, kind: R.kind, stop: (R.kind === "boss" ? ROOMS : R.step) + 1 };  /* from the map itself, and only once it is there */
-    var H = R.here, D = DIFF[H.d], boss = H.kind === "boss", shopNow = H.kind === "shop", evNow = H.kind === "event", stop = H.stop, tag = shopNow ? "Shop" : evNow ? "Event" : boss ? H.d === 3 ? "Extreme boss" : "Boss" : D.name; fitWord(g, WORLDS[H.w].name + "  " + stop + "/" + (ROOMS + 1), 712, 27, 18, "#ffffff", 150, "left"); fitWord(g, tag, 944, 27, 18, shopNow || evNow ? "#ffe27a" : D.c, 80, "right");
+    var H = R.here, D = DIFF[H.d], boss = H.kind === "boss", shopNow = H.kind === "shop", evNow = H.kind === "event", stop = H.stop, tag = shopNow ? "Shop" : evNow ? "Event" : boss ? H.d === 3 ? "Extreme boss" : "Boss" : D.name; fitWord(g, R.drill ? "Training" : WORLDS[H.w].name + "  " + stop + "/" + (ROOMS + 1), 712, 27, 18, "#ffffff", 150, "left"); fitWord(g, tag, 944, 27, 18, shopNow || evNow ? "#ffe27a" : D.c, 80, "right");
     fitWord(g, R.state === "clear" ? shopNow || evNow ? "Take your time" : "Cleared!" : boss ? "Good luck!" : R.waves && R.state === "fight" ? "Wave " + Math.max(1, R.wave + 1) + " of " + R.waves.length + "   Mobs left: " + (num(R.left) + (R.pend || []).length) : R.way && R.way.twist ? TWIST[R.way.twist] : String(G.CustomLists.h.MapDispName[H.at]).replace(/_/g, " "), 712, 45, 16, "#c9cfe4", 232, "left");
     if (!menuOpen()) {  /* the third bar at the bottom: how far through this world */
       if (num(G.MenuType) === 6) { var L = G.AttackLoadout[num(G.OptionsList[1]) | 0] || []; for (i = 0; i < 6; i++) { var k = (R.names || {})[L[i]], n = k ? stars(k) : 0; if (k && combo(k) || n >= ULT) star(g, 582 + i * 61, 525, 9, "#ff9a3d"); else for (var s = 0; s < n - 1; s++) star(g, 582 + i * 61 + (s - (n - 2) / 2) * 11, 527, 5, "#ffe27a"); if (k && m.x > 554 + i * 61 && m.x < 610 + i * 61 && m.y > 476) over = k; } }

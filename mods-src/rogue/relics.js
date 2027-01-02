@@ -55,7 +55,7 @@
     return function (n, a, list) {
       var q = R && R.cls && !small ? mobOf(a) : null; if (!q || q.toy || !alive(q)) return old.apply(this, arguments);
       var now = Date.now(), m = 1, heavy = false, hp = health(q);
-      if (rel("locked")) { if (R.lock && R.lock.q === q) R.lock.n = Math.min(10, R.lock.n + 1); else R.lock = { q: q, n: 0 }; m *= 1 + .05 * R.lock.n; }
+      if (q.tired > now) m *= 1.5; if (rel("locked")) { if (R.lock && R.lock.q === q) R.lock.n = Math.min(10, R.lock.n + 1); else R.lock = { q: q, n: 0 }; m *= 1 + .05 * R.lock.n; }
       if (rel("heavy")) { R.hits = num(R.hits) + 1; if (R.hits % 4 === 0) { m *= 2; heavy = true; } }
 if (rel("quick") && R.dashed) { if (R.quickOf !== R.dashed && now - R.dashed < 2000) { R.quickOf = R.dashed; R.quick = now; } if (R.quickOf === R.dashed && now - R.quick < 350) m *= 1.5; }  /* everything the first attack hits */
       var v = old.call(this, n, a, m === 1 ? list : (list || []).concat([m])), crit = num(G.dummyCritDmgMulti) > 1; if (!alive(q)) return v; var left = health(q); if (left >= hp) return v;  /* missed */
@@ -74,7 +74,7 @@ if (rel("quick") && R.dashed) { if (R.quickOf !== R.dashed && now - R.dashed < 2
   }
   function fell(q) {  /* a mob has died, whatever killed it */
     var p = at(q), x = p.x, y = p.y; if (rel("chain") && R.state === "fight") later(70, function () { burst(x, y - 24, 95); each(function (z) { if (z !== q && !z.toy && Math.hypot(at(z).x - x, at(z).y - y) < 105) tap(z, 1.5); }); });
-    gone_(q, x, y); if (Math.random() < .01 * (has_t("loot") ? 2 : 1) * (job("coins") ? 2 : 1)) loot.push({ x: x, y: y, c: Math.floor(Math.random() * 3), t: Date.now(), room: R.room });
+    gone_(q, x, y); if (!R.drill && Math.random() < .01 * (1 + luck() / 100) * (has_t("loot") ? 2 : 1) * (job("coins") ? 2 : 1)) loot.push({ x: x, y: y, c: Math.floor(Math.random() * 3), t: Date.now(), room: R.room });
   }
   /* before a hit: true if it is blocked */
   function guarded() {
@@ -83,7 +83,8 @@ if (rel("quick") && R.dashed) { if (R.quickOf !== R.dashed && now - R.dashed < 2
   function burstSmall(x, y) { play("263:Nuke", 0, 11, x, y, 1.5, { ms: 35 }); }
   function wounded(hp) {  /* after a hit: hp is what you had before */
     if (num(G.PlayerHP) >= hp) return; harmed(hp); var now = Date.now(); R.hitAt = now; if (rel("ghost")) R.safe = Math.max(R.safe, now + 1900);
-    if (num(G.PlayerHP) < .001 && rel("totem") && R.totem !== R.world) { R.totem = R.world; G.PlayerHP = maxHP() / 2; R.safe = Math.max(R.safe, now + 2500); var p = pc(); burst(p.x, p.y - 30, 120); banner = { text: "Not today!", sub: "The Totem saved you. It works again in the next world", t: now }; S.startShakingScreen(.015, .4); } saved();
+    var spine = num(G.DungItems.h[34]) > 0 && num(G.DNSM.h.DungeonStats.h.retaliate) / 100; if (spine) { var at_ = pc(); each(function (q) { if (!q.toy && !q.hidden && Math.abs(at(q).x - at_.x) < (q.big ? 190 : 130) && Math.abs(at(q).y - at_.y) < 80) { puff(at(q).x, at(q).y - 22); tap(q, spine); } }); }
+    if (num(G.PlayerHP) < .001 && rel("totem") && R.totem !== R.world) { R.totem = R.world; G.PlayerHP = maxHP() / 2; R.safe = Math.max(R.safe, now + 2500); var p = pc(); burst(p.x, p.y - 30, 120); banner = { text: "Not today!", sub: "The Totem saved you. It works again in the next world", t: now }; S.startShakingScreen(.015, .4); } saved(); if (R.drill) gymHit(hp);
   }
   function heal(n, tell) {  /* in full decimals: the number on the bar is the only thing that is rounded */
     var max = maxHP(), had = num(G.PlayerHP); if (had <= 0 || had >= max) return 0; if (job("hands")) n *= 1.5; G.PlayerHP = Math.min(max, had + n); n = G.PlayerHP - had; if (tell) gains.push({ n: n, t: Date.now() }); return n;
@@ -100,7 +101,6 @@ if (rel("quick") && R.dashed) { if (R.quickOf !== R.dashed && now - R.dashed < 2
   function found(c) { R.drops = R.drops || []; R.drops.push(c); note = { text: "You found " + (c === 1 ? "an " : "a ") + RELIC[c].name + " Enhancer! " + (R.state === "clear" ? "" : "Open it after this map."), t: Date.now(), ms: 3000 }; if (R.state === "clear") openDrops(); }
   function openDrops() { (R.drops || []).forEach(function (c) { R.prizes.push({ c: c, get ids() { return this.got || (this.got = rollRelic(c)); }, text: "Open the " + RELIC[c].name + " Enhancer" }); }); R.drops = []; }
   function relicClear() {  /* a map is done */
-    if (job("friend")) friendGift();
     if (rel("grow")) { R.grown = Math.min(15, num(R.grown) + 1); G.PlayerHP = Math.min(maxHP(), num(G.PlayerHP) + 1); }
     if (rel("interest")) { var n = Math.floor(Math.min(cash() * .1, 60 * [1, 2.6, 4.5][R.world])); if (n > 0) { money(n); note = { text: "Interest: +$" + n, t: Date.now(), ms: 2600 }; } } openDrops();
   }

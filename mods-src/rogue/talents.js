@@ -46,7 +46,7 @@
     head: [-1, 5, [150], "CompassUpg36", "Head Start", "Start a run with one of your better classes. The first boss then gives you the last one."]
   };
   var tree = 0, TX0 = [124, 348, 572, 796], ZIG = [0, -44, 14, -36, 20];
-  function has_t(k) { var t = store().tal; return t ? num(t[k]) : 0; }
+  function has_t(k) { if (R && R.drill && R.base) return gymTal(k); var t = store().tal; return t ? num(t[k]) : 0; }
   function talAt(k) { var q = TAL[k]; return k === "head" ? { x: 460, y: 74 } : { x: TX0[q[0]] + ZIG[q[1]] * (q[0] > 1 ? -1 : 1), y: 366 - q[1] * 66 }; }
   function under(k) { var q = TAL[k]; return Object.keys(TAL).filter(function (z) { return q[0] >= 0 && TAL[z][0] === q[0] && TAL[z][1] === q[1] - 1; })[0]; }
   function talOpen(k) { if (k === "head") return has_t("grand") > 0 && has_t("dash") > 0; var u = under(k); return !u || has_t(u) > 0; }
@@ -90,7 +90,7 @@
   function gone_(q, x, y) {  /* a mob is dead */
     if (job("rush")) { R.adr = R.adr || []; R.adr.push(Date.now()); } if (q.gold) { var n = price(30); money(n); spray(x, y, 16); gains.push({ s: "+$" + n, c: "#ffe27a", t: Date.now() }); }
     if (q.bomb) later(120, function () { burst(x, y - 24, 130); S.startShakingScreen(.008, .2); each(function (z) { if (z !== q && !z.toy && Math.hypot(at(z).x - x, at(z).y - y) < 140) tap(z, 2.5); }); });
-    if (has_t("heart") && Math.random() < .035) loot.push({ x: x, y: y, c: 9, t: Date.now(), room: R.room });
+    if (has_t("heart") && Math.random() < .035 * (1 + luck() / 100)) loot.push({ x: x, y: y, c: 9, t: Date.now(), room: R.room });
     if (job("souls") && (R.kills - num(R.soulFrom)) % 20 === 0) { G.PlayerHP = num(G.PlayerHP) + 1; gains.push({ s: "+1 max HP", c: "#c98bff", t: Date.now() }); }
     if (has_t("ramp") && R.kills % 30 === 0 && R.state === "fight") later(150, function () { var p = pc(); R.wave_ = { t: Date.now(), x: p.x, y: p.y - 30 }; banner = { text: "Rampage!", sub: "", t: Date.now() }; S.startShakingScreen(.014, .4); each(function (z) { var d = Math.hypot(at(z).x - p.x, at(z).y - p.y); if (!z.toy && d < 620) later(d * .8, function () { if (alive(z)) { puff(at(z).x, at(z).y - 24); tap(z, 1.5); } }); }); });
   }
@@ -99,17 +99,17 @@
     if (job("ice") && now - num(R.iced) > 6000) { R.iced = now; play("8:30", 6, 13, p.x, p.y + 4, 3, { foot: true, ms: 60 }); each(function (q) { if (!q.toy && Math.hypot(at(q).x - p.x, at(q).y - p.y) < 230) { freeze(q, .8); play("8:30", 6, 13, at(q).x, at(q).y + 4, 2, { foot: true, ms: 70 }); } }); }
   }
   function saved() {  /* after everything else that could save you */
-    var now = Date.now(), max = maxHP(), p = pc(); if (num(G.PlayerHP) < .001 && has_t("chance") && !R.chance) { R.chance = true; G.PlayerHP = max * .3; R.safe = Math.max(R.safe, now + 2500); burst(p.x, p.y - 30, 120); banner = { text: "Second chance!", sub: "Use it well. There is only one in every run", t: now }; S.startShakingScreen(.015, .4); }
+    var now = Date.now(), max = maxHP(), p = pc(); if (num(G.PlayerHP) < .001 && num(G.DungItems.h[40]) > 0) { if (--G.DungItems.h[40] < 1) delete G.DungItems.h[40]; A345._customBlock_DungeonCalc("BonusCalcs", 1); G.PlayerHP = maxHP() / 2; R.safe = Math.max(R.safe, now + 2500); burst(p.x, p.y - 30, 120); banner = { text: "Back to life!", sub: "Your Angelite broke", t: now }; S.startShakingScreen(.015, .4); }
+    if (num(G.PlayerHP) < .001 && has_t("chance") && !R.chance) { R.chance = true; G.PlayerHP = max * .3; R.safe = Math.max(R.safe, now + 2500); burst(p.x, p.y - 30, 120); banner = { text: "Second chance!", sub: "Use it well. There is only one in every run", t: now }; S.startShakingScreen(.015, .4); }
     if (job("wind") && num(G.PlayerHP) > 0 && num(G.PlayerHP) < max * .3 && R.wind !== R.room) { R.wind = R.room; gains.push({ s: "Second Wind", c: "#7dffa0", t: now }); heal(max * .25, true); }
   }
-  function friendGift() { var r = Math.random(), n, s; if (r < .45) { n = price(40); money(n); s = "Your dog found $" + n + "!"; } else if (r < .8) { heal(maxHP() * .15, true); s = "Your dog found a snack. +15% HP!"; } else { R.rerolls++; s = "Your dog found a card reroll!"; } note = { text: s, t: Date.now(), ms: 3000 }; if (R.dog) R.dog.joy = Date.now(); }
-  function dogs() { return R && R.cls && (has_t("pet") || job("friend")); }
+  function dogs() { return R && R.cls && has_t("pet"); }
   function talTick() {
     var now = Date.now(), p = pc(), dt = clamp((now - num(R.talT || now)) / 1000, 0, .05), D = R.dash; R.talT = now; if (!player() || R.state === "travel" || R.state === "over") { trail = []; return; }
-    if (has_t("fire") && D && D.now !== undefined && now - num(D.fire) > 40) { D.fire = now; trail.push({ x: D.now, y: footY(D.node), t: now }); } trail = trail.filter(function (f) { return now - f.t < 1700; });
+    if (has_t("fire") && D && D.now !== undefined && now - num(D.fire) > 40) { D.fire = now; if (!D.hop || D.in || Math.abs(D.y - footY(D.node)) < 3) trail.push({ x: D.now, y: footY(D.node), t: now }); } trail = trail.filter(function (f) { return now - f.t < 1700; });
     if (trail.length) each(function (q) { if (q.toy || now < num(q.sing)) return; if (trail.some(function (f) { return Math.abs(f.x - at(q).x) < (q.big ? 80 : 26) && Math.abs(f.y - at(q).y) < 30; })) { q.sing = now + 400; ember(q); tap(q, .25); } });
     if (job("holy") && R.state === "fight") { if (!R.holy || Math.abs(R.holy.x - p.x) > 3 || Math.abs(R.holy.y - p.y) > 4) R.holy = { x: p.x, y: p.y, t: now }; else if (now - R.holy.t > 1500) heal(maxHP() * .015 * dt); } else R.holy = null;
-    if (dogs()) dogTick(now, p, dt); else R.dog = null;
+    if (dogs()) dogTick(now, p, dt); else R.dog = null; herdTick(now, p);
   }
   function halo(g, x, y, r, c, a) { var q = g.createRadialGradient(x, y, 2, x, y, r); q.addColorStop(0, c); q.addColorStop(1, "rgba(0,0,0,0)"); g.save(); g.globalCompositeOperation = "lighter"; g.globalAlpha = a; g.fillStyle = q; g.fillRect(x - r, y - r, 2 * r, 2 * r); g.restore(); }
   function paintTalents(g, now) {
@@ -118,7 +118,7 @@
     coins_ = coins_.filter(function (c) { var e = (now - c.t) / 1000, y = c.y + c.vy * e + 430 * e * e; if (e > 1.3) return false; stamp(g, co, c.x + c.vx * e, Math.min(y, c.g - 6), 1, { a: clamp((1.3 - e) * 4, 0, 1) }); return true; });
     if (R.wave_) { var e = (now - R.wave_.t) / 620; if (e > 1) R.wave_ = null; else { g.save(); g.globalAlpha = 1 - e; [["#ff8a5c", 16], ["#fff0c9", 5]].forEach(function (q) { g.strokeStyle = q[0]; g.lineWidth = q[1]; g.beginPath(); g.ellipse(R.wave_.x, R.wave_.y, 620 * e, 300 * e, 0, 0, 7); g.stroke(); }); g.restore(); } }
     if (R.holy && now - R.holy.t > 1500) { halo(g, p.x, p.y - 20, 80, "#ffe9a8", .4 + .1 * Math.sin(now / 300)); for (var i = 0; i < 6; i++) { var u = (now / 1200 + i / 6) % 1; g.globalAlpha = Math.sin(u * 3.14) * .9; g.fillStyle = "#fff6c9"; g.fillRect(Math.round(p.x + Math.sin(i * 2.3) * 30), Math.round(p.y - u * 76), 3, 3); } g.globalAlpha = 1; }
-    if (dogs() && R.dog) paintDog(g, R.dog, now);
+    if (dogs() && R.dog) paintDog(g, R.dog, now); paintHerd(g, now);
   }
 
   /* ---------- the dog: IdleOn's own corgi. 0 to 6 it wags its tail, 7 it jumps, 8 and 9 it blows itself up, 10 the air comes out, 11 it lies down ---------- */

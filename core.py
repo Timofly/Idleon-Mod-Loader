@@ -493,12 +493,15 @@ class Launcher:
     def look_for_release(self):
         """Remember the newest release. Only its number and its text are read, nothing is installed."""
         try:
-            info = json.loads(_fetch("https://api.github.com/repos/%s/releases/latest" % REPO, 2_000_000).decode("utf-8"))
-            tag, notes = str(info["tag_name"]), str(info.get("body") or "")
-        except (ValueError, KeyError, TypeError):
+            found = json.loads(_fetch("https://api.github.com/repos/%s/releases?per_page=50" % REPO, 4_000_000).decode("utf-8"))
+            # mods have releases of their own there, like roguelike-0.12.0: only v1.2.3 is the mod loader
+            found = [r for r in found if _number(r["tag_name"]) and not r.get("draft") and not r.get("prerelease")]
+            info = max(found, key=lambda r: _number(r["tag_name"]), default=None)
+            tag, notes = (str(info["tag_name"]), str(info.get("body") or "")) if info else ("", "")
+        except (ValueError, KeyError, TypeError, AttributeError):
             raise LauncherError("GitHub's answer can't be read. Try again later.")
-        if not _number(tag):
-            raise LauncherError("The newest release has no version number.")
+        if not info:
+            raise LauncherError("There is no release with a version number.")
         with self.lock:
             self.data["release"] = {"tag": tag, "notes": notes[:4000]}
             self.save()

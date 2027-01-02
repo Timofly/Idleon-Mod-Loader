@@ -2,7 +2,7 @@
   /* ================= waves: easy maps have few big ones, hard maps many small ones ================= */
   var WAVEN = [2, 3, 4, 6], MOBN = [[7, 6, 5, 4], [9, 7, 6, 5], [9, 7, 6, 5]];
   function wavesOf(w, world, step) {  /* [how many waves, how many mobs in each] */
-    if (w.kind === "boss") return [1, 1]; var t = w.twist; if (w.kind === "tough") return [2, 3 + (t === "swarm" ? 2 : 0)]; return [WAVEN[w.d] + (t === "long" ? 1 : 0), MOBN[world][w.d] + (t === "swarm" ? 2 : 0) - (!world && !step ? 2 : 0)].map(function (v, i) { return i && t === "horde" ? Math.min(14, v * 2) : v; });
+    if (w.kind === "boss") return [1, 1]; var t = w.twist; if (w.kind === "tough") return [2, 2 + (t === "swarm" ? 1 : 0)]; return [WAVEN[w.d] + (t === "long" ? 1 : 0), MOBN[world][w.d] + (t === "swarm" ? 2 : 0) - (!world && !step ? 2 : 0)].map(function (v, i) { return i && t === "horde" ? Math.min(14, v * 2) : v; });
   }
   function wavesText(w, world, step) { var n = wavesOf(w, world, step); return w.kind === "tough" ? "2 waves, the big one comes twice" : n[0] + " waves of " + n[1] + " mobs"; }
   function waveMobs(i) {  /* who is (still) in this wave: [[mob, how many], ...] */
@@ -80,7 +80,7 @@
     if (R.goldWheel) return [["A Legendary card", RARE[4], function () { won(4); }, "DungRNG4_x1"], ["Two Epic cards", RARE[3], function () { won(3); won(3); }, "DungRNG3_x1"], ["$" + coinsOf() * 2, "#ffe27a", function () { money(coinsOf() * 2); }, "Cash_x1"], ["An Epic card", RARE[3], function () { won(3); }, "DungRNG3_x1"]];
     var full = rel("breather"); return [["A Legendary card", RARE[4], function () { won(4); }, "DungRNG4_x1"], ["$" + coinsOf(), "#ffe27a", function () { money(coinsOf()); }, "Cash_x1"], ["An Epic card", RARE[3], function () { won(3); }, "DungRNG3_x1"], full ? ["$" + coinsOf() * 2, "#ffe27a", function () { money(coinsOf() * 2); }, "Cash_x1"] : ["Heal to full", "#ff8d8d", function () { G.PlayerHP = maxHP(); }, "Heart_x1"], ["A Rare card", RARE[2], function () { won(2); }, "DungRNG2_x1"], ["Nothing, sorry", "#a5978f", function () { }, "CaveSkull"]];
   }
-  function won(r) { R.prizes.push({ ids: offer({ d: 2, r: r, prize: pick(["weapon", "gear", "item", "attack"]) }), text: "Take your prize" }); }
+  function won(r) { var w = { d: 2, r: r, prize: pick(["weapon", "gear", "item", "attack"]) }; R.prizes.push({ ids: offer(w), of: w, text: "Take your prize" }); }
   function mapPrize() { return R.prizes.filter(function (p) { return p.way; })[0]; }
   function dropPrize() { var p = mapPrize(); R.prizes = R.prizes.filter(function (q) { return q !== p; }); }
   function healInstead() { if (!mapPrize()) return; dropPrize(); G.PlayerHP = maxHP(); R.free = Date.now(); note = { text: "Healed to full HP", t: Date.now(), ms: 2200 }; }
