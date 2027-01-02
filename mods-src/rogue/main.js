@@ -1,6 +1,6 @@
 // @name        IdleOn Roguelike
 // @description IdleOn as a roguelike: pick a class, start with nothing, clear real maps with your real character, choose your way between easy and extreme maps, take an item after each, spend your cash in the shop, beat three bosses. The character screen shows the three classes: choose one and press PLAY.
-// @version     0.13.3
+// @version     0.14.0
 // @author      Timofly & Claude lol
 /* Runs inside IdleOn on IdleOn's own dungeon rules (own health, damage, item cards). Everything on screen is read from your running game.
    Your own characters are never loaded: the game only gets three fresh ones, and nothing they do is saved. Untick the mod to play your own. Font: Jersey 15, SIL Open Font License. */
@@ -275,8 +275,9 @@ function quiet() { (G.MapMonstersList || []).forEach(function (a) { try { var m 
       if (kind === "item") { l = Object.keys(T).map(Number).filter(function (n) { return n < 48 && num(T[n][3]) === r && DULL.indexOf(n) === -1 && out.indexOf(n) === -1 && !(r > 2 && num(G.DungItems.h[n]) > 1); }); if (l.length) out.push(pick(l)); return; }
       if (gearCard(id, r, kind === "weapon") && !out.some(function (o) { var q = gearOf(o); return q && (q.key === R.gear[id].key || kind === "gear" && q.slot === R.gear[id].slot); })) { out.push(id); R.gid++; }
     }
-    var want = rel("choice") || has_t("choice") ? 4 : 3; for (var n = 0; out.length < want && n < 90; n++) add(n > 60 ? "item" : out.length < 2 && n < 40 ? way.prize || "item" : pick(["attack", "weapon", "gear", "item", "item"].filter(function (k) { return k !== way.prize; })), grand && out.length === want - 1 ? 4 : Math.min(4, (way.r === undefined ? rarity(way.d, boss) : way.r) + (n > 25 ? 1 : 0)));
-    var both = ready2(); if (both.length && !boss && (way.prize === "attack" || out.some(function (o) { return o >= 100 && o < 133; }))) { if (out.length > 3) out.pop(); out.push(comboCard(pick(both))); }  /* one more card: two of your attacks in one */
+    var want = rel("choice") || has_t("choice") ? 4 : 3; for (var n = 0; out.length < want && n < 90; n++) add(n > 60 ? "item" : out.length < 2 && n < 40 ? way.prize || "item" : pick(["attack", "weapon", "gear", "item", "item"].filter(function (k) { return k !== way.prize; })), grand && out.length === want - 1 ? 4 : Math.min(4, (way.r === undefined ? rarity(way.d, boss) : way.r) + (way.twist === "cursed" ? 1 : 0) + (n > 25 ? 1 : 0)));
+    var both = ready2(); if (both.length && !boss && (way.prize === "attack" || out.some(function (o) { return o >= 100 && o < 133; }))) { if (out.length > 3) out.pop(); out.push(comboCard(pick(toMega(both)))); }  /* one more card: two of your attacks in one */
+    var mg = megaReady(); if (mg.length && !boss) { if (out.length > 3) out.pop(); out.push(megaCard(pick(mg))); }
     return out;
   }
   /* ---------- weapons and armor: the ones from IdleOn's dungeon, on a card ---------- */
@@ -307,7 +308,7 @@ function quiet() { (G.MapMonstersList || []).forEach(function (a) { try { var m 
     var p = own("Lifesteal") + tsum("leech"); if (p) heal(maxHP() * p / 100, true);
   }
   function wear(g) { G.EquipmentOrder[0][g.slot] = g.key; G.EquipmentQuantity[0][g.slot] = 1; var s = noStats(); Object.keys(g.mods).forEach(function (k) { s.h[k] = g.mods[k]; }); if (g.r !== undefined) { R.worn = R.worn || {}; R.worn[g.slot] = g.r; } G.EquipmentMap[0][g.slot] = s; }
-  function gained(id) { if (id >= 220) wear(R.gear[id]); else if (id >= 100 && !takeRelic(id) && !takeCombo(id)) { Object.keys(IDS).forEach(function (k) { if (IDS[k] === id) learn(k); }); }}
+  function gained(id) { if (id >= 220) wear(R.gear[id]); else if (id >= 100 && !takeRelic(id) && !takeCombo(id) && !takeMega(id)) { Object.keys(IDS).forEach(function (k) { if (IDS[k] === id) learn(k); }); }}
   function rest() { G.PlayerHP = Math.min(A345._customBlock_DungeonStat("HP"), num(G.PlayerHP) + A345._customBlock_DungeonStat("HP") * (R.kind === "boss" || rel("breather") ? 1 : (.35 + tsum("heal") / 100) * (job("hands") ? 1.5 : 1))); }
   /* ---------- the shop: IdleOn's own dungeon shop, once in every world: in its town, right before the boss ----------
      the game keeps the cash in NONdummies[12] and how often each of the seven things was bought in [14] to [20] */
@@ -334,6 +335,6 @@ function quiet() { (G.MapMonstersList || []).forEach(function (a) { try { var m 
     R.enh = R.enh || {}; R.enh[i] = num(R.enh[i]) + 1; cardsOf(rollRelic(i - 3));
   }
   function finish(won) {
-    if (R.drill) { gymDone(false); return; } if (R.over) return; R.over = Date.now(); R.state = "over"; R.won = won; R.acts = []; R.shots = []; var old = store(); old.runs = num(old.runs) + 1; if (won) old.wins = num(old.wins) + 1; old.best = Math.max(num(old.best), R.world * ROOMS + R.step); keep(); R.stats = old;
+    if (R.drill) { gymDone(false); return; } if (R.over) return; R.over = Date.now(); R.state = "over"; R.won = won; R.acts = []; R.shots = []; var old = store(); old.runs = num(old.runs) + 1; if (won) { old.wins = num(old.wins) + 1; wonTrophy(); } old.best = Math.max(num(old.best), R.world * ROOMS + R.step); keep(); R.stats = old;
     setTimeout(function () { location.reload(); }, 6500);
   }

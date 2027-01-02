@@ -8,7 +8,7 @@
     { name: "Extreme", c: "#ff5d68", hp: 1.9, dmg: 1.6, cash: 2.5, gap: .8, least: "Rare or better" }
   ];
   var ODDS = [[50, 40, 10, 0], [46, 38, 16, 0], [34, 38, 22, 6], [24, 36, 28, 12], [16, 32, 32, 20]];  /* how often each comes up on map 1 to 5 of a world */
-  var TWIST = { swarm: "Swarm: more mobs per wave", fury: "Furious: attacks come faster", thick: "Thick skin: 40% more health", long: "One extra wave", gold: "Gold rush: double cash", horde: "Horde: twice the mobs, twice the cash" };
+  var TWIST = { swarm: "Swarm: more mobs per wave", fury: "Furious: attacks come faster", thick: "Thick skin: 40% more health", long: "One extra wave", gold: "Gold rush: double cash", horde: "Horde: twice the mobs, twice the cash", cursed: "Cursed: 50% more damage, rarer cards" };
   var PRIZE = { attack: "Attack or upgrade", weapon: "Weapon", gear: "Armor or jewelry", item: "RNG item" };
   var RARE = ["#d5d8e2", "#58e0a0", "#54c4ff", "#c98bff", "#ffb347"];
   /* the picture behind each map and its platforms: [background, platforms, x of the ground, y of the ground] */
@@ -30,7 +30,7 @@
         if (d === 3 || d === 2 && Math.random() < .5) w.twist = pick(w.kind === "tough" ? ["swarm", "fury", "thick"] : ["swarm", "fury", "thick", "long"]); else if (Math.random() < .09) w.twist = "gold"; ways.push(w);
       }
     }
-    if (has_t("horde") && !n.shop && !n.boss) ways.forEach(function (w) { if (w.kind === "map" && !w.twist && Math.random() < .22) w.twist = "horde"; });
+    if (!n.shop && !n.boss && !R.drill && levelOf(R.base.name) >= 35) ways.forEach(function (w) { if (!w.twist && Math.random() < .14) w.twist = "cursed"; }); if (has_t("horde") && !n.shop && !n.boss) ways.forEach(function (w) { if (w.kind === "map" && !w.twist && Math.random() < .22) w.twist = "horde"; });
     if (!n.shop && !n.boss) eventWay(ways, n); R.ways = ways; R.route = null; R.stop = n;
   }
   function take(w) {  /* off we go */
@@ -38,7 +38,7 @@
   }
   function hardness() {
     var w = R.way, D = DIFF[w.d], X = RUNS[R.diff], s = w.kind === "map" || w.kind === "tough" ? R.step : 0, k = w.twist;
-    R.f = w.kind === "boss" ? { hp: w.d === 3 ? 1.6 : 1, dmg: w.d === 3 ? 1.4 : 1, cash: w.d === 3 ? 2 : 1, gap: w.d === 3 ? .8 : 1 } : { hp: (w.kind === "tough" ? Math.sqrt(D.hp) : D.hp) * (1 + .2 * s) * (k === "thick" ? 1.4 : 1) * (k === "swarm" ? .85 : k === "horde" ? .75 : 1) * (R.bounty ? 1.4 : 1), dmg: (w.kind === "tough" ? Math.sqrt(D.dmg) : D.dmg) * (1 + .06 * s), cash: D.cash * (k === "gold" ? 2 : 1), gap: D.gap * (k === "fury" ? .55 : 1) };
+    R.f = w.kind === "boss" ? { hp: w.d === 3 ? 1.6 : 1, dmg: w.d === 3 ? 1.4 : 1, cash: w.d === 3 ? 2 : 1, gap: w.d === 3 ? .8 : 1 } : { hp: (w.kind === "tough" ? Math.sqrt(D.hp) : D.hp) * (1 + .2 * s) * (k === "thick" ? 1.4 : 1) * (k === "swarm" ? .85 : k === "horde" ? .75 : 1) * (R.bounty ? 1.4 : 1), dmg: (w.kind === "tough" ? Math.sqrt(D.dmg) : D.dmg) * (1 + .06 * s) * (k === "cursed" ? 1.5 : 1), cash: D.cash * (k === "gold" ? 2 : 1), gap: D.gap * (k === "fury" ? .55 : 1) };
     R.f.hp = Math.min(3, R.f.hp) * X.hp; R.f.dmg *= X.dmg; R.f.gap *= X.gap; tables();
   }
 
@@ -150,6 +150,6 @@
         if (!eat(e)) return; if (hit) hit.f(); else if (m.x > 904 && m.y < 58) { R.route = null; R.free = 0; } else if (R.route.over >= 0 && Date.now() - R.route.t > 350) take(R.ways[R.route.over]);
       } catch (x) { fail(x); }
     }
-    ["pointerup", "mouseup"].forEach(function (n) { window.addEventListener(n, function (e) { if (!R && ready && choosing() && here()) { var m = spot(e); if (tree && n === "mouseup") treeUp(m); if (tree || Date.now() - treeClick.t < 300 || inside(m, treeAt()) || inside(m, gymAt()) || inside(m, { x: PX, y: PY, w: PW, h: PH })) e.stopImmediatePropagation(); } }, true); });  /* or the character behind it gets chosen */
+    ["pointerup", "mouseup"].forEach(function (n) { window.addEventListener(n, function (e) { if (!R && ready && choosing() && here()) { var m = spot(e); if (tree && n === "mouseup") treeUp(m); if (tree || prog || inside(m, progAt()) || Date.now() - treeClick.t < 300 || inside(m, treeAt()) || inside(m, gymAt()) || inside(m, { x: PX, y: PY, w: PW, h: PH })) e.stopImmediatePropagation(); } }, true); });  /* or the character behind it gets chosen */
     ["pointerdown", "mousedown", "click"].forEach(function (n) { window.addEventListener(n, on, true); });
   }

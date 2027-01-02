@@ -12,11 +12,11 @@
     if (!barPics[k]) { var c = cv(1, 14), g = c.getContext("2d"), q = BAR[k]; g.fillStyle = q[0]; g.fillRect(0, 0, 1, 14); g.fillStyle = q[1]; g.fillRect(0, 1, 1, 4); g.fillStyle = q[2]; g.fillRect(0, 9, 1, 5); barPics[k] = bd(c); } return barPics[k];
   }
   function ticks(k) {  /* thin lines: one dash each, one map each */
-    if (k !== "map") k = "sta" + staMax(); if (!barPics["t" + k]) { var c = cv(218, 14), g = c.getContext("2d"), i, n = k === "map" ? ROOMS + 1 : staMax() / DASHCOST; g.fillStyle = "rgba(20,14,26,.75)"; for (i = 1; i < n; i++) g.fillRect(Math.round(218 * i / n) - 1, 0, 2, 14); barPics["t" + k] = bd(c); } var im = A124._customBlock_addImgInst("Blank.png"); show(im, barPics["t" + k]); if (k !== "map") R.staTicks = im; return im;
+    if (k !== "map") k = "sta" + staMax() + "c" + dashCost(); if (!barPics["t" + k]) { var c = cv(218, 14), g = c.getContext("2d"), i, n = k === "map" ? ROOMS + 1 : staMax() / dashCost(); g.fillStyle = "rgba(20,14,26,.75)"; for (i = 1; i < n; i++) g.fillRect(Math.round(218 * i / n) - 1, 0, 2, 14); barPics["t" + k] = bd(c); } var im = A124._customBlock_addImgInst("Blank.png"); show(im, barPics["t" + k]); if (k !== "map") R.staTicks = im; return im;
   }
-  function newTicks() { if (!R.staTicks) return; var im = R.staTicks; ticks("sta"); show(im, barPics["tsta" + staMax()]); R.staTicks = im; }
+  function newTicks() { if (!R.staTicks) return; var im = R.staTicks; ticks("sta"); show(im, barPics["tsta" + staMax() + "c" + dashCost()]); R.staTicks = im; }
   function panel(n) {  /* MP and XP on the panel become STA and MAP, in the same letters */
-    if (!panels[n]) { var c = asset(n), g; if (!c) return null; g = c.getContext("2d"); rename(g, 28, "STA"); rename(g, 47, "MAP"); panels[n] = bd(c); } return panels[n];
+    if (!panels[n]) { var c = asset(n), g; if (!c) return null; g = c.getContext("2d"); rename(g, 28, "STA");  panels[n] = bd(c); } return panels[n];
   }
   function rename(g, y0, text) {
     var x, y, im = g.getImageData(0, y0 - 1, 170, 13), d = im.data, set = {}, at = 138; function px(x, y) { return (y * 170 + x) * 4; } function put(x, y, q) { var i = px(x, y); d[i] = q[0]; d[i + 1] = q[1]; d[i + 2] = q[2]; d[i + 3] = 255; }
@@ -29,17 +29,19 @@
     var add = A124._customBlock_addImgInst, grow = A124._customBlock_GrowImgInstREAL, attach = S.attachImageToActor, front = S.bringImageToFront;
     A124._customBlock_addImgInst = function (n) {
       var im = add.apply(this, arguments), p; if (!R || !im) return im; if (n === "VaultBut.png") show(im, bd(cv(1, 1))); var sk = /^UISkillIcon(\d+)\.png$/.exec(n), z = sk && combo((R.names || {})[sk[1]]); if (z) { var both = bothIcon(z.q), id = "s" + z.q.n; if (!barPics[id]) barPics[id] = bd(both); show(im, barPics[id]); return im; }
-      if (n === "BarB2.png") { show(im, barPic("sta")); im.__rl = "sta"; R.staBar = im; R.staPic = "sta"; } else if (n === "BarY2.png") { show(im, barPic("map")); im.__rl = "map"; } else if (/^UImain(_\w)?\.png$/.test(n) && (p = panel(n.slice(0, -4)))) show(im, p); return im;
+      if (n === "BarB2.png") { show(im, barPic("sta")); im.__rl = "sta"; R.staBar = im; R.staPic = "sta"; } else if (n === "BarY2.png") im.__rl = "map"; else if (/^UImain(_\w)?\.png$/.test(n) && (p = panel(n.slice(0, -4)))) show(im, p); return im;
     };
-    A124._customBlock_GrowImgInstREAL = function (im) { if (R && im && im.__rl === "map") arguments[1] = 100 * Math.round(218 * mapDone()); return grow.apply(this, arguments); };
-    S.attachImageToActor = function (im, a) { var v = attach.apply(this, arguments); if (R && im && im.__rl) attach.call(this, ticks(im.__rl), a, 169, im.__rl === "map" ? 519 : 500, 1); return v; };
+    A124._customBlock_GrowImgInstREAL = function (im) { if (R && im && im.__rl === "map") arguments[1] = 100 * Math.round(218 * xpDone()); return grow.apply(this, arguments); };
+    S.attachImageToActor = function (im, a) { var v = attach.apply(this, arguments); if (R && im && im.__rl === "sta") attach.call(this, ticks(im.__rl), a, 169, im.__rl === "map" ? 519 : 500, 1); return v; };
     S.bringImageToFront = function (im) { if (R && im && im.__rl) return; return front.apply(this, arguments); };  /* the lines stay above their bar */
   }
+  function xpText() { var d = lvData(R.base.name); return d.l >= TOP ? "MAX" : Math.floor(d.x) + "/" + xpNeed(d.l); }
+  function xpDone() { var d = R && R.base && lvData(R.base.name); return !d ? 0 : d.l >= TOP ? 1 : clamp(d.x / xpNeed(d.l), 0, 1); }
   function mapDone() {  /* every wave brings you a little further */
     var H = R.here; if (!H) return 0; var part = R.state === "clear" || R.state === "travel" ? 1 : R.waves && R.waves.length ? clamp(num(R.wave) / R.waves.length, 0, 1) : 0; return clamp((H.stop - 1 + part) / (ROOMS + 1), 0, 1);
   }
   function barTick() {  /* too little for a dash: dark. Tried it anyway: red for a moment */
-    var k = Date.now() - num(R.weak) < 350 ? "weak" : num(R.sta) < DASHCOST ? "low" : "sta"; if (R.staBar && k !== R.staPic) { R.staPic = k; show(R.staBar, barPic(k)); }
+    var k = Date.now() - num(R.weak) < 350 ? "weak" : num(R.sta) < dashCost() ? "low" : "sta"; if (R.staBar && k !== R.staPic) { R.staPic = k; show(R.staBar, barPic(k)); }
   }
   /* IdleOn's own dungeon panel, in any size: its corners stay, the rest is stretched */
   function plate(g, x, y, w, h) {

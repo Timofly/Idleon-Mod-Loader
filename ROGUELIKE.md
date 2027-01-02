@@ -11,13 +11,16 @@ IdleOn as a roguelike. Start with nothing, get stronger after every map, and los
 - **Tutorial:** the first map explains how a run works. You can skip it, or switch it on again on the class screen.
 - **After every map:** take your item, heal to full, or try the wheel.
 - **Attack combos:** upgrade two attacks of the same class once, and a card can turn them into one new attack. There are 18 of them.
-- **Enhancers** from the shop give you one of 21 powers: red for the weapon, blue for the armor, pink for the jewelry. Mobs drop them too, with a 1% chance.
+- **Enhancers** from the shop give you one of 24 powers: red for the weapon, blue for the armor, pink for the jewelry. Mobs drop them too, with a 1% chance.
 - Event rooms, where characters from IdleOn make you an offer
 - **Training:** fight any boss, elite or map with any modifier, and build your character out of every class, attack, weapon and item. You can also choose not to die.
 - **Drop Rate** brings rarer cards and more drops from mobs
 - Some weapons have Lifesteal and heal you with every kill
 - Six difficulties, from Easy to Insane
 - **A talent tree as big as a map:** 162 talents that you buy with Flurbos and keep for every run, even if you lose
+- **Class levels:** Warrior, Archer and Mage each have their own level, up to 50. Mobs give XP, and you keep it even if you lose. Every level gives Flurbos, and most give a hat, a color, a dash trail, a corgi color, a perk or something new for your runs.
+- **Mega attacks:** from class level 10 on, two combos can become one mega attack. There are six of them.
+- **36 trophies:** one for every last class on every difficulty. Each gives 2% more XP and 1% more Flurbos.
 
 It works without an existing character, and your own characters are never used or changed. Keep it in a modpack of its own.
 

@@ -9,7 +9,7 @@
     note = null; banner = { text: "You are a " + q.name + " now!", sub: q.p[0] + ": " + q.p[1], t: Date.now() }; var p = pc(); burst(p.x, p.y - 30, 110); S.startShakingScreen(.01, .3); R.free = Date.now() + 1400;
   }
   function bonus(k) {  /* you know this one already: it gets better instead */
-    var h = k; if (spent(k)) Object.keys(R.combos).forEach(function (a) { if (R.combos[a].q.b === k) h = a; }); if (canGrow(h)) { (R.offers || {})[h] = null; learn(h); } else money(price(80));
+    var h = k; if (spent(k)) Object.keys(R.combos).forEach(function (a) { if (within(R.combos[a].q, k)) h = a; }); if (canGrow(h)) { (R.offers || {})[h] = null; learn(h); } else money(price(80));
   }
   function forget(k) { var t = String(talent(k)); R.attacks = R.attacks.filter(function (a) { return a !== k; }); delete R.lv[k]; delete R.perks[k]; G.SkillLevels[talent(k)] = 0; G.AttackLoadout.forEach(function (l) { for (var i = 0; i < l.length; i++) if (String(l[i]) === t) l[i] = "Null"; }); }
   var JW = 330, JH = 356;
@@ -33,11 +33,11 @@
     swapSpots().forEach(function (b) { var on = inside(m, b), q = combo(b.k), ic = q ? bothIcon(q.q) : art("UISkillIcon" + talent(b.k)); if (on) { g.fillStyle = "#ff8d8d"; g.fillRect(b.x - 2, b.y - 2, b.w + 4, b.h + 4); } plate(g, b.x, b.y, b.w, b.h); if (ic) g.drawImage(fitTo(ic, 40), b.x + 9, b.y + 9); fitWord(g, q ? q.q.n : nice(b.k).replace(/_/g, " "), b.x + 58, b.y + 26, 19, "#ffffff", b.w - 70, "left"); for (var i = 0; i < stars(b.k) - 1; i++) star(g, b.x + 64 + i * 15, b.y + 41, 6, q ? "#ff9a3d" : "#ffe27a"); });
     var b = keepAt(), on = inside(m, b); if (!btnPics.keep) btnPics.keep = button(b.w, b.h, "Keep mine, take $" + price(80), null); g.drawImage(btnPics.keep, b.x, b.y - (on ? 3 : 0)); g.restore();
   }
-  function swapClick(m) { var k = R.swaps[0], b = swapSpots().filter(function (b) { return inside(m, b); })[0]; if (b) { var c = combo(b.k); if (c) { var q = c.q.b; delete R.combos[b.k]; forget(q); } forget(b.k); learn(k); } else if (inside(m, keepAt())) money(price(80)); else return; btnPics.keep = null; R.swaps.shift(); R.free = Date.now(); }
+  function swapClick(m) { var k = R.swaps[0], b = swapSpots().filter(function (b) { return inside(m, b); })[0]; if (b) { var c = combo(b.k); if (c) { delete R.combos[b.k]; [c.q.b].concat(c.q.rest || []).forEach(forget); } forget(b.k); learn(k); } else if (inside(m, keepAt())) money(price(80)); else return; btnPics.keep = null; R.swaps.shift(); R.free = Date.now(); }
 
   /* ---------- what talents and classes do in a run ---------- */
   var coins_ = [], trail = [];
-  function rolls() { return 1 + has_t("roll") + tsum("roll") + (job("sight") ? 2 : 0); }
+  function rolls() { return 1 + has_t("roll") + tsum("roll") + (perkOn("rolls") ? 2 : 0) + (job("sight") ? 2 : 0); }
   function swift() { var now = Date.now(); if (!R.adr) return tsum("speed"); R.adr = R.adr.filter(function (t) { return now - t < 4000; }); return tsum("speed") + Math.min(30, 5 * R.adr.length); }
   function souls() { return job("souls") ? Math.floor((R.kills - num(R.soulFrom)) / 20) : 0; }
   function special(q) {  /* a mob comes: is it something special? */
@@ -57,6 +57,7 @@
     if (job("ice") && now - num(R.iced) > 6000) { R.iced = now; play("8:30", 6, 13, p.x, p.y + 4, 3, { foot: true, ms: 60 }); each(function (q) { if (!q.toy && Math.hypot(at(q).x - p.x, at(q).y - p.y) < 230) { freeze(q, .8); play("8:30", 6, 13, at(q).x, at(q).y + 4, 2, { foot: true, ms: 70 }); } }); }
   }
   function saved() {  /* after everything else that could save you */
+    notYet();
     var now = Date.now(), max = maxHP(), p = pc(); if (num(G.PlayerHP) < .001 && num(G.DungItems.h[40]) > 0) { if (--G.DungItems.h[40] < 1) delete G.DungItems.h[40]; A345._customBlock_DungeonCalc("BonusCalcs", 1); G.PlayerHP = maxHP() / 2; reborn(); R.safe = Math.max(R.safe, now + 2500); burst(p.x, p.y - 30, 120); banner = { text: "Back to life!", sub: "Your Angelite broke", t: now }; S.startShakingScreen(.015, .4); }
     if (num(G.PlayerHP) < .001 && has_t("chance") && !R.chance) { R.chance = true; G.PlayerHP = max * (has_t("chance2") ? .7 : .3); reborn(); R.safe = Math.max(R.safe, now + 2500); burst(p.x, p.y - 30, 120); banner = { text: "Second chance!", sub: "Use it well. There is only one in every run", t: now }; S.startShakingScreen(.015, .4); }
     if (job("wind") && num(G.PlayerHP) > 0 && num(G.PlayerHP) < max * .3 && R.wind !== R.room) { R.wind = R.room; gains.push({ s: "Second Wind", c: "#7dffa0", t: now }); heal(max * .25, true); }
@@ -67,7 +68,7 @@
     if (has_t("fire") && D && D.now !== undefined && now - num(D.fire) > 40) { D.fire = now; if (!D.hop || D.in || Math.abs(D.y - footY(D.node)) < 3) trail.push({ x: D.now, y: footY(D.node), t: now }); } trail = trail.filter(function (f) { return now - f.t < (has_t("fire2") ? 3400 : 1700); });
     if (trail.length) each(function (q) { if (q.toy || now < num(q.sing)) return; if (trail.some(function (f) { return Math.abs(f.x - at(q).x) < (q.big ? 80 : 26) && Math.abs(f.y - at(q).y) < 30; })) { q.sing = now + 400; ember(q); tap(q, .25 * (1 + tsum("fired") / 100)); } });
     if (job("holy") && R.state === "fight") { if (!R.holy || Math.abs(R.holy.x - p.x) > 3 || Math.abs(R.holy.y - p.y) > 4) R.holy = { x: p.x, y: p.y, t: now }; else if (now - R.holy.t > 1500) heal(maxHP() * .015 * dt); } else R.holy = null;
-    powerTick(now, p); if (dogs()) pack(now, p, dt); else { R.dog = null; R.dogs = null; } herdTick(now, p);
+    powerTick(now, p); levelTick(now, p); if (dogs()) pack(now, p, dt); else { R.dog = null; R.dogs = null; } herdTick(now, p);
   }
   function halo(g, x, y, r, c, a) { var q = g.createRadialGradient(x, y, 2, x, y, r); q.addColorStop(0, c); q.addColorStop(1, "rgba(0,0,0,0)"); g.save(); g.globalCompositeOperation = "lighter"; g.globalAlpha = a; g.fillStyle = q; g.fillRect(x - r, y - r, 2 * r, 2 * r); g.restore(); }
   function paintTalents(g, now) {
@@ -76,7 +77,7 @@
     coins_ = coins_.filter(function (c) { var e = (now - c.t) / 1000, y = c.y + c.vy * e + 430 * e * e; if (e > 1.3) return false; stamp(g, co, c.x + c.vx * e, Math.min(y, c.g - 6), 1, { a: clamp((1.3 - e) * 4, 0, 1) }); return true; });
     if (R.wave_) { var e = (now - R.wave_.t) / 620; if (e > 1) R.wave_ = null; else { g.save(); g.globalAlpha = 1 - e; [["#ff8a5c", 16], ["#fff0c9", 5]].forEach(function (q) { g.strokeStyle = q[0]; g.lineWidth = q[1]; g.beginPath(); g.ellipse(R.wave_.x, R.wave_.y, 620 * e, 300 * e, 0, 0, 7); g.stroke(); }); g.restore(); } }
     if (R.holy && now - R.holy.t > 1500) { halo(g, p.x, p.y - 20, 80, "#ffe9a8", .4 + .1 * Math.sin(now / 300)); for (var i = 0; i < 6; i++) { var u = (now / 1200 + i / 6) % 1; g.globalAlpha = Math.sin(u * 3.14) * .9; g.fillStyle = "#fff6c9"; g.fillRect(Math.round(p.x + Math.sin(i * 2.3) * 30), Math.round(p.y - u * 76), 3, 3); } g.globalAlpha = 1; }
-    if (dogs()) (R.dogs || []).forEach(function (d) { if (d) paintDog(g, d, now); }); paintHerd(g, now);
+    paintWake(g, now); paintLevelUp(g, now); if (dogs()) (R.dogs || []).forEach(function (d) { if (d) paintDog(g, d, now); }); paintHerd(g, now);
   }
 
   /* ---------- the dog: IdleOn's own corgi. 0 to 6 it wags its tail, 7 it jumps, 8 and 9 it blows itself up, 10 the air comes out, 11 it lies down ---------- */
@@ -112,7 +113,7 @@
     later(170, function () { if ((R.dogs || []).indexOf(d) !== -1 && !d.j) leapTo(d, dogAt(d.n, d.x - d.f * 62), d.n, 300, 26, { back: d.f }); });
   }
   function paintDog(g, d, now) {
-    var F = corgi(), i = 0, sx = 1, sy = 1, up = 0, turn = 0, f = d.f, e = now - num(d.land), rest = now - num(d.idle), j = d.j, u;
+    var F = dogFrames(), i = 0, sx = 1, sy = 1, up = 0, turn = 0, f = d.f, e = now - num(d.land), rest = now - num(d.idle), j = d.j, u;
     if (j) { u = (now - j.t) / j.ms; i = j.q ? u < .3 ? 7 : u < .55 ? 8 : 9 : 7; turn = d.tilt || 0; if (j.back) f = j.back; if (j.q) { sx = sy = 1 + .18 * clamp(u, 0, 1); } else { sx = 1.06; sy = .96; } }
     else if (now - num(d.puffed) < 230) { i = 10; u = (now - d.puffed) / 230; sx = 1.35 - .3 * u; sy = .68 + .3 * u; }
     else if (d.ran) { u = (now - d.ran) % GAIT / GAIT; up = Math.sin(u * Math.PI) * 11; i = u > .1 && u < .85 ? 7 : 0; turn = -Math.cos(u * Math.PI) * .16; sx = 1 + .08 * Math.sin(u * Math.PI); sy = u < .1 || u > .88 ? .88 : 1; }
